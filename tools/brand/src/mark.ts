@@ -1,0 +1,41 @@
+// The Yomi "Ribbon Y" mark. Geometry in mark units; see
+// docs/superpowers/specs/2026-11-23-brand-mark-design.md.
+
+export const COLORS = { bg: '#0B0D10', amber: '#F2B544' } as const;
+
+/** Tight bounding box of the mark (strokes include their round caps). */
+export const MARK_BOX = { x: 15.5, y: 7.5, w: 69, h: 74 } as const;
+
+const FOLD_STOPS: ReadonlyArray<[number, string]> = [
+  [0, '#F2B544'],
+  [0.55, '#D8982F'],
+  [1, '#8C5F1B'],
+];
+
+/** The mark as `<defs>` + `<g>` in mark coordinates, without an `<svg>` wrapper. */
+export function markGroup(opts: { flat: boolean; idPrefix: string }): string {
+  const gradId = `${opts.idPrefix}-fold`;
+  const defs = opts.flat
+    ? ''
+    : `<defs><linearGradient id="${gradId}" gradientUnits="userSpaceOnUse" x1="74" y1="18" x2="50" y2="50">` +
+      FOLD_STOPS.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('') +
+      `</linearGradient></defs>`;
+  const rightArm = opts.flat ? COLORS.amber : `url(#${gradId})`;
+  return (
+    defs +
+    `<g fill="none" stroke-width="21" stroke-linecap="round" stroke-linejoin="round">` +
+    `<path d="M74 18 L50 50" stroke="${rightArm}"/>` +
+    `<path d="M26 18 L50 50 V71" stroke="${COLORS.amber}"/>` +
+    `</g>`
+  );
+}
+
+/** Standalone mark SVG with a transparent background. */
+export function markSvg(opts: { flat: boolean }): string {
+  const { x, y, w, h } = MARK_BOX;
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${w * 10}" height="${h * 10}">` +
+    markGroup({ flat: opts.flat, idPrefix: opts.flat ? 'yomi-flat' : 'yomi' }) +
+    `</svg>\n`
+  );
+}
