@@ -55,10 +55,12 @@ export function storeSvg(): string {
     `</svg>\n`;
 }
 
-/** Logo lockup on a transparent background, 512 high. */
+/** Logo lockup on a transparent background, 512 high, with 3% clear space around it. */
 export function logoSvg(): string {
   const l = lockup(220);
-  const width = Math.round(512 * l.width / l.height);
-  return `<svg ${SVG_NS} width="${width}" height="512" viewBox="0 0 ${f2(l.width)} ${f2(l.height)}">` +
+  const pad = l.height * 0.03; // clear space so anti-aliased edges are not clipped
+  const vw = l.width + 2 * pad, vh = l.height + 2 * pad;
+  const width = Math.round(512 * vw / vh);
+  return `<svg ${SVG_NS} width="${width}" height="512" viewBox="${f2(-pad)} ${f2(-pad)} ${f2(vw)} ${f2(vh)}">` +
     l.inner + `</svg>\n`;
 }

@@ -31,3 +31,8 @@ test('logo is 512 high with a transparent background', () => {
   assert.match(svg, /height="512"/);
   assert.ok(!svg.includes('#0B0D10'));
 });
+
+test('wordmark kerns y→o like HarfBuzz does for Inter ExtraBold (-35/2048 em)', () => {
+  const sum = wordmarkPath('y', 2048).width + wordmarkPath('o', 2048).width;
+  assert.equal(Math.round(wordmarkPath('yo', 2048).width), Math.round(sum - 35));
+});

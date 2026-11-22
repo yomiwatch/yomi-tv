@@ -17,8 +17,15 @@ function loadFont(): opentype.Font {
 }
 
 /**
+ * Kerning in font units (Inter ExtraBold, unitsPerEm 2048), measured with
+ * HarfBuzz. opentype.js 2.0 reads no kerning from this font (it returns 0 for
+ * every pair), so the pairs the wordmark needs are listed here.
+ */
+const KERN: Record<string, number> = { yo: -35 };
+
+/**
  * Outline of `text` at `fontSize`, starting at x=0 with the baseline at y=0.
- * Glyphs are laid out one by one with the font's kerning; opentype.js's own
+ * Glyphs are laid out one by one with the KERN table; opentype.js's own
  * shaping chokes on Inter's ccmp lookups.
  */
 export function wordmarkPath(text: string, fontSize: number) {
@@ -27,17 +34,17 @@ export function wordmarkPath(text: string, fontSize: number) {
   const parts: string[] = [];
   const box = { x1: Infinity, y1: Infinity, x2: -Infinity, y2: -Infinity };
   let x = 0;
-  let prev: opentype.Glyph | undefined;
+  let prev = '';
   for (const ch of text) {
     const g = f.charToGlyph(ch);
-    if (prev) x += f.getKerningValue(prev, g) * scale;
+    x += (KERN[prev + ch] ?? 0) * scale;
     const path = g.getPath(x, 0, fontSize);
     const b = path.getBoundingBox();
     box.x1 = Math.min(box.x1, b.x1); box.y1 = Math.min(box.y1, b.y1);
     box.x2 = Math.max(box.x2, b.x2); box.y2 = Math.max(box.y2, b.y2);
     parts.push(path.toPathData(2));
     x += (g.advanceWidth ?? 0) * scale;
-    prev = g;
+    prev = ch;
   }
   return {
     d: parts.join(''),

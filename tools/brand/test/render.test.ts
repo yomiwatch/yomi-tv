@@ -67,3 +67,11 @@ test('store lockup keeps at least 100px side margins', () => {
   }
   assert.ok(x1 >= 100 && 959 - x2 >= 100, `margins ${x1} / ${959 - x2}`);
 });
+
+test('logo PNG keeps a clear transparent border (no clipped ink)', () => {
+  const svg = logoSvg();
+  const width = Number(svg.match(/width="(\d+)"/)![1]);
+  const p = PNG.sync.read(renderPng(svg, { width, opaque: false }));
+  for (let x = 0; x < p.width; x++) { assert.equal(px(p, x, 0).a, 0); assert.equal(px(p, x, p.height - 1).a, 0); }
+  for (let y = 0; y < p.height; y++) { assert.equal(px(p, 0, y).a, 0); assert.equal(px(p, p.width - 1, y).a, 0); }
+});
