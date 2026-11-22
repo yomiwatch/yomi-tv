@@ -29,3 +29,8 @@ test('markGroup gradient ids follow the prefix', () => {
   const id = (s: string) => s.match(/linearGradient id="([^"]+)"/)?.[1];
   assert.notEqual(id(markGroup({ flat: false, idPrefix: 'a' })), id(markGroup({ flat: false, idPrefix: 'b' })));
 });
+
+test('top ribbon bends with a sharp (miter) outer corner so no notch shows at the junction', () => {
+  const g = markGroup({ flat: false, idPrefix: 'x' });
+  assert.match(g, /<path d="M26 18 L50 50 V71"[^>]*stroke-linejoin="miter"/);
+});

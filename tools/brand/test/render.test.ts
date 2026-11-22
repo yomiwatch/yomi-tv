@@ -57,3 +57,13 @@ test('16px favicon stays a legible amber mark on a dark rounded tile', () => {
   assert.ok(top.a === 255 && top.r < 40, JSON.stringify(top));
   assert.ok(px(p, 0, 0).a < 128);
 });
+
+test('store lockup keeps at least 100px side margins', () => {
+  const p = PNG.sync.read(renderPng(storeSvg(), { width: 960, opaque: true }));
+  let x1 = 1e9, x2 = -1;
+  for (let y = 0; y < p.height; y++) for (let x = 0; x < p.width; x++) {
+    const c = px(p, x, y);
+    if (c.r > 120) { x1 = Math.min(x1, x); x2 = Math.max(x2, x); }
+  }
+  assert.ok(x1 >= 100 && 959 - x2 >= 100, `margins ${x1} / ${959 - x2}`);
+});

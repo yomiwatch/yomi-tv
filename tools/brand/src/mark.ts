@@ -25,7 +25,7 @@ export function markGroup(opts: { flat: boolean; idPrefix: string }): string {
     defs +
     `<g fill="none" stroke-width="21" stroke-linecap="round" stroke-linejoin="round">` +
     `<path d="M74 18 L50 50" stroke="${rightArm}"/>` +
-    `<path d="M26 18 L50 50 V71" stroke="${COLORS.amber}"/>` +
+    `<path d="M26 18 L50 50 V71" stroke="${COLORS.amber}" stroke-linejoin="miter"/>` +
     `</g>`
   );
 }
