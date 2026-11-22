@@ -1,8 +1,8 @@
 # yomi-app
 
-De tv-app van Yomi (TypeScript-webapp, eerst voor Titan OS).
+The Yomi TV app (TypeScript web app, Titan OS first).
 
-- Ontwerp (centraal document): [yomi-server/docs/superpowers/specs/2026-11-21-yomi-design.md](https://github.com/flowan/yomi-server/blob/main/docs/superpowers/specs/2026-11-21-yomi-design.md)
+- Design (central document): [yomi-server/docs/superpowers/specs/2026-11-21-yomi-design.md](https://github.com/flowan/yomi-server/blob/main/docs/superpowers/specs/2026-11-21-yomi-design.md)
 - Server: [yomi-server](https://github.com/flowan/yomi-server)
-- Koppeldienst: [yomi-connect](https://github.com/flowan/yomi-connect)
-- Tv-proef: [yomi-test](https://github.com/flowan/yomi-test)
+- Pairing service: [yomi-connect](https://github.com/flowan/yomi-connect)
+- TV test: [yomi-test](https://github.com/flowan/yomi-test)
