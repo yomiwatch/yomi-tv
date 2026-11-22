@@ -8,14 +8,17 @@ const f2 = (n: number) => Number(n.toFixed(2));
 /** The mark scaled to `height`, with its bounding box's top-left at (x, y). */
 function placedMark(x: number, y: number, height: number, flat: boolean, idPrefix: string): string {
   const s = height / MARK_BOX.h;
-  return `<g transform="translate(${f2(x - MARK_BOX.x * s)} ${f2(y - MARK_BOX.y * s)}) scale(${f2(s)})">` +
+  return `<g transform="translate(${f2(x - MARK_BOX.x * s)} ${f2(y - MARK_BOX.y * s)}) scale(${Number(s.toFixed(5))})">` +
     markGroup({ flat, idPrefix }) + `</g>`;
 }
 
-/** Square icon: dark tile with the mark at 60% of its height, centered on its bounding box. */
+/**
+ * Square icon: dark tile with the mark centered on its bounding box, at 60% of
+ * the tile height (76% below 48 px, where every pixel of stroke counts).
+ */
 export function iconSvg(size: number, opts: { flat: boolean; rounded: boolean }): string {
   const r = opts.rounded ? f2(size * 0.22) : 0;
-  const h = size * 0.6;
+  const h = size * (size < 48 ? 0.76 : 0.6);
   const w = h * (MARK_BOX.w / MARK_BOX.h);
   return `<svg ${SVG_NS} width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">` +
     `<rect width="${size}" height="${size}" rx="${r}" fill="${COLORS.bg}"/>` +
