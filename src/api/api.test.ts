@@ -1,0 +1,170 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError, NetworkError, isUnauthorized } from "./errors";
+import { request } from "./http";
+import { createTvApi } from "./tv";
+import { createConnectApi } from "./connect";
+import { imageUrl } from "./images";
+
+type Call = { url: string; init: RequestInit };
+let calls: Call[];
+let respond: (url: string, init: RequestInit) => Promise<Response>;
+
+function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), { status, headers });
+}
+
+beforeEach(() => {
+  calls = [];
+  respond = async () => json({});
+  vi.stubGlobal("fetch", (url: string, init: RequestInit = {}) => {
+    calls.push({ url, init });
+    return respond(url, init);
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const BASE = "https://abc.s.yomi.watch:8443";
+const tokens = { device: () => "DEV", session: () => "SES" };
+const rejected = (p: Promise<unknown>) => p.then(() => null, (e: unknown) => e as ApiError) as Promise<ApiError>;
+const header = (c: Call, name: string) => new Headers(c.init.headers).get(name);
+
+describe("request", () => {
+  it("maps an error body to ApiError", async () => {
+    respond = async () => json({ error: "x", code: "wrong_pin" }, 403);
+    const e = await rejected(request(BASE, "/a", {}));
+    expect(e).toBeInstanceOf(ApiError);
+    expect(e.code).toBe("wrong_pin");
+    expect(e.status).toBe(403);
+    expect(isUnauthorized(e)).toBe(false);
+  });
+
+  it("falls back to internal_error and flags 401", async () => {
+    respond = async () => new Response("oops", { status: 401 });
+    const e = await rejected(request(BASE, "/a", {}));
+    expect(e.code).toBe("internal_error");
+    expect(isUnauthorized(e)).toBe(true);
+  });
+
+  it("parses Retry-After", async () => {
+    respond = async () => json({ error: "x", code: "rate_limited" }, 429, { "Retry-After": "30" });
+    const e = await rejected(request(BASE, "/a", {}));
+    expect(e.retryAfterS).toBe(30);
+  });
+
+  it("returns undefined for 204", async () => {
+    respond = async () => new Response(null, { status: 204 });
+    expect(await request(BASE, "/a", { method: "DELETE" })).toBeUndefined();
+  });
+
+  it("sends bearer token and JSON body", async () => {
+    await request(BASE, "/a", { method: "POST", body: { x: 1 }, token: "T" });
+    expect(header(calls[0], "Authorization")).toBe("Bearer T");
+    expect(header(calls[0], "Content-Type")).toBe("application/json");
+    expect(calls[0].init.body).toBe('{"x":1}');
+  });
+
+  it("turns a fetch rejection into NetworkError", async () => {
+    respond = async () => {
+      throw new TypeError("Failed to fetch");
+    };
+    await expect(request(BASE, "/a", {})).rejects.toBeInstanceOf(NetworkError);
+  });
+
+  it("turns a timeout into NetworkError", async () => {
+    respond = (_u, init) =>
+      new Promise((_res, rej) => {
+        init.signal!.addEventListener("abort", () => rej(new DOMException("aborted", "AbortError")));
+      });
+    await expect(request(BASE, "/a", { timeoutMs: 20 })).rejects.toBeInstanceOf(NetworkError);
+  });
+});
+
+describe("tv api", () => {
+  it("selectProfile uses the device token and pin body", async () => {
+    respond = async () => json({ sessionToken: "S" });
+    const api = createTvApi(BASE + "/", tokens);
+    expect(await api.selectProfile(3, "1234")).toEqual({ sessionToken: "S" });
+    expect(calls[0].url).toBe(`${BASE}/api/v1/profiles/3/select`);
+    expect(calls[0].init.method).toBe("POST");
+    expect(calls[0].init.body).toBe('{"pin":"1234"}');
+    expect(header(calls[0], "Authorization")).toBe("Bearer DEV");
+  });
+
+  it("home uses the session token", async () => {
+    const api = createTvApi(BASE, tokens);
+    await api.home();
+    expect(calls[0].url).toBe(`${BASE}/api/v1/home`);
+    expect(header(calls[0], "Authorization")).toBe("Bearer SES");
+  });
+
+  it("play sends null for automatic audio", async () => {
+    const api = createTvApi(BASE, tokens);
+    await api.play({ itemId: 7, startSeconds: 0, audioIndex: null, subtitleIndex: null });
+    expect(JSON.parse(calls[0].init.body as string)).toEqual({
+      itemId: 7,
+      startSeconds: 0,
+      audioIndex: null,
+      subtitleIndex: null,
+    });
+    expect(calls[0].url).toBe(`${BASE}/api/v1/play`);
+  });
+
+  it("session routes hit the right paths", async () => {
+    const api = createTvApi(BASE, tokens);
+    await api.putProgress(5, 12.5, 100, "s1");
+    await api.playFailed("s1", "audio");
+    await api.keepalive("s1");
+    await api.stopPlay("s1");
+    await api.item(9);
+    expect(calls.map((c) => `${c.init.method ?? "GET"} ${c.url.slice(BASE.length)}`)).toEqual([
+      "PUT /api/v1/progress/5",
+      "POST /api/v1/play/s1/failed",
+      "POST /api/v1/play/s1/keepalive",
+      "DELETE /api/v1/play/s1",
+      "GET /api/v1/items/9",
+    ]);
+    expect(JSON.parse(calls[0].init.body as string)).toEqual({ positionS: 12.5, durationS: 100, sessionId: "s1" });
+    expect(JSON.parse(calls[1].init.body as string)).toEqual({ stage: "audio" });
+  });
+
+  it("pairing routes need no token", async () => {
+    const api = createTvApi(BASE, tokens);
+    await api.requestCode("Living room");
+    await api.exchange("ABCDEF", "Living room");
+    expect(calls[0].url).toBe(`${BASE}/api/v1/devices/request`);
+    expect(calls[1].url).toBe(`${BASE}/api/v1/devices/exchange`);
+    expect(header(calls[0], "Authorization")).toBeNull();
+    expect(JSON.parse(calls[1].init.body as string)).toEqual({ code: "ABCDEF", deviceName: "Living room" });
+  });
+
+  it("absolute prefixes the base once", () => {
+    const p = "/api/v1/stream/t/s/index.m3u8";
+    expect(createTvApi(BASE, tokens).absolute(p)).toBe(BASE + p);
+    expect(createTvApi(BASE + "/", tokens).absolute(p)).toBe(BASE + p);
+  });
+});
+
+describe("imageUrl", () => {
+  const api = createTvApi(BASE, tokens);
+  it("adds the width", () => {
+    expect(imageUrl(api, "/api/v1/images/k1", 960)).toBe(`${BASE}/api/v1/images/k1?w=960`);
+  });
+  it("returns null for an empty path", () => {
+    expect(imageUrl(api, "", 960)).toBeNull();
+  });
+});
+
+describe("connect api", () => {
+  it("starts and polls pairing", async () => {
+    respond = async (url) =>
+      url.endsWith("/v1/pair")
+        ? json({ code: "ABC123", pollToken: "pt", expiresAt: "2026-01-01T00:00:00Z" })
+        : json({ serverURL: "" });
+    const api = createConnectApi("https://connect.yomi.watch/");
+    expect((await api.startPairing()).pollToken).toBe("pt");
+    expect(calls[0].url).toBe("https://connect.yomi.watch/v1/pair");
+    expect(calls[0].init.method).toBe("POST");
+    expect(await api.pollPairing("a b")).toEqual({ serverURL: "" });
+    expect(calls[1].url).toBe("https://connect.yomi.watch/v1/pair/a%20b");
+  });
+});
