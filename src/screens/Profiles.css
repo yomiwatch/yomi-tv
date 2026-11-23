@@ -1,0 +1,94 @@
+.profiles {
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+}
+.profiles__title {
+  position: absolute;
+  top: 300px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-size: 56px;
+  font-weight: 700;
+}
+.profiles__row {
+  position: absolute;
+  top: 436px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 64px;
+  align-items: flex-start;
+}
+.profile {
+  width: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  opacity: 0.8;
+}
+.profile--focused {
+  opacity: 1;
+}
+.profile__circle {
+  position: relative;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 88px;
+  font-weight: 700;
+  color: var(--bg);
+  outline: 5px solid transparent;
+  outline-offset: 6px;
+}
+.profile--focused .profile__circle {
+  outline-color: #fff;
+}
+.profile__lock {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.profile__name {
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.profile--focused .profile__name {
+  color: #fff;
+}
+.profiles__foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-3);
+}
+.profiles__server {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 22px;
+}
+.profiles__tmdb {
+  font-size: 18px;
+}

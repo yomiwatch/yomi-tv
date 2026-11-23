@@ -41,6 +41,11 @@
   "errors.network": "Can't reach your server",
   "errors.cannot_play": "This title can't be played on this TV",
   "pairing.unpaired": "This TV was unpaired from your server. Pair it again.",
+  "profiles.title": "Who's watching?",
+  "profiles.connected": "Connected to {server}",
+  "tmdb.attribution": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+  "pin.title": "Enter {name}'s PIN",
+  "pin.delete": "Delete",
   "common.tryAgain": "Try again",
   "common.back": "Back"
 }

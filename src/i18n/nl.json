@@ -41,6 +41,11 @@
   "errors.network": "Je server is niet bereikbaar",
   "errors.cannot_play": "Deze titel kan niet op deze tv worden afgespeeld",
   "pairing.unpaired": "Deze tv is ontkoppeld van je server. Koppel hem opnieuw.",
+  "profiles.title": "Wie kijkt er?",
+  "profiles.connected": "Verbonden met {server}",
+  "tmdb.attribution": "Dit product gebruikt de TMDB API, maar wordt niet ondersteund of gecertificeerd door TMDB.",
+  "pin.title": "Pincode van {name}",
+  "pin.delete": "Wissen",
   "common.tryAgain": "Opnieuw proberen",
   "common.back": "Terug"
 }
