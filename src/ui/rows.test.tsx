@@ -6,6 +6,7 @@ import { Block } from "./Block";
 import { MenuRail } from "./MenuRail";
 import { Row, rowsWindow, type BlockData } from "./Row";
 
+const flush = () => Promise.resolve();
 const press = (key: string) => window.dispatchEvent(new KeyboardEvent("keydown", { key }));
 afterEach(cleanup);
 
@@ -39,8 +40,9 @@ describe("rowsWindow", () => {
 });
 
 describe("Row", () => {
-  it("widens the focused block and slides the track", () => {
+  it("widens the focused block and slides the track", async () => {
     const { container } = mountRow(10);
+    await flush();
     expect(container.querySelector(".block")!.classList.contains("block--wide")).toBe(true);
     for (let i = 0; i < 4; i++) press("ArrowRight");
     const wide = container.querySelectorAll(".block--wide");
@@ -50,15 +52,17 @@ describe("Row", () => {
     expect(container.querySelector('[data-key="3"]')!.classList.contains("block--past")).toBe(true);
   });
 
-  it("holding right 20x ends at the last item", () => {
+  it("holding right 20x ends at the last item", async () => {
     const { container } = mountRow(10);
+    await flush();
     for (let i = 0; i < 20; i++) press("ArrowRight");
     expect(container.querySelector(".block--wide")!.getAttribute("data-key")).toBe("9");
   });
 
-  it("renders only the window", () => {
+  it("renders only the window", async () => {
     const { container } = mountRow(50);
     expect(container.querySelectorAll(".block")).toHaveLength(4);
+    await flush();
     for (let i = 0; i < 10; i++) press("ArrowRight");
     const keys = [...container.querySelectorAll(".block")].map((b) => b.getAttribute("data-key"));
     expect(keys[0]).toBe("5");
@@ -66,7 +70,7 @@ describe("Row", () => {
     expect(keys).toHaveLength(9);
   });
 
-  it("enters at entry() inside a long row", () => {
+  it("enters at entry() inside a long row", async () => {
     const { container } = render(() => (
       <FocusRoot>
         <FocusNode id="root" kind="column" index={0}>
@@ -75,11 +79,18 @@ describe("Row", () => {
         </FocusNode>
       </FocusRoot>
     ));
+    await flush();
     press("ArrowDown");
     expect(container.querySelector(".block--wide")!.getAttribute("data-key")).toBe("30");
   });
 
-  it("follows a changed entry() while the row is not focused", () => {
+  it("enters at entry() when the row is the first leaf in the tree", async () => {
+    const { container } = mountRow(50, { entry: () => 30 });
+    await flush();
+    expect(container.querySelector(".block--wide")!.getAttribute("data-key")).toBe("30");
+  });
+
+  it("follows a changed entry() while the row is not focused", async () => {
     const [entry, setEntry] = createSignal(0);
     const { container } = render(() => (
       <FocusRoot>
@@ -90,11 +101,12 @@ describe("Row", () => {
       </FocusRoot>
     ));
     setEntry(20);
+    await flush();
     press("ArrowDown");
     expect(container.querySelector(".block--wide")!.getAttribute("data-key")).toBe("20");
   });
 
-  it("clamps when items shrink while focused", () => {
+  it("clamps when items shrink while focused", async () => {
     const [items, setItems] = createSignal(data(10));
     const { container } = render(() => (
       <FocusRoot>
@@ -103,15 +115,18 @@ describe("Row", () => {
         </FocusNode>
       </FocusRoot>
     ));
+    await flush();
     for (let i = 0; i < 8; i++) press("ArrowRight");
     setItems(data(3));
+    await flush();
     expect(container.querySelectorAll(".block").length).toBe(3);
     expect(container.querySelector(".block--wide")!.getAttribute("data-key")).toBe("2");
     expect((container.querySelector(".row__track") as HTMLElement).style.transform).toBe("translateX(-776px)");
   });
 
-  it("positions blocks by transform only", () => {
+  it("positions blocks by transform only", async () => {
     const { container } = mountRow(10);
+    await flush();
     press("ArrowRight");
     const tx = (k: string) => (container.querySelector(`[data-key="${k}"]`) as HTMLElement).style.transform;
     expect(tx("0")).toBe("translateX(0px)");
@@ -120,19 +135,21 @@ describe("Row", () => {
     expect((container.querySelector(".row__blocks") as HTMLElement).style.marginLeft).toBe("");
   });
 
-  it("reports focus and ok", () => {
+  it("reports focus and ok", async () => {
     const onOk = vi.fn();
     const onFocusItem = vi.fn();
     mountRow(5, { onOk, onFocusItem });
+    await flush();
     press("ArrowRight");
     press("Enter");
     expect(onFocusItem).toHaveBeenLastCalledWith(1);
     expect(onOk).toHaveBeenCalledWith(1);
   });
 
-  it("never reads layout on the key path", () => {
+  it("never reads layout on the key path", async () => {
     mountRow(30);
     const spy = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    await flush();
     for (let i = 0; i < 10; i++) press("ArrowRight");
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
@@ -169,7 +186,7 @@ describe("Block", () => {
 });
 
 describe("MenuRail", () => {
-  it("expands while it holds focus and collapses when focus leaves", () => {
+  it("expands while it holds focus and collapses when focus leaves", async () => {
     const { container } = render(() => (
       <FocusRoot>
         <FocusNode id="root" kind="row" index={0}>
@@ -181,7 +198,9 @@ describe("MenuRail", () => {
       </FocusRoot>
     ));
     const rail = () => container.querySelector(".menu")!;
+    await flush();
     expect(rail().classList.contains("menu--open")).toBe(true);
+    await flush();
     press("ArrowRight");
     expect(rail().classList.contains("menu--open")).toBe(false);
     press("ArrowLeft");
