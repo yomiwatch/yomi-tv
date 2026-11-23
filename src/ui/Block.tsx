@@ -21,6 +21,8 @@ export interface BlockProps {
   focused: boolean;
   /** Before the focused block: shown dimmed. */
   past?: boolean;
+  /** Left offset in px, applied as a transform (the row positions blocks without layout changes). */
+  x?: number;
 }
 
 /** Presentation only; the focus node lives in Row. The focused block is wide (960), the others narrow (360). */
@@ -30,6 +32,7 @@ export function Block(props: BlockProps): JSX.Element {
       class="block"
       classList={{ "block--wide": props.focused, "block--past": !!props.past && !props.focused }}
       data-key={props.data.key}
+      style={props.x === undefined ? undefined : { transform: `translateX(${props.x}px)` }}
     >
       <div class="block__image" classList={{ "block__image--empty": !props.data.backdrop }}>
         <Show when={props.data.backdrop}>{(src) => <img class="block__backdrop" src={src()} alt="" decoding="async" />}</Show>

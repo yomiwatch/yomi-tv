@@ -1,11 +1,12 @@
-import { createMemo, createSignal, For, type JSX } from "solid-js";
-import { FocusNode, useFocused } from "../nav/solid";
+import { createComputed, createEffect, createMemo, createSignal, For, on, type JSX } from "solid-js";
+import { FocusNode, useFocused, useFocusTree } from "../nav/solid";
 import { Block, type BlockData } from "./Block";
 import "./ui.css";
 
 export type { BlockData } from "./Block";
 
 const STEP = 388; // 360 block + 28 gap
+const WIDE_EXTRA = 600; // 960 - 360
 
 /**
  * [start, end) of the block indices that render for the focused index: `radius` ahead,
@@ -29,25 +30,49 @@ export interface RowProps {
 
 function RowBlock(props: { leafId: string; data: BlockData; i: number; focusedIndex: () => number }): JSX.Element {
   const focused = useFocused(props.leafId);
-  return <Block data={props.data} focused={focused()} past={props.i < props.focusedIndex()} />;
+  // The wide focused block is 600 px wider than the narrow ones, so blocks after it shift right by that much.
+  const x = () => props.i * STEP + (props.i > props.focusedIndex() ? WIDE_EXTRA : 0);
+  return <Block data={props.data} focused={focused()} past={props.i < props.focusedIndex()} x={x()} />;
 }
 
 /** Leaf ids are `${row id}/${block key}`; block keys must be unique within the row. */
 export function Row(props: RowProps): JSX.Element {
   // Index the track is slid to; follows the focus engine through the leaves' onFocus.
-  const [focusedIndex, setFocusedIndex] = createSignal(Math.max(0, props.entry?.() ?? 0));
+  const [rawIndex, setRawIndex] = createSignal(Math.max(0, props.entry?.() ?? 0));
+  const last = () => Math.max(0, props.items.length - 1);
+  const focusedIndex = () => Math.min(rawIndex(), last());
+  const rowFocused = useFocused(props.id);
+  // While the row is not focused, keep the window centred on where it will be entered.
+  createComputed(() => {
+    if (!rowFocused() && props.entry) setRawIndex(Math.max(0, props.entry()));
+  });
+  // When the items change under focus (refresh), land on the clamped item instead of wherever the engine fell back to.
+  const tree = useFocusTree();
+  createEffect(
+    on(
+      () => props.items,
+      () => {
+        if (!rowFocused()) return;
+        const item = props.items[focusedIndex()];
+        if (item) tree.focus(`${props.id}/${item.key}`);
+      },
+      { defer: true },
+    ),
+  );
   const win = createMemo(() => rowsWindow(props.items.length, focusedIndex()));
   // One stable object per item so <For> keeps the DOM of blocks that stay in the window.
   const indexed = createMemo(() => props.items.map((data, i) => ({ data, i })));
   const visible = createMemo(() => indexed().slice(win()[0], win()[1]));
+  // The engine counts only registered (windowed) leaves, so translate the item index to a window position.
+  const enterAt = () => (props.entry ? Math.min(Math.max(0, props.entry()), last()) : focusedIndex()) - win()[0];
 
   return (
-    <FocusNode id={props.id} kind="row" index={props.index} entry={props.entry}>
+    <FocusNode id={props.id} kind="row" index={props.index} entry={enterAt}>
       <section class="row">
         <h2 class="row__title">{props.title}</h2>
         <div class="row__clip">
           <div class="row__track" style={{ transform: `translateX(-${focusedIndex() * STEP}px)` }}>
-            <div class="row__blocks" style={{ "margin-left": `${win()[0] * STEP}px` }}>
+            <div class="row__blocks">
               <For each={visible()}>
                 {(entry) => {
                   const leafId = `${props.id}/${entry.data.key}`;
@@ -57,7 +82,7 @@ export function Row(props: RowProps): JSX.Element {
                       kind="leaf"
                       index={entry.i}
                       onFocus={() => {
-                        setFocusedIndex(entry.i);
+                        setRawIndex(entry.i);
                         props.onFocusItem(entry.i);
                       }}
                       onOk={() => props.onOk(entry.i)}

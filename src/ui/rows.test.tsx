@@ -1,4 +1,5 @@
 import { cleanup, render } from "@solidjs/testing-library";
+import { createSignal } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FocusNode, FocusRoot } from "../nav/solid";
 import { Block } from "./Block";
@@ -63,6 +64,60 @@ describe("Row", () => {
     expect(keys[0]).toBe("5");
     expect(keys[keys.length - 1]).toBe("13");
     expect(keys).toHaveLength(9);
+  });
+
+  it("enters at entry() inside a long row", () => {
+    const { container } = render(() => (
+      <FocusRoot>
+        <FocusNode id="root" kind="column" index={0}>
+          <FocusNode id="other" kind="leaf" index={0} />
+          <Row id="r" title="R" items={data(50)} index={1} entry={() => 30} onOk={() => {}} onFocusItem={() => {}} />
+        </FocusNode>
+      </FocusRoot>
+    ));
+    press("ArrowDown");
+    expect(container.querySelector(".block--wide")!.getAttribute("data-key")).toBe("30");
+  });
+
+  it("follows a changed entry() while the row is not focused", () => {
+    const [entry, setEntry] = createSignal(0);
+    const { container } = render(() => (
+      <FocusRoot>
+        <FocusNode id="root" kind="column" index={0}>
+          <FocusNode id="other" kind="leaf" index={0} />
+          <Row id="r" title="R" items={data(50)} index={1} entry={entry} onOk={() => {}} onFocusItem={() => {}} />
+        </FocusNode>
+      </FocusRoot>
+    ));
+    setEntry(20);
+    press("ArrowDown");
+    expect(container.querySelector(".block--wide")!.getAttribute("data-key")).toBe("20");
+  });
+
+  it("clamps when items shrink while focused", () => {
+    const [items, setItems] = createSignal(data(10));
+    const { container } = render(() => (
+      <FocusRoot>
+        <FocusNode id="root" kind="column" index={0}>
+          <Row id="r" title="R" items={items()} index={0} onOk={() => {}} onFocusItem={() => {}} />
+        </FocusNode>
+      </FocusRoot>
+    ));
+    for (let i = 0; i < 8; i++) press("ArrowRight");
+    setItems(data(3));
+    expect(container.querySelectorAll(".block").length).toBe(3);
+    expect(container.querySelector(".block--wide")!.getAttribute("data-key")).toBe("2");
+    expect((container.querySelector(".row__track") as HTMLElement).style.transform).toBe("translateX(-776px)");
+  });
+
+  it("positions blocks by transform only", () => {
+    const { container } = mountRow(10);
+    press("ArrowRight");
+    const tx = (k: string) => (container.querySelector(`[data-key="${k}"]`) as HTMLElement).style.transform;
+    expect(tx("0")).toBe("translateX(0px)");
+    expect(tx("1")).toBe("translateX(388px)");
+    expect(tx("2")).toBe("translateX(1376px)");
+    expect((container.querySelector(".row__blocks") as HTMLElement).style.marginLeft).toBe("");
   });
 
   it("reports focus and ok", () => {
