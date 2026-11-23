@@ -1,0 +1,346 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError, NetworkError } from "../api/errors";
+import type { TokenSource, TvApi } from "../api/tv";
+import type { Capabilities, Profile, ServerInfo } from "../api/types";
+import { t } from "../i18n";
+import type { KeyValueStore, Platform } from "../platform";
+import { createAppState, type Screen } from "./app";
+
+const CAPS: Capabilities = { video: ["h264"], audio: ["aac"], hdr10: false, hlg: false, dolbyVision: false, maxWidth: 1920 };
+const anna: Profile = { id: 1, name: "Anna", color: "amber", hasPin: false };
+const ben: Profile = { id: 2, name: "Ben", color: "blue", hasPin: true };
+const info = (profiles: Profile[]): ServerInfo => ({ name: "Home server", version: "1.0", profiles });
+
+function memoryStore(init: Record<string, string> = {}): KeyValueStore & { data: Map<string, string> } {
+  const data = new Map(Object.entries(init));
+  return {
+    data,
+    get: (k) => data.get(k) ?? null,
+    set: (k, v) => void data.set(k, v),
+    remove: (k) => void data.delete(k),
+  };
+}
+
+const PAIRED = { serverUrl: "https://media.example.nl", deviceToken: "dev-1" };
+
+function setup(opts: { stored?: Record<string, string>; profiles?: Profile[] } = {}) {
+  const store = memoryStore(opts.stored ?? PAIRED);
+  const platform: Platform = {
+    name: "desktop",
+    mapKey: () => null,
+    exit: vi.fn(),
+    deviceName: () => "Browser",
+    storage: store,
+  };
+  const api = {
+    server: vi.fn(async () => info(opts.profiles ?? [anna, ben])),
+    putCapabilities: vi.fn(async () => undefined),
+    selectProfile: vi.fn(async () => ({ sessionToken: "sess-1" })),
+  };
+  let tokens: TokenSource | null = null;
+  const makeApi = vi.fn((_base: string, src: TokenSource) => {
+    tokens = src;
+    return api as unknown as TvApi;
+  });
+  let focus: string | null = null;
+  let clock = 1_000_000;
+  const app = createAppState({
+    platform,
+    makeApi,
+    detectCaps: async () => CAPS,
+    currentFocus: () => focus,
+    now: () => clock,
+  });
+  return {
+    app,
+    api,
+    store,
+    platform,
+    makeApi,
+    tokens: () => tokens,
+    setFocus: (id: string | null) => (focus = id),
+    advance: (ms: number) => (clock += ms),
+  };
+}
+
+const flush = () => new Promise((r) => setTimeout(r, 0));
+const names = (stack: readonly Screen[]) =>
+  stack.map((s) => ("itemId" in s ? `${s.name} ${s.itemId}` : s.name));
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("start", () => {
+  it("goes to pairing without a stored pairing", async () => {
+    const { app, api } = setup({ stored: {} });
+    await app.start();
+    expect(app.screen().name).toBe("pairing");
+    expect(app.api()).toBeNull();
+    expect(api.server).not.toHaveBeenCalled();
+  });
+
+  it("shows profiles for a server with 2 profiles and reports the capabilities once", async () => {
+    const { app, api, makeApi, tokens } = setup();
+    await app.start();
+    await flush();
+    expect(app.screen().name).toBe("profiles");
+    expect(app.server()?.profiles).toHaveLength(2);
+    expect(api.putCapabilities).toHaveBeenCalledTimes(1);
+    expect(api.putCapabilities).toHaveBeenCalledWith(CAPS);
+    expect(makeApi).toHaveBeenCalledWith(PAIRED.serverUrl, expect.anything());
+    expect(tokens()!.device()).toBe("dev-1");
+    expect(tokens()!.session()).toBeNull();
+  });
+
+  it("only warns when reporting the capabilities fails", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { app, api } = setup();
+    api.putCapabilities.mockRejectedValueOnce(new NetworkError());
+    await app.start();
+    await flush();
+    expect(app.screen().name).toBe("profiles");
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it("selects a single profile without PIN and goes home", async () => {
+    const { app, api, tokens } = setup({ profiles: [anna] });
+    await app.start();
+    expect(api.selectProfile).toHaveBeenCalledWith(1);
+    expect(app.screen().name).toBe("home");
+    expect(app.profile()).toEqual(anna);
+    expect(tokens()!.session()).toBe("sess-1");
+  });
+
+  it("shows profiles for a single profile with a PIN", async () => {
+    const { app, api } = setup({ profiles: [ben] });
+    await app.start();
+    expect(api.selectProfile).not.toHaveBeenCalled();
+    expect(app.screen().name).toBe("profiles");
+  });
+
+  it("clears the pairing on 401 and shows the unpaired notice", async () => {
+    const { app, api, store } = setup();
+    api.server.mockRejectedValueOnce(new ApiError(401, "unauthorized"));
+    await app.start();
+    expect(store.data.size).toBe(0);
+    expect(app.screen().name).toBe("pairing");
+    expect(app.api()).toBeNull();
+    expect(app.notice()).toBe(t("pairing.unpaired"));
+  });
+
+  it("shows the network error and retries with start", async () => {
+    const { app, api } = setup();
+    api.server.mockRejectedValueOnce(new NetworkError());
+    await app.start();
+    const s = app.screen();
+    expect(s).toMatchObject({ name: "error", code: "network" });
+    if (s.name !== "error") throw new Error("expected error screen");
+    s.retry();
+    await flush();
+    expect(api.server).toHaveBeenCalledTimes(2);
+    expect(app.screen().name).toBe("profiles");
+  });
+
+  it("reports starting() while the server check runs", async () => {
+    const { app, api } = setup();
+    let resolve!: (v: ServerInfo) => void;
+    api.server.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+    const done = app.start();
+    expect(app.starting()).toBe(true);
+    resolve(info([anna, ben]));
+    await done;
+    expect(app.starting()).toBe(false);
+  });
+});
+
+describe("pairing and session", () => {
+  it("savePairing stores both keys and creates the api", () => {
+    const { app, store, makeApi } = setup({ stored: {} });
+    app.savePairing("https://tv.example.nl", "dev-9");
+    expect(store.data.get("serverUrl")).toBe("https://tv.example.nl");
+    expect(store.data.get("deviceToken")).toBe("dev-9");
+    expect(makeApi).toHaveBeenCalledWith("https://tv.example.nl", expect.anything());
+    expect(app.api()).not.toBeNull();
+  });
+
+  it("keeps the session token in memory only", async () => {
+    const { app, store, tokens } = setup();
+    await app.start();
+    app.setSession(anna, "sess-7");
+    expect(tokens()!.session()).toBe("sess-7");
+    expect(app.profile()).toEqual(anna);
+    expect([...store.data.values()]).not.toContain("sess-7");
+  });
+});
+
+describe("handleError", () => {
+  async function onHome() {
+    const ctx = setup({ profiles: [anna] });
+    await ctx.app.start();
+    expect(ctx.app.screen().name).toBe("home");
+    return ctx;
+  }
+
+  it("401 with the device still valid → profiles", async () => {
+    const { app, api } = await onHome();
+    app.handleError(new ApiError(401, "unauthorized"), () => {});
+    await flush();
+    expect(api.server).toHaveBeenCalledTimes(2);
+    expect(app.screen().name).toBe("profiles");
+    expect(app.profile()).toBeNull();
+  });
+
+  it("401 with the device revoked → pairing with the unpaired notice", async () => {
+    const { app, api, store } = await onHome();
+    api.server.mockRejectedValueOnce(new ApiError(401, "unauthorized"));
+    app.handleError(new ApiError(401, "unauthorized"), () => {});
+    await flush();
+    expect(app.screen().name).toBe("pairing");
+    expect(store.data.size).toBe(0);
+    expect(app.notice()).toBe(t("pairing.unpaired"));
+  });
+
+  it("NetworkError → error screen with the given retry", async () => {
+    const { app } = await onHome();
+    const retry = vi.fn();
+    app.handleError(new NetworkError(), retry);
+    const s = app.screen();
+    expect(s).toMatchObject({ name: "error", code: "network" });
+    if (s.name === "error") s.retry();
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("other ApiError → error screen with its code", async () => {
+    const { app } = await onHome();
+    app.handleError(new ApiError(404, "item_not_found"), () => {});
+    expect(app.screen()).toMatchObject({ name: "error", code: "item_not_found" });
+  });
+
+  it("ignores a failure of a request the caller aborted itself", async () => {
+    const { app } = await onHome();
+    const ctrl = new AbortController();
+    ctrl.abort();
+    app.handleError(new NetworkError(), () => {}, ctrl.signal);
+    app.handleError(new DOMException("aborted", "AbortError"), () => {});
+    expect(app.screen().name).toBe("home");
+  });
+});
+
+describe("navigation stack", () => {
+  async function onHome() {
+    const ctx = setup({ profiles: [anna] });
+    await ctx.app.start();
+    return ctx;
+  }
+
+  it("back() on the bottom screen exits the app", async () => {
+    const { app, platform } = await onHome();
+    app.back();
+    expect(platform.exit).toHaveBeenCalledTimes(1);
+    expect(app.screen().name).toBe("home");
+  });
+
+  it("back() pops a pushed screen", async () => {
+    const { app, platform } = await onHome();
+    app.go({ name: "detail", itemId: 7 });
+    expect(app.screen()).toEqual({ name: "detail", itemId: 7 });
+    app.back();
+    expect(app.screen().name).toBe("home");
+    expect(platform.exit).not.toHaveBeenCalled();
+  });
+
+  it("replace() swaps the top screen", async () => {
+    const { app } = await onHome();
+    app.go({ name: "detail", itemId: 7 });
+    app.replace({ name: "player", itemId: 7, startSeconds: 0 });
+    expect(names(app.stack())).toEqual(["home", "player 7"]);
+  });
+
+  it("restores the focus once after back()", async () => {
+    const { app, setFocus } = await onHome();
+    setFocus("row-recent/3");
+    app.go({ name: "detail", itemId: 7 });
+    expect(app.restoreFocus()).toBeNull();
+    setFocus("detail/play");
+    app.back();
+    expect(app.restoreFocus()).toBe("row-recent/3");
+    expect(app.restoreFocus()).toBeNull();
+  });
+
+  it("go() to a screen already on the stack pops back to it", async () => {
+    const { app } = await onHome();
+    app.go({ name: "detail", itemId: 7 });
+    app.go({ name: "detail", itemId: 9 });
+    app.go({ name: "home" });
+    expect(names(app.stack())).toEqual(["home"]);
+
+    app.go({ name: "detail", itemId: 7 });
+    app.go({ name: "detail", itemId: 9 });
+    expect(names(app.stack())).toEqual(["home", "detail 7", "detail 9"]);
+    app.go({ name: "detail", itemId: 7 });
+    expect(names(app.stack())).toEqual(["home", "detail 7"]);
+  });
+
+  it("keeps the focus of the entry go() pops back to", async () => {
+    const { app, setFocus } = await onHome();
+    setFocus("row-recent/3");
+    app.go({ name: "detail", itemId: 7 });
+    app.go({ name: "detail", itemId: 9 });
+    app.go({ name: "home" });
+    expect(app.restoreFocus()).toBe("row-recent/3");
+  });
+
+  it("caps the stack at 10 entries and never drops home", async () => {
+    const { app } = await onHome();
+    for (let i = 1; i <= 12; i++) app.go({ name: "detail", itemId: i });
+    const stack = app.stack();
+    expect(stack).toHaveLength(10);
+    expect(stack[0].name).toBe("home");
+    expect(names(stack).slice(1)).toEqual([4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => `detail ${i}`));
+  });
+
+  it("makes home the bottom of the stack when coming from profiles", async () => {
+    const { app } = setup();
+    await app.start();
+    app.go({ name: "pin", profile: ben });
+    app.setSession(ben, "sess-2");
+    app.go({ name: "home" });
+    expect(names(app.stack())).toEqual(["home"]);
+  });
+});
+
+describe("cached", () => {
+  it("serves within the TTL and reloads after it and after setSession", async () => {
+    const { app, advance } = setup();
+    await app.start();
+    let n = 0;
+    const load = vi.fn(async () => ++n);
+    expect(await app.cached("home", 60_000, load)).toBe(1);
+    advance(59_000);
+    expect(await app.cached("home", 60_000, load)).toBe(1);
+    expect(load).toHaveBeenCalledTimes(1);
+    advance(2_000);
+    expect(await app.cached("home", 60_000, load)).toBe(2);
+    expect(load).toHaveBeenCalledTimes(2);
+    app.setSession(anna, "sess-3");
+    expect(await app.cached("home", 60_000, load)).toBe(3);
+    expect(load).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not keep a failed load", async () => {
+    const { app } = setup();
+    const load = vi.fn().mockRejectedValueOnce(new NetworkError()).mockResolvedValueOnce("ok");
+    await expect(app.cached("home", 60_000, load)).rejects.toBeInstanceOf(NetworkError);
+    expect(await app.cached("home", 60_000, load)).toBe("ok");
+  });
+
+  it("is cleared by clearPairing", async () => {
+    const { app } = setup();
+    const load = vi.fn(async () => "x");
+    await app.cached("home", 60_000, load);
+    app.clearPairing();
+    await app.cached("home", 60_000, load);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(app.notice()).toBeNull();
+    expect(app.screen().name).toBe("pairing");
+  });
+});

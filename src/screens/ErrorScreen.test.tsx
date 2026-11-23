@@ -1,0 +1,43 @@
+import { cleanup, render, screen } from "@solidjs/testing-library";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { errorText, t } from "../i18n";
+import { FocusRoot } from "../nav/solid";
+import { ErrorScreen } from "./ErrorScreen";
+
+const press = (key: string) => window.dispatchEvent(new KeyboardEvent("keydown", { key }));
+
+afterEach(cleanup);
+
+function mount() {
+  const onRetry = vi.fn();
+  const onBack = vi.fn();
+  render(() => (
+    <FocusRoot>
+      <ErrorScreen code="network" onRetry={onRetry} onBack={onBack} />
+    </FocusRoot>
+  ));
+  return { onRetry, onBack };
+}
+
+describe("ErrorScreen", () => {
+  it("shows the translated error and focuses Try again", () => {
+    const { onRetry } = mount();
+    expect(screen.getByText(errorText("network"))).toBeTruthy();
+    const retry = screen.getByText(t("common.tryAgain"));
+    expect(retry.classList.contains("btn--focused")).toBe(true);
+    expect(screen.getByText(t("common.back")).classList.contains("btn--focused")).toBe(false);
+    press("Enter");
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes back with the Back button and the back key", () => {
+    const { onRetry, onBack } = mount();
+    press("ArrowRight");
+    expect(screen.getByText(t("common.back")).classList.contains("btn--focused")).toBe(true);
+    press("Enter");
+    expect(onBack).toHaveBeenCalledTimes(1);
+    press("Escape");
+    expect(onBack).toHaveBeenCalledTimes(2);
+    expect(onRetry).not.toHaveBeenCalled();
+  });
+});

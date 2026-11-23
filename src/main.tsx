@@ -5,6 +5,15 @@ import "@fontsource/inter/600.css";
 import "@fontsource/inter/700.css";
 import "./theme/tokens.css";
 import "./theme/global.css";
+import { createTvApi } from "./api/tv";
 import { App } from "./App";
+import { browserCapsEnv, detectCapabilities } from "./caps/detect";
+import { platform } from "./platform";
 
-render(() => <App />, document.getElementById("root")!);
+const deps = {
+  platform,
+  makeApi: createTvApi,
+  detectCaps: () => detectCapabilities(browserCapsEnv()),
+};
+
+render(() => <App deps={deps} />, document.getElementById("root")!);

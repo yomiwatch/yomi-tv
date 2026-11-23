@@ -1,0 +1,341 @@
+// Central app state: pairing (device token, persisted), the profile session (in memory only),
+// the in-memory screen stack with per-entry focus snapshots, a small cache, startup and error
+// routing. No DOM here: the focus tree reaches this module only through `deps.currentFocus`.
+import { createContext, createSignal, useContext } from "solid-js";
+import { ApiError, NetworkError, isUnauthorized } from "../api/errors";
+import type { createTvApi, TvApi } from "../api/tv";
+import type { Capabilities, Profile, ServerInfo } from "../api/types";
+import { t } from "../i18n";
+import type { Platform } from "../platform";
+
+export type Screen =
+  | { name: "pairing" }
+  | { name: "manualAddress" }
+  | { name: "profiles" }
+  | { name: "pin"; profile: Profile }
+  | { name: "home" }
+  | { name: "detail"; itemId: number }
+  | { name: "player"; itemId: number; startSeconds: number }
+  | { name: "error"; code: string; retry: () => void };
+
+export interface AppDeps {
+  platform: Platform;
+  makeApi: typeof createTvApi;
+  detectCaps: () => Promise<Capabilities>;
+  /** The focused leaf id (the focus tree's `current`). Saved into the top stack entry before go/replace. */
+  currentFocus?: () => string | null;
+  /** Clock for the cache; defaults to Date.now. */
+  now?: () => number;
+}
+
+export interface AppState {
+  /** The top of the stack: the only mounted screen. */
+  screen(): Screen;
+  /** The whole stack, bottom first (read-only view, for diagnostics and tests). */
+  stack(): readonly Screen[];
+  /** True while start() runs; the app shows Loading instead of the screen. */
+  starting(): boolean;
+  /** Push `s`; if an equal screen is already on the stack, pop back to it instead. `home` is always the bottom. */
+  go(s: Screen): void;
+  /** Pop the top screen; on the bottom screen exit the app. */
+  back(): void;
+  /** Swap the top screen. */
+  replace(s: Screen): void;
+  /** The focus id saved for the top entry (set when a screen above it was opened); returns it once, then null. */
+  restoreFocus(): string | null;
+  api(): TvApi | null;
+  server(): ServerInfo | null;
+  profile(): Profile | null;
+  start(): Promise<void>;
+  savePairing(baseUrl: string, deviceToken: string): void;
+  /** Forget the pairing and go to the pairing screen; "unpaired" sets the notice. */
+  clearPairing(reason?: "unpaired"): void;
+  setSession(profile: Profile, token: string): void;
+  /**
+   * Route a failed request. 401 → re-check the device (profiles or pairing); NetworkError and other
+   * ApiErrors → the error screen, which replaces the failing screen. The failing screen is unmounted
+   * while the error shows, so `retry` must navigate (e.g. `() => app.replace({name: "detail", itemId})`).
+   * Pass the request's AbortSignal: a request the caller cancelled itself is ignored.
+   */
+  handleError(e: unknown, retry: () => void, signal?: AbortSignal): void;
+  /** One-line message for the pairing screen (e.g. after the device was unpaired). */
+  notice(): string | null;
+  /** In-memory cache; cleared by setSession and clearPairing. Failed loads are not kept. */
+  cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T>;
+}
+
+interface Entry {
+  screen: Screen;
+  focusId: string | null;
+}
+
+const KEY_URL = "serverUrl"; // stored as yomi.serverUrl (storage adds the prefix)
+const KEY_TOKEN = "deviceToken"; // stored as yomi.deviceToken
+const MAX_STACK = 10;
+
+function sameScreen(a: Screen, b: Screen): boolean {
+  if (a.name !== b.name) return false;
+  if ((a.name === "detail" || a.name === "player") && (b.name === "detail" || b.name === "player")) {
+    return a.itemId === b.itemId;
+  }
+  return true;
+}
+
+function isAbort(e: unknown): boolean {
+  return typeof e === "object" && e !== null && (e as { name?: unknown }).name === "AbortError";
+}
+
+export function createAppState(deps: AppDeps): AppState {
+  const { platform } = deps;
+  const store = platform.storage;
+  const now = deps.now ?? Date.now;
+  const currentFocus = deps.currentFocus ?? (() => null);
+
+  const [entries, setEntries] = createSignal<Entry[]>([{ screen: { name: "pairing" }, focusId: null }]);
+  const [starting, setStarting] = createSignal(false);
+  const [api, setApi] = createSignal<TvApi | null>(null);
+  const [server, setServer] = createSignal<ServerInfo | null>(null);
+  const [profile, setProfile] = createSignal<Profile | null>(null);
+  const [notice, setNotice] = createSignal<string | null>(null);
+
+  let deviceToken: string | null = null;
+  let sessionToken: string | null = null;
+  let cache = new Map<string, { at: number; value: Promise<unknown> }>();
+  let startRun = 0;
+  let recheck: Promise<void> | null = null;
+
+  const top = () => entries()[entries().length - 1];
+  const reset = (s: Screen) => setEntries([{ screen: s, focusId: null }]);
+
+  /** Save the current focus into the top entry before leaving it. */
+  function snapshot(list: Entry[]): Entry[] {
+    const copy = list.slice();
+    copy[copy.length - 1] = { ...copy[copy.length - 1], focusId: currentFocus() };
+    return copy;
+  }
+
+  function makeApi(baseUrl: string): TvApi {
+    return deps.makeApi(baseUrl, { device: () => deviceToken, session: () => sessionToken });
+  }
+
+  function clearSession(): void {
+    sessionToken = null;
+    setProfile(null);
+    cache = new Map();
+  }
+
+  function setSession(p: Profile, token: string): void {
+    sessionToken = token;
+    setProfile(p);
+    cache = new Map();
+  }
+
+  function clearPairing(reason?: "unpaired"): void {
+    startRun++; // a start() in flight must not overwrite this
+    store.remove(KEY_URL);
+    store.remove(KEY_TOKEN);
+    deviceToken = null;
+    setApi(null);
+    setServer(null);
+    clearSession();
+    setNotice(reason === "unpaired" ? t("pairing.unpaired") : null);
+    setStarting(false);
+    reset({ name: "pairing" });
+  }
+
+  function savePairing(baseUrl: string, token: string): void {
+    store.set(KEY_URL, baseUrl);
+    store.set(KEY_TOKEN, token);
+    deviceToken = token;
+    setApi(makeApi(baseUrl));
+    setServer(null);
+    clearSession();
+    setNotice(null);
+  }
+
+  function errorScreen(e: unknown, retry: () => void): Screen {
+    if (e instanceof NetworkError) return { name: "error", code: "network", retry };
+    if (e instanceof ApiError) return { name: "error", code: e.code, retry };
+    console.error(e);
+    return { name: "error", code: "internal_error", retry };
+  }
+
+  async function start(): Promise<void> {
+    const run = ++startRun;
+    const live = () => run === startRun;
+    clearSession();
+    const url = store.get(KEY_URL);
+    const token = store.get(KEY_TOKEN);
+    if (!url || !token) {
+      deviceToken = null;
+      setApi(null);
+      setServer(null);
+      setStarting(false);
+      reset({ name: "pairing" });
+      return;
+    }
+    deviceToken = token;
+    const tv = makeApi(url);
+    setApi(tv);
+    setStarting(true);
+    try {
+      let info: ServerInfo;
+      try {
+        info = await tv.server();
+      } catch (e) {
+        if (!live()) return;
+        if (isUnauthorized(e)) clearPairing("unpaired");
+        else reset(errorScreen(e, () => void start()));
+        return;
+      }
+      if (!live()) return;
+      setServer(info);
+      deps
+        .detectCaps()
+        .then((caps) => tv.putCapabilities(caps))
+        .catch((e) => console.warn("capabilities not reported", e));
+
+      const only = info.profiles.length === 1 ? info.profiles[0] : null;
+      if (only && !only.hasPin) {
+        try {
+          const { sessionToken: s } = await tv.selectProfile(only.id);
+          if (!live()) return;
+          setSession(only, s);
+          reset({ name: "home" });
+        } catch (e) {
+          if (!live()) return;
+          if (isUnauthorized(e)) clearPairing("unpaired");
+          else if (e instanceof NetworkError) reset(errorScreen(e, () => void start()));
+          else reset({ name: "profiles" });
+        }
+        return;
+      }
+      reset({ name: "profiles" });
+    } finally {
+      if (live()) setStarting(false);
+    }
+  }
+
+  /** A 401: the session is gone. Re-check the device token to tell "pick a profile" from "unpaired". */
+  function recheckDevice(retry: () => void): void {
+    if (recheck) return; // several requests of one screen fail together
+    const tv = api();
+    if (!tv) {
+      clearPairing();
+      return;
+    }
+    clearSession();
+    recheck = (async () => {
+      try {
+        setServer(await tv.server());
+        reset({ name: "profiles" });
+      } catch (e) {
+        if (isUnauthorized(e)) clearPairing("unpaired");
+        else replace(errorScreen(e, retry));
+      } finally {
+        recheck = null;
+      }
+    })();
+  }
+
+  function handleError(e: unknown, retry: () => void, signal?: AbortSignal): void {
+    if (signal?.aborted || isAbort(e)) return;
+    if (isUnauthorized(e)) {
+      recheckDevice(retry);
+      return;
+    }
+    replace(errorScreen(e, retry));
+  }
+
+  function go(s: Screen): void {
+    const list = snapshot(entries());
+    if (s.name === "home") {
+      // Home is the root of a session: everything below it is discarded.
+      const home = list.find((en) => en.screen.name === "home");
+      setEntries([{ screen: s, focusId: home ? home.focusId : null }]);
+      return;
+    }
+    const at = list.findIndex((en) => sameScreen(en.screen, s));
+    if (at >= 0) {
+      // Pop back to that entry; its saved focus stays, the screen object is the new one.
+      setEntries(list.slice(0, at).concat({ screen: s, focusId: list[at].focusId }));
+      return;
+    }
+    list.push({ screen: s, focusId: null });
+    if (list.length > MAX_STACK) {
+      const drop = list.findIndex((en, i) => en.screen.name !== "home" && i < list.length - 1);
+      list.splice(drop, 1);
+    }
+    setEntries(list);
+  }
+
+  function replace(s: Screen): void {
+    if (s.name === "home") {
+      go(s);
+      return;
+    }
+    // The replaced entry's focus belongs to the old screen, so the new one starts fresh.
+    setEntries(entries().slice(0, -1).concat({ screen: s, focusId: null }));
+  }
+
+  function back(): void {
+    const list = entries();
+    if (list.length <= 1) {
+      platform.exit();
+      return;
+    }
+    setEntries(list.slice(0, -1));
+  }
+
+  function restoreFocus(): string | null {
+    const entry = top();
+    const id = entry.focusId;
+    if (id !== null) {
+      // Mutate in place: consuming the snapshot is not a navigation and must not remount the screen.
+      entry.focusId = null;
+    }
+    return id;
+  }
+
+  function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T> {
+    const hit = cache.get(key);
+    if (hit && now() - hit.at < ttlMs) return hit.value as Promise<T>;
+    const owner = cache;
+    const value = load();
+    const entry = { at: now(), value };
+    owner.set(key, entry);
+    value.catch(() => {
+      if (owner.get(key) === entry) owner.delete(key);
+    });
+    return value;
+  }
+
+  return {
+    screen: () => top().screen,
+    stack: () => entries().map((en) => en.screen),
+    starting,
+    go,
+    back,
+    replace,
+    restoreFocus,
+    api,
+    server,
+    profile,
+    start,
+    savePairing,
+    clearPairing,
+    setSession,
+    handleError,
+    notice,
+    cached,
+  };
+}
+
+export const AppContext = createContext<AppState>();
+
+/** The app state provided by App.tsx. */
+export function useApp(): AppState {
+  const app = useContext(AppContext);
+  if (!app) throw new Error("useApp: no AppContext provider");
+  return app;
+}
