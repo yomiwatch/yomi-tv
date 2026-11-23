@@ -141,5 +141,6 @@
   "player.next.button": "Next episode",
   "player.next.countdown": "Starts in {n} s",
   "warnings.subtitle_track_missing": "These subtitles aren't available. Playing without subtitles",
-  "warnings.dolby_vision_without_hdr10": "This video uses Dolby Vision, which this TV doesn't support. Colours may look off"
+  "warnings.dolby_vision_without_hdr10": "This video uses Dolby Vision, which this TV doesn't support. Colours may look off",
+  "detail.seasonFailed": "Couldn't load this season. Select it to try again"
 }

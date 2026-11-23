@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "../api/errors";
+import { ApiError, NetworkError } from "../api/errors";
 import type { TvApi } from "../api/tv";
 import type { Detail as DetailData, Home as HomeData } from "../api/types";
 import { App } from "../App";
@@ -370,6 +370,156 @@ describe("Detail · series", () => {
     press("ArrowLeft");
     press("Enter");
     expect(app.go).toHaveBeenLastCalledWith({ name: "player", itemId: 303, startSeconds: 0 });
+  });
+});
+
+describe("Detail · review fixes", () => {
+  it("Play from the start pressed twice while season 1 loads starts the player once", async () => {
+    const data = seriesData({ nextEpisode: undefined });
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const { app, api } = mount(100, data);
+    api.item.mockImplementation(async (id: number) => {
+      if (id === 201) await gate;
+      return data[id];
+    });
+    await flush();
+    press("Enter");
+    press("Enter");
+    release();
+    await flush();
+    await flush();
+    expect(app.go).toHaveBeenCalledTimes(1);
+    expect(app.go).toHaveBeenCalledWith({ name: "player", itemId: 301, startSeconds: 0 });
+  });
+
+  it("Play from the start uses the lowest season number, not the list order", async () => {
+    const data = seriesData({ nextEpisode: undefined });
+    const [s1, s2, s3] = data[100].seasons!;
+    const s0 = base(200, { kind: "season", title: "Specials", season: 0, parentId: 100, seriesId: 100 });
+    data[200] = { ...s0, episodes: [episode(600, 0, 1, 200)] };
+    data[100] = { ...data[100], seasons: [s0, s3, s2, s1] };
+    const { app } = mount(100, data);
+    await flush();
+    press("Enter");
+    await flush();
+    await flush();
+    expect(app.go).toHaveBeenCalledWith({ name: "player", itemId: 301, startSeconds: 0 });
+  });
+
+  it("movie rows step: quick moves change the background once, to the last item", async () => {
+    const recent = { continueWatching: [], recentlyAdded: [base(1), base(21), base(22), base(23)] };
+    const { container } = mount(1, { 1: base(1) }, { home: recent });
+    await flush();
+    vi.useFakeTimers();
+    try {
+      const bg = () => container.querySelector<HTMLImageElement>(".detail__bg")!.getAttribute("src");
+      expect(bg()).toBe("http://s/b1?w=1920");
+      press("ArrowDown"); // entering the rows step: immediate
+      expect(bg()).toBe("http://s/b21?w=1920");
+      await Promise.resolve();
+      const seen: (string | null)[] = [];
+      const obs = new MutationObserver(() => seen.push(bg()));
+      obs.observe(container.querySelector(".detail")!, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["src"],
+        childList: true,
+      });
+      press("ArrowRight");
+      press("ArrowRight");
+      await Promise.resolve();
+      expect(bg()).toBe("http://s/b21?w=1920");
+      vi.advanceTimersByTime(199);
+      await Promise.resolve();
+      expect(bg()).toBe("http://s/b21?w=1920");
+      vi.advanceTimersByTime(1);
+      await Promise.resolve();
+      expect(bg()).toBe("http://s/b23?w=1920");
+      expect(seen).toEqual(["http://s/b23?w=1920"]);
+      obs.disconnect();
+      // back to the hero: a pending change is dropped, the hero backdrop returns
+      press("ArrowLeft");
+      press("Escape");
+      vi.advanceTimersByTime(500);
+      await Promise.resolve();
+      expect(bg()).toBe("http://s/b1?w=1920");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a season id enters its series at that season's row", async () => {
+    const { container } = mount(203, seriesData());
+    await flush();
+    await flush();
+    press("ArrowDown");
+    await flush();
+    expect(container.querySelector(".row .row__title")).toBeTruthy();
+    expect(wide(container)).toBe("501");
+  });
+
+  it("an episode without seriesId finds its series through its season", async () => {
+    const data = seriesData();
+    data[402] = { ...data[402], seriesId: undefined };
+    const { container, api } = mount(402, data);
+    await flush();
+    await flush();
+    expect(api.item.mock.calls.slice(0, 3).map((c) => c[0])).toEqual([402, 202, 100]);
+    expect(container.querySelector(".detail__meta")!.textContent).toBe("Series·2025·3 seasons");
+    press("ArrowDown");
+    await flush();
+    expect(wide(container)).toBe("402");
+  });
+
+  it("an episode with no way to its series is never shown as a movie", async () => {
+    const data = seriesData();
+    data[402] = { ...data[402], seriesId: undefined, parentId: undefined };
+    const { container, app } = mount(402, data);
+    await flush();
+    expect(container.querySelector(".detail__hero")).toBeNull();
+    expect(app.handleError).toHaveBeenCalledWith(
+      expect.objectContaining({ code: "item_not_found" }),
+      expect.any(Function),
+    );
+  });
+
+  it("a failed neighbour prefetch marks the row and retries when it is focused", async () => {
+    const data = seriesData();
+    let fail202 = 1;
+    const { container, app, api } = mount(100, data);
+    api.item.mockImplementation(async (id: number) => {
+      if (id === 202 && fail202-- > 0) throw new NetworkError();
+      return data[id];
+    });
+    await flush();
+    await flush();
+    expect(app.handleError).not.toHaveBeenCalled();
+    expect(screen.getByText(t("detail.seasonFailed"))).toBeTruthy();
+    press("ArrowDown");
+    press("ArrowDown");
+    await flush();
+    await flush();
+    expect(app.handleError).not.toHaveBeenCalled();
+    expect(api.item.mock.calls.filter((c) => c[0] === 202).length).toBe(2);
+    expect(wide(container)).toBe("401");
+    expect(screen.queryByText(t("detail.seasonFailed"))).toBeNull();
+  });
+
+  it("a focused season that fails again goes to the error handling", async () => {
+    const data = seriesData();
+    const { app, api } = mount(100, data);
+    api.item.mockImplementation(async (id: number) => {
+      if (id === 202) throw new NetworkError();
+      return data[id];
+    });
+    await flush();
+    await flush();
+    expect(app.handleError).not.toHaveBeenCalled();
+    press("ArrowDown");
+    press("ArrowDown");
+    await flush();
+    expect(app.handleError).toHaveBeenCalledWith(expect.any(NetworkError), expect.any(Function));
   });
 });
 
