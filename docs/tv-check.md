@@ -1,0 +1,36 @@
+# TV check
+
+Checklist for the TV browser now and for DevView later. Items marked (DevView) need the full remote and developer tools.
+
+## Basics
+
+- [ ] The app loads from the test URL.
+- [ ] Capabilities are sent: `GET /admin/api/v1/devices` shows them for this device.
+- [ ] Pairing via code works.
+- [ ] Profile selection and PIN entry with the digit keys work.
+
+## Performance
+
+- [ ] Home scrolls smoothly: no visible lag on held arrow keys.
+- [ ] WebP images decode quickly.
+
+## Playback
+
+- [ ] H.264 plays.
+- [ ] HEVC 4K plays.
+- [ ] HEVC HDR10 plays, and is actually shown in HDR (not washed out).
+- [ ] Audio switch works.
+- [ ] Which audio codecs are audible (AAC, AC-3, E-AC-3, others)? Note the result per codec.
+- [ ] Subtitles work.
+- [ ] Progress shows up after reopening the app.
+
+## Open checks from the reviews
+
+- [ ] hls.js `startPosition: 0` works on the server's EVENT playlists (playback starts at the beginning, not at the live edge).
+- [ ] CORS works on `/api/v1/subtitles/...` (subtitle files load from the app's origin).
+- [ ] The server treats `subtitleIndex: null` as "none" when subtitles are remembered as off.
+
+## DevView
+
+- [ ] Key codes for arrows, OK, media keys and Info reach the app.
+- [ ] `localStorage` survives a TV restart (pairing is still there). If not, replace the store behind `platform/storage`.
