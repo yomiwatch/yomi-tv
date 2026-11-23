@@ -15,11 +15,19 @@ import "./Home.css";
 
 const HOME_TTL_MS = 60000;
 const HERO_FOCUS = "hero/continue";
+/** The only content leaf when the library is empty (keeps the menu closed on load). */
+const EMPTY_FOCUS = "home/empty";
 /** Rows column top in step 1 (a dimmed sliver under the hero) and step 2. */
 const ROWS_TOP_HERO = 930;
 const ROWS_TOP_LIST = 48;
-/** One row (36 title + 20 gap + 610 blocks) plus the 96 px between rows. */
+/**
+ * Vertical distance between row tops. Derived from src/ui/ui.css: `.row__title` height 36 + `.row` gap 20
+ * + `.row__blocks` height 610 (Block: 540 image + 14 gap + two text lines), plus `.home__rowlist` gap 96.
+ * Change it together with those heights.
+ */
 const ROW_PITCH = 762;
+/** Step-2 background follows focus only after the moves settle: one 1920 image per pause, not per key repeat. */
+const BG_DEBOUNCE_MS = 200;
 
 type RowKind = "continue" | "recent";
 
@@ -116,13 +124,30 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
     else detail(item);
   }
 
+  // The step-2 background: immediate on entering step 2, debounced while moving inside it.
+  let bgTimer: ReturnType<typeof setTimeout> | undefined;
+  const cancelBg = () => {
+    if (bgTimer !== undefined) clearTimeout(bgTimer);
+    bgTimer = undefined;
+  };
+  onCleanup(cancelBg);
+  function showBg(item: Item | undefined): void {
+    cancelBg();
+    if (step() !== "rows") {
+      setBgItem(item);
+      return;
+    }
+    bgTimer = setTimeout(() => {
+      bgTimer = undefined;
+      setBgItem(item);
+    }, BG_DEBOUNCE_MS);
+  }
+
   props.setBack(() => {
     const cur = tree.current();
-    if (!heroItem) {
-      app.back();
-    } else if (cur !== null && cur.startsWith("menu")) {
+    if (cur !== null && cur.startsWith("menu")) {
       tree.focus("main"); // close the menu: back to where the content had focus
-    } else if (step() === "rows") {
+    } else if (heroItem && step() === "rows") {
       tree.focus(HERO_FOCUS);
     } else {
       app.back();
@@ -130,7 +155,8 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
   });
 
   onMount(() => {
-    if (heroItem) tree.focus(startId);
+    // Always focus the content: with nothing focused, auto-focus would land on (and open) the menu.
+    tree.focus(heroItem ? startId : EMPTY_FOCUS);
   });
 
   const bgUrl = () => {
@@ -147,7 +173,13 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
       <FocusNode id="home" kind="row" index={0}>
         <Show
           when={heroItem}
-          fallback={<p class="home__empty">{t("home.empty")}</p>}
+          fallback={
+            <FocusNode id="main" kind="column" index={1}>
+              <FocusNode id={EMPTY_FOCUS} kind="leaf" index={0}>
+                <p class="home__empty">{t("home.empty")}</p>
+              </FocusNode>
+            </FocusNode>
+          }
         >
           {(hero) => (
             <>
@@ -156,7 +188,11 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
               <div class="home__shade-bottom" />
               <div class="home__dim" />
               <FocusNode id="main" kind="column" index={1}>
-                <FocusNode id="hero" kind="row" index={0} onFocus={() => setStep("hero")}>
+                <FocusNode id="hero" kind="row" index={0} onFocus={() => {
+                    cancelBg();
+                    setStep("hero");
+                  }}
+                >
                   <Hero item={hero()} api={api} fromContinue={heroFromContinue} onPrimary={primary} onInfo={() => detail(hero())} />
                 </FocusNode>
                 <div class="home__rows" style={{ transform: rowsTransform() }}>
@@ -180,7 +216,7 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
                               onFocusItem={(i) => {
                                 setEntry(i);
                                 setRowPos(ri());
-                                setBgItem(r.items[i]);
+                                showBg(r.items[i]);
                                 setStep("rows");
                               }}
                             />
@@ -202,7 +238,7 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
             profileColor={profile ? `var(--profile-${profile.color})` : undefined}
             onProfile={() => app.go({ name: "profiles" })}
             onHome={() => {
-              if (heroItem) tree.focus(HERO_FOCUS);
+              tree.focus(heroItem ? HERO_FOCUS : EMPTY_FOCUS);
             }}
           />
         </div>
