@@ -1,0 +1,141 @@
+// TypeScript mirrors of the Yomi server JSON (yomi-server catalog.go, tv.go, tv_play.go)
+// and the Yomi Connect protocol. Image fields are server-relative paths ("" when absent).
+
+export interface Images {
+  poster: string;
+  backdrop: string;
+  logo: string;
+  still: string;
+}
+
+export interface Progress {
+  positionS: number;
+  durationS: number;
+  watched: boolean;
+}
+
+export type ItemKind = "movie" | "series" | "season" | "episode";
+
+export interface Item {
+  id: number;
+  kind: ItemKind | (string & {});
+  title: string;
+  year?: number;
+  overview?: string;
+  season?: number;
+  episode?: number;
+  parentId?: number;
+  seriesId?: number;
+  seriesTitle?: string;
+  addedAt: number;
+  images: Images;
+  progress?: Progress;
+  favorite: boolean;
+  seasonCount?: number;
+  episodeCount?: number;
+  watchedCount?: number;
+}
+
+export interface AudioTrack {
+  index: number;
+  codec: string;
+  language?: string;
+  title?: string;
+  channels: number;
+  default: boolean;
+}
+
+export interface SubtitleTrack {
+  index: number;
+  codec: string;
+  language?: string;
+  title?: string;
+  image: boolean;
+  default: boolean;
+  forced: boolean;
+}
+
+export interface Detail extends Item {
+  durationS?: number;
+  audio?: AudioTrack[];
+  subtitles?: SubtitleTrack[];
+  seasons?: Item[];
+  episodes?: Item[];
+  nextEpisode?: Item;
+}
+
+export interface Home {
+  continueWatching: Item[];
+  recentlyAdded: Item[];
+}
+
+export interface Profile {
+  id: number;
+  name: string;
+  color: string;
+  hasPin: boolean;
+}
+
+export interface ServerInfo {
+  name: string;
+  version: string;
+  profiles: Profile[];
+}
+
+export interface Capabilities {
+  video: string[];
+  audio: string[];
+  hdr10: boolean;
+  hlg: boolean;
+  dolbyVision: boolean;
+  maxWidth: number;
+}
+
+export interface PlayRequest {
+  itemId: number;
+  startSeconds: number;
+  /** null = automatic */
+  audioIndex: number | null;
+  /** null = no subtitles / automatic, as the server decides */
+  subtitleIndex: number | null;
+}
+
+export interface Decision {
+  method: "remux" | "audio" | "video";
+  videoCodec: string;
+  audioCodec: string;
+  audioIndex: number;
+  audioChannels: number;
+  subtitle: "" | "vtt" | "burnIn";
+  subtitleIndex: number;
+  warnings: { code: string; message: string }[];
+}
+
+export interface PlaySubtitle {
+  index: number;
+  language: string;
+  title?: string;
+  url: string;
+}
+
+export interface PlayResponse {
+  sessionId: string;
+  playlistUrl: string;
+  startSeconds: number;
+  /** Requested future server field: where the stream really starts. */
+  actualStartSeconds?: number;
+  durationS: number;
+  decision: Decision;
+  subtitles: PlaySubtitle[];
+}
+
+export interface PairStart {
+  code: string;
+  pollToken: string;
+  expiresAt: string;
+}
+
+export interface PairPoll {
+  /** Empty until the pairing is claimed. */
+  serverURL: string;
+}
