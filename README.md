@@ -23,6 +23,7 @@ Checks: `npm test`, `npm run typecheck`, `npm run build`.
 ## Hosting
 
 - Test URL: GitHub Pages of `yomiwatch/yomi-app`, deployed by `.github/workflows/pages.yml` on every push to `main` (or by hand via "Run workflow"). The workflow runs tests, typecheck and build first.
+- Before the first deploy, set the repository's Pages source to "GitHub Actions" (Settings → Pages → Build and deployment → Source); otherwise the deploy job fails.
 - The production URL is decided before the store release.
 - Pairing is stored in `localStorage`, which is per origin: moving to another URL means pairing once more.
 - The pairing service URL defaults to `https://connect.yomi.watch`; override it at build time with `VITE_CONNECT_URL`.

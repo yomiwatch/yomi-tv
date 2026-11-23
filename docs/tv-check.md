@@ -28,7 +28,7 @@ Checklist for the TV browser now and for DevView later. Items marked (DevView) n
 
 - [ ] hls.js `startPosition: 0` works on the server's EVENT playlists (playback starts at the beginning, not at the live edge).
 - [ ] CORS works on `/api/v1/subtitles/...` (subtitle files load from the app's origin).
-- [ ] The server treats `subtitleIndex: null` as "none" when subtitles are remembered as off.
+- [x] The server treats `subtitleIndex: null` as "none" when subtitles are remembered as off. Resolved: the server maps a null (or missing) `subtitleIndex` to -1, which means no subtitle, so a remembered "off" is respected (yomi-server `internal/httpapi/tv_play.go`). The app also ignores any subtitle in the answer while subtitles are remembered as off.
 
 ## DevView
 
