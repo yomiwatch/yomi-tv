@@ -126,7 +126,7 @@ Tests sit next to their files as `*.test.ts(x)`.
   - `createFocusTree(): FocusTree` with
     - `add(id: string, parentId: string | null, index: number, opts: NodeOptions): void` (parent `null` = root; one root)
     - `remove(id: string): void` (if it held focus, focus moves to the nearest sibling, else the parent's entry)
-    - `focus(id: string): void` (a container id focuses its entry leaf)
+    - `focus(id: string): void` (a container id focuses its entry leaf; an id that is not registered yet is kept as *pending* and focused as soon as it is added — used to restore focus after async data loads; a later `move`/`focus` cancels it)
     - `move(dir: Dir): boolean` (false = nothing in that direction; focus unchanged)
     - `ok(): void` (calls the focused leaf's `onOk`)
     - `current: () => string | null` (Solid signal accessor)
@@ -154,6 +154,7 @@ reached the root → return false
   - grid with `columns: 6` and 8 children: from child 1 `down` → 7; from child 5 `down` → 7 (shorter last row); from 6 `left` → `false` within the grid (bubbles).
   - `remove` of the focused leaf → focus on the next sibling (or previous if it was last).
   - `ok()` calls only the focused leaf's `onOk`.
+  - `focus("B/2")` before `B` exists → focus unchanged; after adding `B` with 3 leaves → focus on `B/2`; a `move` in between cancels the pending focus.
   - 1000 consecutive `move("right")` on a 1000-leaf row complete in < 50 ms (no quadratic work).
 - [ ] **Step 2:** Run `npx vitest run src/nav/engine.test.ts` — FAIL.
 - [ ] **Step 3:** Implement `engine.ts` (maps of nodes; children arrays ordered by `index`; no DOM).
@@ -215,7 +216,10 @@ MIME strings exactly as in `yomi-test/probe/page/codecs.js`: `avc1.640028`→`h2
   - `type Screen = {name: "pairing"} | {name: "manualAddress"} | {name: "profiles"} | {name: "pin"; profile: Profile} | {name: "home"} | {name: "detail"; itemId: number} | {name: "player"; itemId: number; startSeconds: number} | {name: "error"; code: string; retry: () => void}`
   - `createAppState(deps: {platform: Platform; makeApi: typeof createTvApi; detectCaps: () => Promise<Capabilities>})` → `{screen(): Screen; go(s: Screen): void; back(): void; replace(s: Screen): void; api(): TvApi | null; server(): ServerInfo | null; profile(): Profile | null; start(): Promise<void>; savePairing(baseUrl, deviceToken): void; clearPairing(reason?: "unpaired"): void; setSession(profile, token): void; handleError(e: unknown, retry: () => void): void; notice(): string | null}`
   - Storage keys: `yomi.serverUrl`, `yomi.deviceToken`. Session token in memory only.
-  - Navigation is an in-memory stack (no router library): `go` pushes, `back` pops (on the bottom screen `back` → `platform.exit()`), `replace` swaps the top.
+  - Navigation is an in-memory stack (no router library): `go` pushes, `back` pops (on the bottom screen `back` → `platform.exit()`), `replace` swaps the top. **Only the top screen is mounted**; the stack holds plain `Screen` objects, never components.
+  - Each stack entry also carries `focusId: string | null`: before `go`/`replace` the current `tree.current()` is saved into the top entry; after `back` the revealed screen calls `restoreFocus(): string | null` once on mount and passes it to `tree.focus()` (pending until that node exists, see Task 2).
+  - `go(s)` with a screen that is already on the stack (same `name` and, for `detail`/`player`, same `itemId`) pops back to that entry instead of pushing. The stack is capped at **10** entries: pushing an 11th drops the bottom-most entry above `home` (home itself never drops).
+  - `cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T>` — in-memory cache, cleared by `setSession` and `clearPairing`; Home uses it for `home()` with a **60 s** TTL.
 - Startup (`start`): no stored pairing → `pairing`; else `server()`; `401` → `clearPairing("unpaired")` + `pairing` with notice `t("pairing.unpaired")`; `NetworkError` → `error` screen (`errors.network`, retry = `start`); OK → `putCapabilities` (not awaited; failure only `console.warn`) → if exactly one profile and `!hasPin` → `selectProfile` → `home`, else `profiles`.
 - `handleError`: `ApiError` 401 on a session call → call `server()`; 401 again → like startup 401; otherwise → `replace({name: "profiles"})`. `NetworkError` → `error` screen with `retry`. Other `ApiError` → `error` screen with its `code`.
 
@@ -227,6 +231,10 @@ MIME strings exactly as in `yomi-test/probe/page/codecs.js`: `avc1.640028`→`h2
   - `server()` NetworkError → screen `error` with code `network`; calling its `retry` re-runs `start`.
   - `handleError(ApiError 401)` while on `home` with the device still valid → `profiles`; with the device revoked → `pairing`.
   - `back()` on the bottom screen calls `platform.exit()`.
+  - focus restore: on `home` with focus `"row-recent/3"`, `go(detail 7)` then `back()` → `restoreFocus()` returns `"row-recent/3"`, a second call returns `null`.
+  - `go(home)` from `home → detail 7 → detail 9` → stack is `[home]`; `go(detail 7)` from `[home, detail 7, detail 9]` → `[home, detail 7]`.
+  - 12 pushes of distinct details from `home` → stack length 10, bottom entry still `home`.
+  - `cached` returns the cached value within 60 s without calling `load`, calls `load` again after 60 s and after `setSession`.
 - [ ] **Step 2:** Run — FAIL. **Step 3:** Implement `app.ts`; `App.tsx` switches on `screen().name` (screens not built yet render a placeholder with their name); `ErrorScreen` shows `errorText(code)` + buttons "Try again" (focused) and "Back" using the focus engine; `Loading` shows nothing for 300 ms, then a centred amber spinner; `Button` variants `primary` (white, dark text) and `secondary` (`rgba(255,255,255,0.14)`), 26 px/600, padding `18px 36px`, radius 10, focus ring per Global Constraints except `primary` in heroes (`ring={false}`).
 - [ ] **Step 4:** Run — PASS; `npm run dev` shows the pairing placeholder. Commit `App state, startup and error screen`.
 
@@ -323,9 +331,11 @@ Behaviour: `Profiles.tsx` from `Profielen.dc.html` (circles 200 px, 64 px gap, l
 
 Line texts (`toBlock`): continue + episode → line1 episode title (fallback `t("item.episodeN", {n})`), line2 `S{season} · E{episode} · {min} min left`; continue + movie → title, `Movie · {min} min left`; recent movie → title, `Movie · {year}`; recent series → title, `Series · {year}` (no year → just the kind). Block images: `images.backdrop` and `images.logo` (the server already falls back to the series' art for episodes); a backdrop-less episode uses `images.still`.
 
-Behaviour (from `Main.dc.html`): load `home()` (Loading while pending; error → `handleError`). Step 1 "hero": backdrop 1920 of the first *Continue watching* item full-screen with the left and bottom gradients; logo 640 wide at (162, 330) (fallback title 72 px/700); meta line 26 px; overview 26 px max 700 px; button "Continue watching · {min} min left" (primary, no ring) and "More info" (secondary); a dimmed (0.45) sliver of the rows at y = 930. Empty *Continue watching* → hero uses the first *Recently added* item with "Play" and "More info". Both empty → centred `t("home.empty")` ("Your server has no titles yet. Add a library in the admin screen."). Down → step 2: hero hidden, rows column at y = 48, focused row opacity 1, others 0.4, 96 px between rows, background = the focused item's backdrop 1920 under `rgba(11,13,16,0.8)`. Up from the first row → step 1. OK on a *Continue watching* block → `player` at `progress.positionS`; on any other block or "More info" → `detail`. Back in step 2 → step 1; back in step 1 → `platform.exit()` (via the stack's bottom).
+Behaviour (from `Main.dc.html`): load `home()` through `cached("home", 60000, …)` (Loading while pending; error → `handleError`). Step 1 "hero": backdrop 1920 of the first *Continue watching* item full-screen with the left and bottom gradients; logo 640 wide at (162, 330) (fallback title 72 px/700); meta line 26 px; overview 26 px max 700 px; button "Continue watching · {min} min left" (primary, no ring) and "More info" (secondary); a dimmed (0.45) sliver of the rows at y = 930. Empty *Continue watching* → hero uses the first *Recently added* item with "Play" and "More info". Both empty → centred `t("home.empty")` ("Your server has no titles yet. Add a library in the admin screen."). Down → step 2: hero hidden, rows column at y = 48, focused row opacity 1, others 0.4, 96 px between rows, background = the focused item's backdrop 1920 under `rgba(11,13,16,0.8)`. Up from the first row → step 1. OK on a *Continue watching* block → `player` at `progress.positionS`; on any other block or "More info" → `detail`. Back in step 2 → step 1; back in step 1 → `platform.exit()` (via the stack's bottom).
 
-- [ ] **Step 1: Write the failing tests:** `toBlock` texts for the four cases and the missing-title episode; `minutesLeft({positionS: 60, durationS: 1500})` → 24. Home: with both rows filled the hero shows the first continue item and its button text contains "24"; empty continue → "Play"; both empty → the empty message, no rows; down then OK on block 1 of *Recently added* → `go({name: "detail", itemId})`.
+Focus ids on Home are stable and data-based (`row-continue/<itemId>`, `row-recent/<itemId>`, `hero/continue`), so a restored id still points at the same title. On mount: `tree.focus(restoreFocus() ?? "hero/continue")`; a restored row id starts in step 2.
+
+- [ ] **Step 1: Write the failing tests:** back from a detail page restores focus to the same block (step 2, same row and title); `toBlock` texts for the four cases and the missing-title episode; `minutesLeft({positionS: 60, durationS: 1500})` → 24. Home: with both rows filled the hero shows the first continue item and its button text contains "24"; empty continue → "Play"; both empty → the empty message, no rows; down then OK on block 1 of *Recently added* → `go({name: "detail", itemId})`.
 - [ ] **Step 2:** Run — FAIL. **Step 3:** Implement. **Step 4:** Run — PASS; manual check in desktop Chromium at 1920×1080 against `Main.dc.html`. Commit `Home screen`.
 
 ---
