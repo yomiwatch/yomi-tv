@@ -591,6 +591,32 @@ describe("session: playback safety net", () => {
   });
 });
 
+describe("session: stall detection after an in-buffer seek", () => {
+  it("counts stalls again once the seek is done, also without a playing event", async () => {
+    const { pb, engine, api, clock } = await started([], 600);
+    await pb.seekTo(650);
+    engine.emit("stall"); // while seeking: expected
+    engine.emit("seeked"); // in the buffer: no "playing" follows
+    for (let i = 0; i < 3; i++) {
+      engine.emit("stall");
+      await clock.advance(10_000);
+    }
+    expect(api.play).toHaveBeenCalledTimes(2);
+    expect(pb.state()).toEqual({ kind: "retrying", attempt: 1 });
+  });
+
+  it("ignores a seeked event of a stream that is no longer attached", async () => {
+    const { pb, engine, api, clock } = await started([], 600);
+    await pb.stop();
+    engine.emit("seeked");
+    for (let i = 0; i < 3; i++) {
+      engine.emit("stall");
+      await clock.advance(10_000);
+    }
+    expect(api.play).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("session: seeking and tracks", () => {
   it("seeks inside the made part without a new session", async () => {
     const { pb, engine, api } = await started([], 600);

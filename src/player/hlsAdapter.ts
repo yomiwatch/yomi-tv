@@ -22,12 +22,14 @@ export function createHlsEngine(video: HTMLVideoElement): MediaEngine {
 
   const onWaiting = () => emit("stall");
   const onPlaying = () => emit("playing");
+  const onSeeked = () => emit("seeked");
   const onEnded = () => emit("ended");
   const onError = () => {
     if (video.error?.code === MediaError.MEDIA_ERR_DECODE) emit("fatal", { kind: "media" } satisfies FatalInfo);
   };
   video.addEventListener("waiting", onWaiting);
   video.addEventListener("playing", onPlaying);
+  video.addEventListener("seeked", onSeeked);
   video.addEventListener("ended", onEnded);
   video.addEventListener("error", onError);
 
@@ -116,6 +118,7 @@ export function createHlsEngine(video: HTMLVideoElement): MediaEngine {
       removeTrack();
       video.removeEventListener("waiting", onWaiting);
       video.removeEventListener("playing", onPlaying);
+      video.removeEventListener("seeked", onSeeked);
       video.removeEventListener("ended", onEnded);
       video.removeEventListener("error", onError);
       video.removeAttribute("src");

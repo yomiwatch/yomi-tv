@@ -27,7 +27,8 @@ export interface MediaEngine {
   /** Shows one WebVTT subtitle with its cues shifted by -offset, or none. */
   setSubtitle(url: string | null, offset: number): void;
   on(ev: "fatal", fn: (e: { kind: "media" | "network"; stage?: Stage }) => void): void;
-  on(ev: "stall" | "playing" | "ended", fn: () => void): void;
+  /** stall = the element's "waiting"; seeked = a seek has finished (no "playing" follows one inside the buffer). */
+  on(ev: "stall" | "playing" | "ended" | "seeked", fn: () => void): void;
   destroy(): void;
 }
 
@@ -98,7 +99,7 @@ export function createPlayback(deps: PlaybackDeps): Playback {
   let gen = 0;
   // Engine events count only while the current stream is attached.
   let attached = false;
-  // From load or seek until "playing": waiting is expected, not a stall.
+  // From load until "playing", from a seek until "seeked" or "playing": waiting is expected, not a stall.
   let settling = false;
   // The subtitle is set on the first "playing", when mediaStart is known.
   let subtitlePending = false;
@@ -268,6 +269,10 @@ export function createPlayback(deps: PlaybackDeps): Playback {
       setState({ kind: "playing" });
       startPlayingTimers();
     }
+  });
+
+  engine.on("seeked", () => {
+    if (attached) settling = false;
   });
 
   engine.on("ended", () => {
