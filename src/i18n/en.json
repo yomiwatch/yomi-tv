@@ -51,6 +51,11 @@
   "pairing.manual": "Enter address manually",
   "pairing.routerBlocked": "Your server was found, but this TV can't reach it. Your router may block this (DNS rebinding protection). Allow s.yomi.watch in your router's settings and try again.",
   "pairing.installHint": "No server yet? See yomi.watch for how to install one, for example on a NAS or Unraid.",
+  "profiles.title": "Who's watching?",
+  "profiles.connected": "Connected to {server}",
+  "tmdb.attribution": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+  "pin.title": "Enter {name}'s PIN",
+  "pin.delete": "Delete",
   "common.tryAgain": "Try again",
   "common.back": "Back"
 }

@@ -3,6 +3,8 @@ import { FocusNode, FocusRoot, useFocusTree } from "./nav/solid";
 import { onKey } from "./platform";
 import { ErrorScreen } from "./screens/ErrorScreen";
 import { Pairing } from "./screens/Pairing";
+import { Pin } from "./screens/Pin";
+import { Profiles } from "./screens/Profiles";
 import { AppContext, createAppState, useApp, type AppDeps, type Screen } from "./state/app";
 import { Loading } from "./ui/Loading";
 
@@ -51,6 +53,10 @@ function ScreenView(props: { screen: Screen }): JSX.Element {
       return <ErrorScreen code={s.code} detail={s.detail} onRetry={s.retry} onBack={() => app.back()} />;
     case "pairing":
       return <Pairing />;
+    case "profiles":
+      return <Profiles />;
+    case "pin":
+      return <Pin profile={s.profile} />;
     default:
       return <Placeholder name={s.name} />;
   }
