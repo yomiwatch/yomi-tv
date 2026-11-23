@@ -92,12 +92,52 @@ describe("Home", () => {
   });
 
   it("shows the empty message and no rows when both rows are empty", async () => {
-    const { container } = mount({ continueWatching: [], recentlyAdded: [] });
+    const { container, app } = mount({ continueWatching: [], recentlyAdded: [] });
     await flush();
     expect(screen.getByText(t("home.empty"))).toBeTruthy();
     expect(t("home.empty")).toBe("Your server has no titles yet. Add a library in the admin screen.");
     expect(container.querySelector(".row")).toBeNull();
     expect(container.querySelector(".home__hero")).toBeNull();
+    // the rail stays closed on load; left opens it, Back closes it before exiting
+    expect(container.querySelector(".menu")!.classList.contains("menu--open")).toBe(false);
+    press("ArrowLeft");
+    expect(container.querySelector(".menu")!.classList.contains("menu--open")).toBe(true);
+    press("Escape");
+    expect(container.querySelector(".menu")!.classList.contains("menu--open")).toBe(false);
+    expect(app.back).not.toHaveBeenCalled();
+    press("Escape");
+    expect(app.back).toHaveBeenCalledTimes(1);
+  });
+
+  it("debounces the step-2 background: quick moves load only the last item's backdrop", async () => {
+    const { container } = mount(full);
+    await flush();
+    vi.useFakeTimers();
+    try {
+      const bg = () => container.querySelector<HTMLImageElement>(".home__bg")!.getAttribute("src");
+      const seen: (string | null)[] = [];
+      const obs = new MutationObserver(() => seen.push(bg()));
+      obs.observe(container.querySelector(".home")!, { subtree: true, attributes: true, attributeFilter: ["src"], childList: true });
+      press("ArrowDown"); // first entry into step 2: immediate
+      expect(bg()).toBe("http://s/b11?w=1920");
+      await Promise.resolve();
+      seen.length = 0;
+      press("ArrowDown");
+      press("ArrowRight");
+      press("ArrowRight");
+      await Promise.resolve();
+      expect(bg()).toBe("http://s/b11?w=1920");
+      vi.advanceTimersByTime(199);
+      await Promise.resolve();
+      expect(bg()).toBe("http://s/b11?w=1920");
+      vi.advanceTimersByTime(1);
+      await Promise.resolve();
+      expect(bg()).toBe("http://s/b23?w=1920");
+      expect(seen).toEqual(["http://s/b23?w=1920"]);
+      obs.disconnect();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("down, down, OK on block 1 of Recently added opens its detail page", async () => {
@@ -156,6 +196,7 @@ describe("Home", () => {
     const rows = container.querySelectorAll<HTMLElement>(".home__row");
     expect(rows[0].style.opacity).toBe("0.4");
     expect(rows[1].style.opacity).toBe("1");
+    await new Promise((r) => setTimeout(r, 250)); // the background follows after the debounce
     expect(container.querySelector<HTMLImageElement>(".home__bg")!.getAttribute("src")).toBe("http://s/b22?w=1920");
   });
 
