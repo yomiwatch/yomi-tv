@@ -348,6 +348,20 @@ describe("session: stop", () => {
     expect(pb.state().kind).not.toBe("failed");
   });
 
+  it("silences the engine at once, before the network calls finish", async () => {
+    const { pb, engine, api } = await started([], 600);
+    engine.t = 12;
+    let resolveProgress!: () => void;
+    api.putProgress.mockImplementationOnce(() => new Promise<void>((r) => (resolveProgress = r)));
+    const p = pb.stop();
+    expect(engine.destroy).toHaveBeenCalled();
+    expect(api.stopPlay).not.toHaveBeenCalled();
+    expect(api.putProgress).toHaveBeenLastCalledWith(42, 612, 5400, "s1");
+    resolveProgress();
+    await p;
+    expect(api.stopPlay).toHaveBeenCalledWith("s1");
+  });
+
   it("saves the position when stopped while a restart is pending", async () => {
     const { pb, api } = await started([], 600);
     api.play.mockImplementationOnce(() => new Promise(() => {}));
@@ -446,6 +460,21 @@ describe("session: playback safety net", () => {
     expect(engine.load).toHaveBeenLastCalledWith("http://srv/stream/tok/s2/index.m3u8");
     engine.emit("playing");
     expect(pb.state()).toEqual({ kind: "playing" });
+  });
+
+  it("shows retrying while the failure report is still pending", async () => {
+    const { pb, engine, api } = await started([], 600);
+    let resolveReport!: () => void;
+    api.playFailed.mockImplementationOnce(() => new Promise<void>((r) => (resolveReport = r)));
+    engine.emit("fatal", { kind: "media" });
+    expect(pb.state()).toEqual({ kind: "retrying", attempt: 2 });
+    expect(engine.pause).toHaveBeenCalled();
+    await flush();
+    expect(api.play).toHaveBeenCalledTimes(1);
+    resolveReport();
+    await flush();
+    expect(api.play).toHaveBeenCalledTimes(2);
+    expect(pb.state()).toEqual({ kind: "retrying", attempt: 2 });
   });
 
   it("restarts with the same track indexes", async () => {
@@ -549,6 +578,12 @@ describe("session: seeking and tracks", () => {
     const { pb, api } = await started([], 600);
     await pb.seekTo(-50);
     expect(api.play).toHaveBeenLastCalledWith(expect.objectContaining({ startSeconds: 0 }));
+  });
+
+  it("restarts a seek past the end one second before the end", async () => {
+    const { pb, api } = await started([], 600);
+    await pb.seekTo(99_999);
+    expect(api.play).toHaveBeenLastCalledWith(expect.objectContaining({ startSeconds: 5399 }));
   });
 
   it("restarts with the new tracks at the current position", async () => {

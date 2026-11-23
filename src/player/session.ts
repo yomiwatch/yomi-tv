@@ -230,6 +230,8 @@ export function createPlayback(deps: PlaybackDeps): Playback {
     if (!recovery) return;
     const at = detach();
     engine.pause();
+    // Show it now: the report can take up to the request timeout.
+    setState({ kind: "retrying", attempt: recovery.attempts() + 1 });
     const my = gen;
     const verdict = await recovery.onFatal(stage);
     if (my !== gen) return; // stopped meanwhile
@@ -334,7 +336,9 @@ export function createPlayback(deps: PlaybackDeps): Playback {
     async seekTo(titleSeconds) {
       if (!canControl()) return;
       const k = state().kind;
-      const to = clamp(titleSeconds);
+      // A new session at exactly the end has nothing to stream: stop 1 s short.
+      const d = duration();
+      const to = Math.max(0, d > 0 ? Math.min(titleSeconds, d - 1) : titleSeconds);
       const plan = seekPlan(to, {
         sessionStart,
         mediaStart: engine.mediaStart(),
@@ -383,6 +387,9 @@ export function createPlayback(deps: PlaybackDeps): Playback {
     async stop() {
       ++gen;
       const at = detach();
+      // Silence the picture and hls.js now; the network calls below may take
+      // up to their timeout when the server is unreachable.
+      engine.destroy();
       const old = session;
       session = null;
       if (old) {
@@ -392,7 +399,6 @@ export function createPlayback(deps: PlaybackDeps): Playback {
         // Between sessions (restart pending, or failed): save where the viewer was.
         await api.putProgress(itemId, at, duration()).catch(noop);
       }
-      engine.destroy();
     },
   };
 }
