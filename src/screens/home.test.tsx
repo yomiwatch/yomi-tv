@@ -268,6 +268,7 @@ describe("Home in the app", () => {
       putCapabilities: vi.fn(async () => undefined),
       selectProfile: vi.fn(async () => ({ sessionToken: "s" })),
       home: vi.fn(async () => full),
+      item: vi.fn(async (id: number) => item(id)),
       absolute: (p: string) => `http://s${p}`,
     };
     const { container } = render(() => (
@@ -286,7 +287,8 @@ describe("Home in the app", () => {
     press("ArrowRight");
     expect(wide(container)).toBe("22");
     press("Enter");
-    expect(screen.getByTestId("screen-detail")).toBeTruthy();
+    await flush();
+    expect(container.querySelector(".detail")).not.toBeNull();
     press("Escape");
     await flush();
     expect(container.querySelector(".home")!.classList.contains("home--rows")).toBe(true);

@@ -1,0 +1,195 @@
+.detail-screen,
+.detail {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.detail__bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1920px;
+  height: 1080px;
+  object-fit: cover;
+  display: block;
+}
+.detail__shade-left {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #0b0d10 0%, rgba(11, 13, 16, 0.85) 25%, rgba(11, 13, 16, 0) 65%);
+}
+.detail__shade-bottom {
+  position: absolute;
+  top: 560px;
+  left: 0;
+  width: 1920px;
+  height: 520px;
+  background: linear-gradient(0deg, #0b0d10 10%, rgba(11, 13, 16, 0) 100%);
+}
+/* Rows step: the background under a dark veil. */
+.detail__dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(11, 13, 16, 0.8);
+  opacity: 0;
+  transition: opacity 180ms;
+}
+.detail--rows .detail__dim {
+  opacity: 1;
+}
+
+/* Hero: movie at (162, 250), series at (162, 280). */
+.detail__hero {
+  position: absolute;
+  top: 250px;
+  left: 162px;
+  width: 1200px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  transition: opacity 180ms;
+}
+.detail__hero--series {
+  top: 280px;
+  width: 800px;
+}
+.detail--rows .detail__hero {
+  opacity: 0;
+}
+.detail__logo {
+  width: 720px;
+  height: auto;
+  max-height: 300px;
+  object-fit: contain;
+  object-position: left bottom;
+  display: block;
+}
+.detail__hero--series .detail__logo {
+  width: 640px;
+  max-height: 260px;
+}
+.detail__title {
+  margin: 0;
+  font-size: 72px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #fff;
+}
+.detail__meta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+  font-size: 26px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.detail__hero--series .detail__meta {
+  margin-top: 0;
+}
+.detail__overview {
+  margin: 0;
+  max-width: 740px;
+  font-size: 26px;
+  line-height: 1.45;
+  color: var(--text-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.detail__hero--series .detail__overview {
+  max-width: 720px;
+}
+.detail__progress {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 22px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.detail__bar {
+  width: 320px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+}
+.detail__bar > div {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--amber);
+}
+.detail__buttons {
+  display: flex;
+  gap: 20px;
+  margin-top: 6px;
+}
+.detail__hero--series .detail__buttons {
+  margin-top: 8px;
+}
+.detail__play {
+  flex: 0 0 auto;
+  margin-right: 12px;
+}
+
+/* Rows: one transform for the step switch and the vertical scroll. */
+.detail__rows {
+  position: absolute;
+  top: 0;
+  left: 162px;
+  right: 0;
+  opacity: 0.45;
+  transition: transform 180ms ease-out, opacity 180ms;
+  will-change: transform;
+}
+.detail--rows .detail__rows {
+  opacity: 1;
+}
+.detail__rowlist {
+  display: flex;
+  flex-direction: column;
+  gap: 96px;
+}
+.detail__row {
+  transition: opacity 180ms;
+}
+/* Watched episodes: the still at 0.6. */
+.detail__row .block__image:has(> .block__watched) > .block__backdrop {
+  opacity: 0.6;
+}
+
+/* Loading / no-episodes row: as tall as a block row (540 image + 70 text). */
+.detail__placeholder {
+  position: relative;
+  width: 960px;
+  height: 540px;
+  margin-bottom: 70px;
+  border-radius: 12px;
+  background: #15181e;
+  outline: 5px solid transparent;
+  outline-offset: 5px;
+}
+.detail__placeholder--focused {
+  outline-color: #fff;
+}
+.detail__wait {
+  position: absolute;
+  inset: 0;
+}
+.detail__empty {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 48px;
+  font-size: 28px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--text-2);
+}

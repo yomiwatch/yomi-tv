@@ -6,6 +6,7 @@ import { ManualAddress } from "./screens/ManualAddress";
 import { Pairing } from "./screens/Pairing";
 import { Pin } from "./screens/Pin";
 import { Profiles } from "./screens/Profiles";
+import { Detail } from "./screens/Detail";
 import { Home } from "./screens/Home";
 import { AppContext, createAppState, useApp, type AppDeps, type Screen } from "./state/app";
 import { Loading } from "./ui/Loading";
@@ -53,6 +54,8 @@ function ScreenView(props: { screen: Screen }): JSX.Element {
   switch (s.name) {
     case "home":
       return <Home />;
+    case "detail":
+      return <Detail itemId={s.itemId} />;
     case "error":
       return <ErrorScreen code={s.code} detail={s.detail} onRetry={s.retry} onBack={() => app.back()} />;
     case "manualAddress":
