@@ -48,7 +48,7 @@ function ScreenView(props: { screen: Screen }): JSX.Element {
   const s = props.screen; // constant: the keyed Show remounts on every screen change
   switch (s.name) {
     case "error":
-      return <ErrorScreen code={s.code} onRetry={s.retry} onBack={() => app.back()} />;
+      return <ErrorScreen code={s.code} detail={s.detail} onRetry={s.retry} onBack={() => app.back()} />;
     case "pairing":
       return <Pairing />;
     default:

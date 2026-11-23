@@ -12,11 +12,14 @@ export class ApiError extends Error {
   }
 }
 
-/** The server could not be reached (offline, DNS, TLS, timeout). */
+/** The server could not be reached (offline, DNS, TLS, timeout), or the caller cancelled the request. */
 export class NetworkError extends Error {
-  constructor(message = "network error") {
+  /** True when the caller's own AbortSignal cancelled the request (never shown as an error). A timeout is false. */
+  aborted: boolean;
+  constructor(message = "network error", aborted = false) {
     super(message);
     this.name = "NetworkError";
+    this.aborted = aborted;
   }
 }
 

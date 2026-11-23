@@ -30,6 +30,18 @@ describe("ErrorScreen", () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
+  it("shows the detail line only when given", () => {
+    render(() => (
+      <FocusRoot>
+        <ErrorScreen code="network" detail="https://media.example.nl" onRetry={() => {}} onBack={() => {}} />
+      </FocusRoot>
+    ));
+    expect(screen.getByText("https://media.example.nl")).toBeTruthy();
+    cleanup();
+    mount();
+    expect(screen.queryByTestId("error-detail")).toBeNull();
+  });
+
   it("goes back with the Back button and the back key", () => {
     const { onRetry, onBack } = mount();
     press("ArrowRight");
