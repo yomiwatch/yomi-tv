@@ -99,5 +99,6 @@
   "detail.episode": "S{season} · E{episode}",
   "detail.episodeLeft": "S{season} · E{episode} · nog {min} min",
   "detail.episodeWatched": "S{season} · E{episode} · gezien",
-  "detail.episodeDuration": "S{season} · E{episode} · {min} min"
+  "detail.episodeDuration": "S{season} · E{episode} · {min} min",
+  "detail.seasonFailed": "Dit seizoen kon niet worden geladen. Kies het om het opnieuw te proberen"
 }
