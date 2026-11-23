@@ -27,6 +27,8 @@ export interface ConnectFlow {
   state(): ConnectState;
   start(): void;
   newCode(): void;
+  /** After routerBlocked: exchange the same code with the same server again (it is single-use only once exchanged). */
+  retryExchange(): void;
   stop(): void;
 }
 
@@ -40,6 +42,8 @@ export function createConnectFlow(deps: ConnectFlowDeps): ConnectFlow {
   /** Bumped by every start/newCode/stop; results of older runs are dropped. */
   let run = 0;
   let failures = 0;
+  /** The code a server claimed, kept for retryExchange. */
+  let claimed: { serverUrl: string; code: string } | null = null;
 
   const set = (s: ConnectState) => {
     state = s;
@@ -103,6 +107,7 @@ export function createConnectFlow(deps: ConnectFlowDeps): ConnectFlow {
   }
 
   async function exchange(my: number, serverUrl: string, code: string) {
+    claimed = { serverUrl, code };
     set({ kind: "exchanging", serverUrl });
     try {
       const r = await deps.makeTvApi(serverUrl).exchange(code, deps.deviceName);
@@ -119,6 +124,12 @@ export function createConnectFlow(deps: ConnectFlowDeps): ConnectFlow {
     state: () => state,
     start: begin,
     newCode: begin,
+    retryExchange() {
+      if (state.kind !== "routerBlocked" || !claimed) return;
+      cancel?.();
+      cancel = null;
+      void exchange(++run, claimed.serverUrl, claimed.code);
+    },
     stop() {
       run++;
       cancel?.();

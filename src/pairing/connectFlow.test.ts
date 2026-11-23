@@ -128,6 +128,35 @@ describe("connectFlow", () => {
     expect(flow.state()).toEqual({ kind: "routerBlocked", serverUrl: "https://s.yomi.watch" });
   });
 
+  it("retryExchange after routerBlocked exchanges the same code again, without a new code", async () => {
+    const { flow, connect, tv, makeTvApi } = setup();
+    connect.pollPairing.mockResolvedValueOnce({ serverURL: "https://s.yomi.watch" });
+    tv.exchange.mockRejectedValueOnce(new NetworkError());
+    flow.start();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(flow.state().kind).toBe("routerBlocked");
+    flow.retryExchange();
+    expect(flow.state()).toEqual({ kind: "exchanging", serverUrl: "https://s.yomi.watch" });
+    await flush();
+    expect(tv.exchange).toHaveBeenCalledTimes(2);
+    expect(tv.exchange).toHaveBeenLastCalledWith("K7P4QX", "Living room");
+    expect(makeTvApi).toHaveBeenLastCalledWith("https://s.yomi.watch");
+    expect(connect.startPairing).toHaveBeenCalledTimes(1);
+    expect(flow.state()).toEqual({ kind: "paired", serverUrl: "https://s.yomi.watch", deviceToken: "dev-1" });
+  });
+
+  it("retryExchange in any other state does nothing", async () => {
+    const { flow, connect, tv } = setup();
+    flow.start();
+    await flush();
+    expect(flow.state().kind).toBe("waiting");
+    flow.retryExchange();
+    await flush();
+    expect(flow.state().kind).toBe("waiting");
+    expect(tv.exchange).not.toHaveBeenCalled();
+    expect(connect.startPairing).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps polling over a blip, errors after 5 consecutive network failures", async () => {
     const { flow, connect } = setup();
     connect.pollPairing.mockRejectedValue(new NetworkError());

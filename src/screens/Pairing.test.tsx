@@ -79,4 +79,25 @@ describe("Pairing screen", () => {
     expect(screen.getByText(t("common.tryAgain"))).toBeTruthy();
     expect(screen.getByText(t("pairing.manual"))).toBeTruthy();
   });
+
+  it("Try again on the router warning retries the exchange with the same code", async () => {
+    vi.useFakeTimers();
+    let fail = true;
+    const { app, connect, exchange } = mount({
+      poll: async () => ({ serverURL: "http://nas:8080" }),
+      exchange: async () => {
+        if (fail) throw new NetworkError();
+        return { deviceToken: "tok" };
+      },
+    });
+    await vi.advanceTimersByTimeAsync(2100);
+    expect(screen.getByTestId("pairing-status").textContent).toBe(t("pairing.routerBlocked"));
+    fail = false;
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(connect.startPairing).toHaveBeenCalledTimes(1);
+    expect(exchange).toHaveBeenCalledTimes(2);
+    expect(exchange).toHaveBeenLastCalledWith("K7P4QX", expect.any(String));
+    expect(app.savePairing).toHaveBeenCalledWith("http://nas:8080", "tok");
+  });
 });

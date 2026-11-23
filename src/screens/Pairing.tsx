@@ -170,7 +170,7 @@ export function Pairing(props: PairingProps): JSX.Element {
       <div style={{ position: "absolute", left: "162px", bottom: "96px" }}>
         <FocusNode id="pairing" kind="row" index={0}>
           <div style={{ display: "flex", gap: "20px" }}>
-            <Button id="pairing/primary" index={0} onOk={() => flow.newCode()}>
+            <Button id="pairing/primary" index={0} onOk={() => (blocked() ? flow.retryExchange() : flow.newCode())}>
               {retryLabel()}
             </Button>
             <Button id="pairing/manual" index={1} variant="secondary" onOk={() => app.go({ name: "manualAddress" })}>
