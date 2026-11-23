@@ -25,10 +25,14 @@ function RowState() {
 const press = (key: string) => window.dispatchEvent(new KeyboardEvent("keydown", { key }));
 const state = (id: string) => screen.getByTestId(id).dataset.focused;
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 
 describe("Solid focus binding", () => {
-  it("moves focus on arrow keys and reports it through useFocused", () => {
+  it("moves focus on arrow keys and reports it through useFocused", async () => {
     const okB = vi.fn();
     render(() => (
       <FocusRoot>
@@ -40,6 +44,7 @@ describe("Solid focus binding", () => {
         </FocusNode>
       </FocusRoot>
     ));
+    await Promise.resolve();
     expect(state("r/a")).toBe("yes");
     expect(state("row-state")).toBe("yes");
 
@@ -79,5 +84,45 @@ describe("Solid focus binding", () => {
     expect(tree.current()).toBe("r/b");
     expect(state("r/b")).toBe("yes");
     expect(tree.move("right")).toBe(false);
+  });
+
+  it("in production ignores a duplicate id; unmounting the duplicate keeps the original", () => {
+    vi.stubEnv("DEV", false);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const [showDup, setShowDup] = createSignal(true);
+    const okOriginal = vi.fn();
+    const okDup = vi.fn();
+    let tree!: FocusTree;
+    function Probe() {
+      tree = useFocusTree();
+      return null;
+    }
+    render(() => (
+      <FocusRoot>
+        <Probe />
+        <FocusNode id="r" kind="row" index={0}>
+          <Leaf id="r/a" index={0} />
+          <Leaf id="r/b" index={1} onOk={okOriginal} />
+          <Show when={showDup()}>
+            <FocusNode id="r/b" kind="leaf" index={2} onOk={okDup}>
+              <FocusNode id="r/b/inner" kind="leaf" index={0} />
+            </FocusNode>
+          </Show>
+        </FocusNode>
+      </FocusRoot>
+    ));
+    expect(warn).toHaveBeenCalledTimes(1);
+
+    tree.focus("r/a");
+    expect(tree.move("right")).toBe(true);
+    expect(tree.current()).toBe("r/b");
+    expect(tree.move("right")).toBe(false);
+
+    setShowDup(false);
+    expect(tree.current()).toBe("r/b");
+    expect(state("r/b")).toBe("yes");
+    press("Enter");
+    expect(okOriginal).toHaveBeenCalledTimes(1);
+    expect(okDup).not.toHaveBeenCalled();
   });
 });

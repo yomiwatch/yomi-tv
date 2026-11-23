@@ -16,8 +16,12 @@ export interface NodeOptions {
 }
 
 export interface FocusTree {
-  /** Register a node. `parentId` null = the root (one root). */
-  add(id: string, parentId: string | null, index: number, opts: NodeOptions): void;
+  /**
+   * Register a node. `parentId` null = the root (one root). An invalid registration (duplicate id,
+   * second root, unknown or leaf parent) throws in dev; in production it is ignored with a warning
+   * and `false` is returned, so one bad item never blanks a screen.
+   */
+  add(id: string, parentId: string | null, index: number, opts: NodeOptions): boolean;
   /** Unregister a node and its subtree. If it held focus, focus moves to the nearest sibling, else the parent's entry. */
   remove(id: string): void;
   /** Focus a leaf, or a container's entry leaf. Unknown ids stay pending until they are added; a later move/focus cancels. */
@@ -70,7 +74,7 @@ function entryPos(c: Node): number {
   if (n === 0) return -1;
   if (c.opts.entry) {
     const e = c.opts.entry();
-    return e >= 0 ? Math.min(Math.floor(e), n - 1) : 0;
+    if (Number.isFinite(e)) return e >= 0 ? Math.min(Math.floor(e), n - 1) : 0;
   }
   if (c.opts.remember !== false && c.last) return positionOf(c.last);
   return 0;
@@ -126,10 +130,11 @@ export function createFocusTree(): FocusTree {
   let pending: string | null = null;
   const [current, setCurrent] = createSignal<string | null>(null);
 
+  let settling = false;
+
   /**
-   * Focus `leaf`. Implicit focus (first leaf added, fallback after a removal) defers onFocus to a
-   * microtask and skips it if focus moved on, so a subtree being torn down or a screen still
-   * mounting does not trigger side effects.
+   * Focus `leaf`. Implicit focus (the fallback after a removal) defers onFocus to a microtask and
+   * skips it if focus moved on, so a subtree being torn down does not trigger side effects.
    */
   function setFocus(leaf: Node, implicit: boolean): void {
     if (leaf === focused) return;
@@ -158,32 +163,60 @@ export function createFocusTree(): FocusTree {
     for (const child of node.children) unregister(child);
   }
 
+  function reject(message: string): false {
+    if (import.meta.env.DEV) throw new Error(message);
+    console.warn(message);
+    return false;
+  }
+
+  /**
+   * Runs once after a batch of synchronous adds (one mount), so entry()/memory see all the
+   * children that mounted together: resolves a pending container focus, else focuses the root's
+   * entry leaf when nothing has focus yet.
+   */
+  function settle(): void {
+    settling = false;
+    if (pending !== null) {
+      const p = nodes.get(pending);
+      const leaf = p ? descend(p) : null;
+      if (leaf) {
+        pending = null;
+        setFocus(leaf, false);
+        return;
+      }
+    }
+    if (!focused && root) {
+      const leaf = descend(root);
+      if (leaf) setFocus(leaf, false);
+    }
+  }
+
   return {
     add(id, parentId, index, opts) {
-      if (nodes.has(id)) throw new Error(`focus: duplicate id "${id}"`);
+      if (nodes.has(id)) return reject(`focus: duplicate id "${id}"`);
       let parent: Node | null = null;
       if (parentId === null) {
-        if (root) throw new Error(`focus: second root "${id}"`);
+        if (root) return reject(`focus: second root "${id}"`);
       } else {
         parent = nodes.get(parentId) ?? null;
-        if (!parent) throw new Error(`focus: unknown parent "${parentId}" for "${id}"`);
-        if (parent.opts.kind === "leaf") throw new Error(`focus: leaf "${parentId}" cannot have children`);
+        if (!parent) return reject(`focus: unknown parent "${parentId}" for "${id}"`);
+        if (parent.opts.kind === "leaf") return reject(`focus: leaf "${parentId}" cannot have children`);
       }
       const node: Node = { id, index, opts, parent, children: [], last: null, inPath: false };
       nodes.set(id, node);
       if (parent) parent.children.splice(bound(parent.children, index, true), 0, node);
       else root = node;
 
-      if (pending !== null) {
-        const p = nodes.get(pending);
-        const leaf = p ? descend(p) : null;
-        if (leaf) {
-          pending = null;
-          setFocus(leaf, false);
-          return;
-        }
+      if (pending === id && opts.kind === "leaf") {
+        // a pending leaf is exact: focus it right away
+        pending = null;
+        setFocus(node, false);
+      } else if ((pending !== null || !focused) && !settling) {
+        // a pending container, or the first focus, waits until this mount batch is complete
+        settling = true;
+        queueMicrotask(settle);
       }
-      if (!focused && opts.kind === "leaf") setFocus(node, true);
+      return true;
     },
 
     remove(id) {
