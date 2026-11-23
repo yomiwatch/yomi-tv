@@ -35,5 +35,6 @@
   "errors.pairing_code_expired": "Deze code is verlopen. Vraag een nieuwe aan",
   "errors.too_many_pending_codes": "Te veel codes aangevraagd. Probeer het later opnieuw",
   "errors.unknown": "Er ging iets mis ({code})",
-  "errors.network": "Je server is niet bereikbaar"
+  "errors.network": "Je server is niet bereikbaar",
+  "errors.cannot_play": "Deze titel kan niet op deze tv worden afgespeeld"
 }

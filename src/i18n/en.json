@@ -35,5 +35,6 @@
   "errors.pairing_code_expired": "This code has expired. Get a new one",
   "errors.too_many_pending_codes": "Too many codes requested. Try again later",
   "errors.unknown": "Something went wrong ({code})",
-  "errors.network": "Can't reach your server"
+  "errors.network": "Can't reach your server",
+  "errors.cannot_play": "This title can't be played on this TV"
 }
