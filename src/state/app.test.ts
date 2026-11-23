@@ -303,6 +303,25 @@ describe("handleError", () => {
     expect(names(app.stack())).toEqual(["profiles"]);
   });
 
+  it("an error that replaced profiles above home: go(profiles) takes the error's place", async () => {
+    const { app } = await onHome();
+    app.go({ name: "profiles" });
+    app.handleError(new NetworkError(), () => app.go({ name: "profiles" }));
+    expect(names(app.stack())).toEqual(["home", "error"]);
+    const s = app.screen();
+    if (s.name === "error") s.retry();
+    expect(names(app.stack())).toEqual(["home", "profiles"]);
+  });
+
+  it("go() from an error that is the only entry replaces it", async () => {
+    const { app } = await onHome();
+    app.handleLoadError(new NetworkError(), () => app.go({ name: "profiles" }));
+    expect(names(app.stack())).toEqual(["error"]);
+    const s = app.screen();
+    if (s.name === "error") s.retry();
+    expect(names(app.stack())).toEqual(["profiles"]);
+  });
+
   it("replaces a failing screen above the bottom", async () => {
     const { app } = await onHome();
     app.go({ name: "detail", itemId: 7 });

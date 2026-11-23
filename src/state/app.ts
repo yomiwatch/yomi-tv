@@ -35,7 +35,10 @@ export interface AppState {
   stack(): readonly Screen[];
   /** True while start() runs; the app shows Loading instead of the screen. */
   starting(): boolean;
-  /** Push `s`; if an equal screen is already on the stack, pop back to it instead. `home` is always the bottom. */
+  /**
+   * Push `s`; if an equal screen is already on the stack, pop back to it instead. `home` is always the bottom.
+   * Leaving an error screen this way (its retry) drops it: Back never returns to an error.
+   */
   go(s: Screen): void;
   /** Pop the top screen; on the bottom screen exit the app. */
   back(): void;
@@ -268,6 +271,7 @@ export function createAppState(deps: AppDeps): AppState {
 
   function go(s: Screen): void {
     const list = snapshot(entries());
+    if (list[list.length - 1].screen.name === "error") list.pop();
     if (s.name === "home") {
       // Home is the root of a session: everything below it is discarded.
       const home = list.find((en) => en.screen.name === "home");
