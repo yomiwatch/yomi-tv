@@ -22,7 +22,7 @@ describe("Loading", () => {
 });
 
 describe("Button", () => {
-  it("renders the variant, the focus ring only when wanted, and calls onOk", () => {
+  it("renders the variant, the focus ring only when wanted, and calls onOk", async () => {
     const ok = vi.fn();
     render(() => (
       <FocusRoot>
@@ -36,6 +36,8 @@ describe("Button", () => {
         </FocusNode>
       </FocusRoot>
     ));
+    // the first focus settles in a microtask after the mount (focus engine)
+    await Promise.resolve();
     const a = screen.getByText("Play");
     const b = screen.getByText("More info");
     expect(a.classList.contains("btn--primary")).toBe(true);
