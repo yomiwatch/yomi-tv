@@ -6,6 +6,7 @@ import { ManualAddress } from "./screens/ManualAddress";
 import { Pairing } from "./screens/Pairing";
 import { Pin } from "./screens/Pin";
 import { Profiles } from "./screens/Profiles";
+import { Home } from "./screens/Home";
 import { AppContext, createAppState, useApp, type AppDeps, type Screen } from "./state/app";
 import { Loading } from "./ui/Loading";
 
@@ -50,6 +51,8 @@ function ScreenView(props: { screen: Screen }): JSX.Element {
   const app = useApp();
   const s = props.screen; // constant: the keyed Show remounts on every screen change
   switch (s.name) {
+    case "home":
+      return <Home />;
     case "error":
       return <ErrorScreen code={s.code} detail={s.detail} onRetry={s.retry} onBack={() => app.back()} />;
     case "manualAddress":

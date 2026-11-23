@@ -70,5 +70,17 @@
   "manual.connect": "Verbinden",
   "manual.deleteLast": "Wis laatste teken",
   "common.tryAgain": "Opnieuw proberen",
-  "common.back": "Terug"
+  "common.back": "Terug",
+  "item.episodeN": "Aflevering {n}",
+  "home.continueWatching": "Verder kijken",
+  "home.recentlyAdded": "Recent toegevoegd",
+  "home.continueButton": "Verder kijken · nog {min} min",
+  "home.play": "Afspelen",
+  "home.moreInfo": "Meer info",
+  "home.empty": "Je server heeft nog geen titels. Voeg een bibliotheek toe in het beheerscherm.",
+  "home.movie": "Film",
+  "home.series": "Serie",
+  "home.seasonEpisode": "Seizoen {season}, aflevering {episode}",
+  "home.episodeLeft": "S{season} · E{episode} · nog {min} min",
+  "home.movieLeft": "Film · nog {min} min"
 }

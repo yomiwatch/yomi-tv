@@ -1,0 +1,149 @@
+.home-screen,
+.home {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.home__bg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 1920px;
+  height: 1080px;
+  object-fit: cover;
+  display: block;
+}
+.home__shade-left {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 1920px;
+  height: 1080px;
+  background: linear-gradient(90deg, #0b0d10 0%, rgba(11, 13, 16, 0.85) 25%, rgba(11, 13, 16, 0) 65%);
+}
+.home__shade-bottom {
+  position: absolute;
+  top: 560px;
+  left: 0;
+  width: 1920px;
+  height: 520px;
+  background: linear-gradient(0deg, #0b0d10 10%, rgba(11, 13, 16, 0) 100%);
+}
+/* Step 2: the focused item's backdrop under a dark veil. */
+.home__dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(11, 13, 16, 0.8);
+  opacity: 0;
+  transition: opacity 180ms;
+}
+.home--rows .home__dim {
+  opacity: 1;
+}
+
+/* Step 1: hero */
+.home__hero {
+  position: absolute;
+  top: 330px;
+  left: 162px;
+  width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  transition: opacity 180ms;
+}
+.home--rows .home__hero {
+  opacity: 0;
+}
+.home__logo {
+  width: 640px;
+  height: auto;
+  max-height: 260px;
+  object-fit: contain;
+  object-position: left bottom;
+  display: block;
+}
+.home__title {
+  margin: 0;
+  font-size: 72px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #fff;
+}
+.home__meta {
+  display: flex;
+  gap: 16px;
+  font-size: 26px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.home__overview {
+  margin: 0;
+  max-width: 700px;
+  font-size: 26px;
+  line-height: 1.45;
+  color: var(--text-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.home__buttons {
+  display: flex;
+  gap: 20px;
+  margin-top: 8px;
+}
+.home__play {
+  flex: 0 0 auto;
+  margin-right: 12px;
+}
+
+/* Rows: one transform for the step switch and the vertical scroll. */
+.home__rows {
+  position: absolute;
+  top: 0;
+  left: 162px;
+  right: 0;
+  opacity: 0.45;
+  transition: transform 180ms ease-out, opacity 180ms;
+  will-change: transform;
+}
+.home--rows .home__rows {
+  opacity: 1;
+}
+.home__rowlist {
+  display: flex;
+  flex-direction: column;
+  gap: 96px;
+}
+.home__row {
+  transition: opacity 180ms;
+}
+
+.home__empty {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 300px;
+  font-size: 36px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--text-2);
+}
+
+/* Above the hero, the rows and the step-2 veil. */
+.home__menu {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.home__menu > .menu {
+  pointer-events: auto;
+}

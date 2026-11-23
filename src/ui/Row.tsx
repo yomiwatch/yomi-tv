@@ -28,10 +28,17 @@ export interface RowProps {
   onFocusItem: (i: number) => void;
 }
 
-function RowBlock(props: { leafId: string; data: BlockData; i: number; focusedIndex: () => number }): JSX.Element {
+function RowBlock(props: {
+  leafId: string;
+  data: BlockData;
+  i: number;
+  focusedIndex: () => number;
+  rowFocused: () => boolean;
+}): JSX.Element {
   const focused = useFocused(props.leafId);
   // The wide focused block is 600 px wider than the narrow ones, so blocks after it shift right by that much.
-  const x = () => props.i * STEP + (props.i > props.focusedIndex() ? WIDE_EXTRA : 0);
+  // Without focus in the row no block is wide, so there is nothing to make room for.
+  const x = () => props.i * STEP + (props.rowFocused() && props.i > props.focusedIndex() ? WIDE_EXTRA : 0);
   return <Block data={props.data} focused={focused()} past={props.i < props.focusedIndex()} x={x()} />;
 }
 
@@ -87,7 +94,7 @@ export function Row(props: RowProps): JSX.Element {
                       }}
                       onOk={() => props.onOk(entry.i)}
                     >
-                      <RowBlock leafId={leafId} data={entry.data} i={entry.i} focusedIndex={focusedIndex} />
+                      <RowBlock leafId={leafId} data={entry.data} i={entry.i} focusedIndex={focusedIndex} rowFocused={rowFocused} />
                     </FocusNode>
                   );
                 }}
