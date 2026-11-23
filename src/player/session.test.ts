@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ApiError, NetworkError } from "../api/errors";
 import type { Decision, Detail, PlayRequest, PlayResponse } from "../api/types";
 import type { KeyValueStore } from "../platform/storage";
-import { createRecovery } from "./recovery";
+import { createRecovery, MAX_STALL_RESTARTS } from "./recovery";
 import { createPlayback, type MediaEngine, type PlaybackApi } from "./session";
 
 // ---------- fakes ----------
@@ -518,15 +518,53 @@ describe("session: playback safety net", () => {
     expect(api.play).toHaveBeenCalledTimes(2);
   });
 
-  it("treats 3 stalls within 60 s as a failure", async () => {
-    const { engine, api, clock } = await started();
+  /** Three stalls within 60 s while playing. */
+  async function stallOut(s: Awaited<ReturnType<typeof started>>) {
     for (let i = 0; i < 3; i++) {
-      engine.emit("stall");
-      engine.emit("playing");
-      await clock.advance(20_000);
+      s.engine.emit("stall");
+      s.engine.emit("playing");
+      await s.clock.advance(20_000);
     }
-    expect(api.playFailed).toHaveBeenCalledWith("s1", undefined);
-    expect(api.play).toHaveBeenCalledTimes(2);
+  }
+
+  it("restarts at the current position after 3 stalls within 60 s, without reporting /failed", async () => {
+    const s = await started([], 600);
+    s.engine.t = 30;
+    await stallOut(s);
+    expect(s.api.playFailed).not.toHaveBeenCalled();
+    expect(s.api.play).toHaveBeenCalledTimes(2);
+    expect(s.api.play).toHaveBeenLastCalledWith(expect.objectContaining({ startSeconds: 630 }));
+  });
+
+  it("does not count a stall restart as a play attempt", async () => {
+    const s = await started();
+    await stallOut(s);
+    s.engine.emit("playing");
+    await flush();
+    for (let i = 0; i < 3; i++) {
+      s.engine.emit("fatal", { kind: "media" });
+      await flush();
+      s.engine.emit("playing");
+    }
+    // 1 start + 1 stall restart + 3 fatal restarts: the fatal budget is untouched.
+    expect(s.api.play).toHaveBeenCalledTimes(5);
+    expect(s.api.playFailed).toHaveBeenCalledTimes(3);
+    expect(s.pb.state()).toEqual({ kind: "playing" });
+  });
+
+  it("fails with playback_stalled after MAX_STALL_RESTARTS stall restarts", async () => {
+    const s = await started();
+    for (let i = 0; i < MAX_STALL_RESTARTS; i++) {
+      await stallOut(s);
+      s.engine.emit("playing");
+      await flush();
+    }
+    expect(s.api.play).toHaveBeenCalledTimes(1 + MAX_STALL_RESTARTS);
+    await stallOut(s);
+    expect(s.pb.state()).toEqual({ kind: "failed", code: "playback_stalled" });
+    expect(s.api.play).toHaveBeenCalledTimes(1 + MAX_STALL_RESTARTS);
+    expect(s.api.playFailed).not.toHaveBeenCalled();
+    expect(s.api.stopPlay).toHaveBeenLastCalledWith(`s${1 + MAX_STALL_RESTARTS}`);
   });
 
   it("does not count stalls spread over more than 60 s", async () => {

@@ -40,6 +40,7 @@
   "errors.unknown": "Something went wrong ({code})",
   "errors.network": "Can't reach your server",
   "errors.cannot_play": "This title can't be played on this TV",
+  "errors.playback_stalled": "Playback keeps stopping. Check your network and try again",
   "pairing.unpaired": "This TV was unpaired from your server. Pair it again.",
   "pairing.title": "Pair your server",
   "pairing.explain": "On your computer or phone, open your Yomi server's admin page, go to Pair devices and enter this code.",

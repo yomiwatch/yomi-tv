@@ -40,6 +40,7 @@
   "errors.unknown": "Er ging iets mis ({code})",
   "errors.network": "Je server is niet bereikbaar",
   "errors.cannot_play": "Deze titel kan niet op deze tv worden afgespeeld",
+  "errors.playback_stalled": "Het afspelen blijft haperen. Check je netwerk en probeer het opnieuw",
   "pairing.unpaired": "Deze tv is ontkoppeld van je server. Koppel hem opnieuw.",
   "pairing.title": "Koppel je server",
   "pairing.explain": "Open op je computer of telefoon het beheerscherm van je Yomi-server, ga naar Apparaten koppelen en vul deze code in.",

@@ -279,7 +279,10 @@ export function createPlayback(deps: PlaybackDeps): Playback {
 
   engine.on("stall", () => {
     if (!attached || settling || state().kind !== "playing" || !recovery) return;
-    if (recovery.onStall(deps.now())) void mediaFailure(undefined);
+    if (!recovery.onStall(deps.now())) return;
+    // Not reported: a stall is mostly the network, not the media (see recovery.ts).
+    if (recovery.onStallFailure() === "giveUp") fail("playback_stalled");
+    else void restart(position(), { kind: "retrying", attempt: recovery.attempts() });
   });
 
   engine.on("fatal", (e) => {

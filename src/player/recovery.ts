@@ -1,8 +1,13 @@
-// The playback safety net. A fatal media error (or too many stalls) is
-// reported to the server with POST /play/{session}/failed, so that after two
-// reports it picks a heavier step (transcode audio, then video), and playback
-// restarts. At most `maxAttempts` play starts per title start, the first one
-// included; a fatal after the last start gives up.
+// The playback safety net. A fatal media error is reported to the server with
+// POST /play/{session}/failed, so that after two reports it picks a heavier
+// step (transcode audio, then video), and playback restarts. At most
+// `maxAttempts` play starts per title start, the first one included; a fatal
+// after the last start gives up.
+//
+// Too many stalls are not a media failure: they mostly mean a slow network,
+// and a report would make the server remember a heavier step for this TV for
+// good. They restart at the position without a report and without using up a
+// play attempt, at most MAX_STALL_RESTARTS times per title start.
 import { ApiError } from "../api/errors";
 
 export type Stage = "video" | "audio";
@@ -12,7 +17,9 @@ export interface Recovery {
   onFatal(stage?: Stage): Promise<"restart" | "giveUp">;
   /** Records a stall at `now` (ms); true when it makes 3 within 60 s, which counts as a failure. */
   onStall(now: number): boolean;
-  /** Play starts so far, the first included. */
+  /** Decides after a stall failure (see onStall); never reports. */
+  onStallFailure(): "restart" | "giveUp";
+  /** Play starts so far, the first included; stall restarts do not count. */
   attempts(): number;
 }
 
@@ -24,6 +31,7 @@ export interface RecoveryDeps {
 export const MAX_ATTEMPTS = 4;
 export const STALL_LIMIT = 3;
 export const STALL_WINDOW_MS = 60_000;
+export const MAX_STALL_RESTARTS = 3;
 
 function noHeavierStep(e: unknown): boolean {
   return e instanceof ApiError && (e.code === "no_heavier_step" || e.status === 409);
@@ -32,6 +40,7 @@ function noHeavierStep(e: unknown): boolean {
 export function createRecovery(deps: RecoveryDeps, maxAttempts = MAX_ATTEMPTS): Recovery {
   let starts = 1;
   let stalls: number[] = [];
+  let stallRestarts = 0;
 
   /** False when the server says there is nothing heavier left. */
   async function report(stage?: Stage): Promise<boolean> {
@@ -62,6 +71,11 @@ export function createRecovery(deps: RecoveryDeps, maxAttempts = MAX_ATTEMPTS): 
       if (stalls.length < STALL_LIMIT) return false;
       stalls = [];
       return true;
+    },
+    onStallFailure() {
+      if (stallRestarts >= MAX_STALL_RESTARTS) return "giveUp";
+      stallRestarts++;
+      return "restart";
     },
     attempts: () => starts,
   };

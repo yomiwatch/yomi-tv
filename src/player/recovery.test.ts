@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, NetworkError } from "../api/errors";
-import { createRecovery } from "./recovery";
+import { createRecovery, MAX_STALL_RESTARTS } from "./recovery";
 
 const noHeavier = () => new ApiError(409, "no_heavier_step");
 
@@ -81,6 +81,24 @@ describe("recovery: stalls", () => {
     r.onStall(1000);
     expect(r.onStall(2000)).toBe(true);
     expect(r.onStall(3000)).toBe(false);
+  });
+
+  it("restarts on a stall failure without reporting or counting a play attempt", () => {
+    const report = vi.fn().mockResolvedValue(undefined);
+    const r = createRecovery({ report });
+    for (let i = 0; i < MAX_STALL_RESTARTS; i++) expect(r.onStallFailure()).toBe("restart");
+    expect(report).not.toHaveBeenCalled();
+    expect(r.attempts()).toBe(1);
+  });
+
+  it("gives up after MAX_STALL_RESTARTS stall restarts per title start", async () => {
+    const report = vi.fn().mockResolvedValue(undefined);
+    const r = createRecovery({ report });
+    for (let i = 0; i < MAX_STALL_RESTARTS; i++) r.onStallFailure();
+    expect(r.onStallFailure()).toBe("giveUp");
+    expect(report).not.toHaveBeenCalled();
+    // Real media fatals still have their own budget.
+    expect(await r.onFatal("video")).toBe("restart");
   });
 
   it("forgets stalls after a restart", async () => {
