@@ -1,4 +1,7 @@
 {
+  "menu.home": "Home",
+  "menu.switchProfile": "Switch profile",
+  "menu.label": "Main menu",
   "errors.not_found": "Not found",
   "errors.internal_error": "Your server ran into a problem",
   "errors.invalid_json": "Your server didn't understand the request",

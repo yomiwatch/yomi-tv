@@ -1,4 +1,7 @@
 {
+  "menu.home": "Start",
+  "menu.switchProfile": "Profiel wisselen",
+  "menu.label": "Hoofdmenu",
   "errors.not_found": "Niet gevonden",
   "errors.internal_error": "Er ging iets mis op je server",
   "errors.invalid_json": "Je server begreep het verzoek niet",

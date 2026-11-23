@@ -1,0 +1,68 @@
+import { Show, type JSX } from "solid-js";
+import "./ui.css";
+
+export interface BlockData {
+  key: string;
+  title: string;
+  line1: string;
+  line2: string;
+  /** 960 px backdrop URL. */
+  backdrop: string | null;
+  /** 300 px logo URL. */
+  logo: string | null;
+  /** 0-1 */
+  progress?: number;
+  watched?: boolean;
+  episodeNumber?: number;
+}
+
+export interface BlockProps {
+  data: BlockData;
+  focused: boolean;
+  /** Before the focused block: shown dimmed. */
+  past?: boolean;
+}
+
+/** Presentation only; the focus node lives in Row. The focused block is wide (960), the others narrow (360). */
+export function Block(props: BlockProps): JSX.Element {
+  return (
+    <div
+      class="block"
+      classList={{ "block--wide": props.focused, "block--past": !!props.past && !props.focused }}
+      data-key={props.data.key}
+    >
+      <div class="block__image" classList={{ "block__image--empty": !props.data.backdrop }}>
+        <Show when={props.data.backdrop}>{(src) => <img class="block__backdrop" src={src()} alt="" decoding="async" />}</Show>
+        <div class="block__shade" />
+        <Show
+          when={props.data.episodeNumber === undefined}
+          fallback={<div class="block__episode">{props.data.episodeNumber}</div>}
+        >
+          <Show when={props.data.logo} fallback={<div class="block__title">{props.data.title}</div>}>
+            {(src) => <img class="block__logo" src={src()} alt={props.data.title} decoding="async" />}
+          </Show>
+        </Show>
+        <Show when={props.data.progress}>
+          {(p) => (
+            <div class="block__progress">
+              <div style={{ width: `${Math.round(Math.min(1, Math.max(0, p())) * 100)}%` }} />
+            </div>
+          )}
+        </Show>
+        <Show when={props.data.watched}>
+          <div class="block__watched" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0B0D10" stroke-width="3">
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
+          </div>
+        </Show>
+      </div>
+      <div class="block__text">
+        <div class="block__line1" classList={{ "block__line1--focused": props.focused }}>
+          {props.data.line1}
+        </div>
+        <div class="block__line2">{props.data.line2}</div>
+      </div>
+    </div>
+  );
+}
