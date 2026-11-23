@@ -55,7 +55,7 @@ describe("Pairing screen", () => {
     expect(screen.getAllByTestId("code-box").map((b) => b.textContent).join("")).toBe("K7P4QX");
     expect(screen.getByTestId("pairing-status").textContent).toContain(t("pairing.validFor", { count: 9 }));
     expect(screen.getByTestId("pairing-notice").textContent).toBe("Unpaired");
-    expect(document.activeElement).toBeTruthy();
+    expect(screen.getByText(t("pairing.newCode")).classList.contains("btn--focused")).toBe(true);
   });
 
   it("saves the pairing and starts the app once paired", async () => {

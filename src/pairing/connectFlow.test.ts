@@ -154,6 +154,99 @@ describe("connectFlow", () => {
     expect(flow.state().kind).toBe("waiting");
   });
 
+  function deferred<T>() {
+    let resolve!: (v: T) => void;
+    const promise = new Promise<T>((r) => (resolve = r));
+    return { promise, resolve };
+  }
+  const started = (t: number) => ({ code: "ZZZZZZ", pollToken: "p9", expiresAt: new Date(t + 600_000).toISOString() });
+
+  it("stop while startPairing is pending drops its result", async () => {
+    const { flow, connect } = setup();
+    const d = deferred<ReturnType<typeof started>>();
+    connect.startPairing.mockReturnValueOnce(d.promise);
+    flow.start();
+    flow.stop();
+    d.resolve(started(1_000_000));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(flow.state()).toEqual({ kind: "loading" });
+    expect(connect.pollPairing).not.toHaveBeenCalled();
+  });
+
+  it("newCode while startPairing is pending drops the old result", async () => {
+    const { flow, connect } = setup();
+    const d = deferred<ReturnType<typeof started>>();
+    connect.startPairing.mockReturnValueOnce(d.promise);
+    flow.start();
+    flow.newCode();
+    await flush();
+    d.resolve(started(1_000_000));
+    await flush();
+    const s = flow.state();
+    expect(s.kind === "waiting" && s.code).toBe("K7P4QX");
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(connect.pollPairing).toHaveBeenCalledTimes(1);
+    expect(connect.pollPairing).toHaveBeenCalledWith("p1");
+  });
+
+  it("stop while pollPairing is pending ignores a claimed code", async () => {
+    const { flow, connect, tv } = setup();
+    const d = deferred<{ serverURL: string }>();
+    connect.pollPairing.mockReturnValueOnce(d.promise);
+    flow.start();
+    await vi.advanceTimersByTimeAsync(2000);
+    flow.stop();
+    d.resolve({ serverURL: "http://nas" });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(tv.exchange).not.toHaveBeenCalled();
+    expect(flow.state().kind).toBe("waiting");
+    expect(connect.pollPairing).toHaveBeenCalledTimes(1);
+  });
+
+  it("newCode while pollPairing is pending ignores the old poll result", async () => {
+    const { flow, connect, tv } = setup();
+    const d = deferred<{ serverURL: string }>();
+    connect.pollPairing.mockReturnValueOnce(d.promise);
+    flow.start();
+    await vi.advanceTimersByTimeAsync(2000);
+    flow.newCode();
+    await flush();
+    d.resolve({ serverURL: "http://nas" });
+    await flush();
+    expect(tv.exchange).not.toHaveBeenCalled();
+    expect(flow.state().kind).toBe("waiting");
+  });
+
+  it("stop while the exchange is pending keeps the state and makes no further calls", async () => {
+    const { flow, connect, tv } = setup();
+    const d = deferred<{ deviceToken: string }>();
+    connect.pollPairing.mockResolvedValueOnce({ serverURL: "http://nas" });
+    tv.exchange.mockReturnValueOnce(d.promise);
+    flow.start();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(flow.state().kind).toBe("exchanging");
+    flow.stop();
+    d.resolve({ deviceToken: "late" });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(flow.state().kind).toBe("exchanging");
+    expect(connect.pollPairing).toHaveBeenCalledTimes(1);
+    expect(connect.startPairing).toHaveBeenCalledTimes(1);
+  });
+
+  it("newCode while the exchange is pending drops the old token", async () => {
+    const { flow, connect, tv } = setup();
+    const d = deferred<{ deviceToken: string }>();
+    connect.pollPairing.mockResolvedValueOnce({ serverURL: "http://nas" });
+    tv.exchange.mockReturnValueOnce(d.promise);
+    flow.start();
+    await vi.advanceTimersByTimeAsync(2000);
+    flow.newCode();
+    await flush();
+    d.resolve({ deviceToken: "late" });
+    await flush();
+    expect(flow.state().kind).toBe("waiting");
+  });
+
   it("stop cancels timers and ignores in-flight results", async () => {
     const { flow, connect } = setup();
     flow.start();

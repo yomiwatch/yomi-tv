@@ -31,6 +31,8 @@ afterEach(cleanup);
 
 describe("App", () => {
   it("shows the pairing placeholder without a stored pairing", async () => {
+    // the real Pairing screen asks Connect for a code; keep that request pending, off the network
+    vi.stubGlobal("fetch", () => new Promise(() => undefined));
     const d = deps({}, async () => ({}));
     render(() => <App deps={d} />);
     await flush();
