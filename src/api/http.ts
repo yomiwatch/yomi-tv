@@ -12,6 +12,11 @@ export function joinUrl(base: string, path: string): string {
   return base.replace(/\/+$/, "") + path;
 }
 
+/** `aborted` only when the caller's signal fired; our own timeout abort stays a real network failure. */
+function networkError(e: unknown, signal: AbortSignal | undefined): NetworkError {
+  return new NetworkError(e instanceof Error ? e.message : undefined, signal?.aborted === true);
+}
+
 /** JSON in, JSON out. Failures are ApiError (server answered) or NetworkError (it did not). */
 export async function request<T>(base: string, path: string, opts: RequestOptions = {}): Promise<T> {
   const { method = "GET", body, token, signal, timeoutMs = 15000 } = opts;
@@ -37,7 +42,7 @@ export async function request<T>(base: string, path: string, opts: RequestOption
         signal: ctrl.signal,
       });
     } catch (e) {
-      throw new NetworkError(e instanceof Error ? e.message : undefined);
+      throw networkError(e, signal);
     }
     if (!res.ok) {
       let code = "internal_error";
@@ -55,7 +60,7 @@ export async function request<T>(base: string, path: string, opts: RequestOption
       return (await res.json()) as T;
     } catch (e) {
       // body cut off (connection dropped or timed out while reading)
-      throw new NetworkError(e instanceof Error ? e.message : undefined);
+      throw networkError(e, signal);
     }
   } finally {
     clearTimeout(timer);

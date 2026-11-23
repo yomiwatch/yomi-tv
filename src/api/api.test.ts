@@ -75,7 +75,38 @@ describe("request", () => {
       new Promise((_res, rej) => {
         init.signal!.addEventListener("abort", () => rej(new DOMException("aborted", "AbortError")));
       });
-    await expect(request(BASE, "/a", { timeoutMs: 20 })).rejects.toBeInstanceOf(NetworkError);
+    const e = await rejected(request(BASE, "/a", { timeoutMs: 20 }));
+    expect(e).toBeInstanceOf(NetworkError);
+    expect((e as unknown as NetworkError).aborted).toBe(false);
+  });
+
+  it("marks a caller abort as aborted", async () => {
+    // like real fetch: an already-aborted signal rejects at once
+    respond = (_u, init) =>
+      new Promise((_res, rej) => {
+        const abort = () => rej(new DOMException("aborted", "AbortError"));
+        if (init.signal!.aborted) abort();
+        else init.signal!.addEventListener("abort", abort);
+      });
+    const ctrl = new AbortController();
+    const p = rejected(request(BASE, "/a", { signal: ctrl.signal }));
+    ctrl.abort();
+    const e = (await p) as unknown as NetworkError;
+    expect(e).toBeInstanceOf(NetworkError);
+    expect(e.aborted).toBe(true);
+
+    const pre = new AbortController();
+    pre.abort();
+    const e2 = (await rejected(request(BASE, "/a", { signal: pre.signal }))) as unknown as NetworkError;
+    expect(e2.aborted).toBe(true);
+  });
+
+  it("a plain network failure is not aborted", async () => {
+    respond = async () => {
+      throw new TypeError("Failed to fetch");
+    };
+    const e = (await rejected(request(BASE, "/a", {}))) as unknown as NetworkError;
+    expect(e.aborted).toBe(false);
   });
 });
 

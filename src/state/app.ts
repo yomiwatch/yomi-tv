@@ -16,7 +16,7 @@ export type Screen =
   | { name: "home" }
   | { name: "detail"; itemId: number }
   | { name: "player"; itemId: number; startSeconds: number }
-  | { name: "error"; code: string; retry: () => void };
+  | { name: "error"; code: string; retry: () => void; detail?: string };
 
 export interface AppDeps {
   platform: Platform;
@@ -53,9 +53,10 @@ export interface AppState {
   setSession(profile: Profile, token: string): void;
   /**
    * Route a failed request. 401 → re-check the device (profiles or pairing); NetworkError and other
-   * ApiErrors → the error screen, which replaces the failing screen. The failing screen is unmounted
-   * while the error shows, so `retry` must navigate (e.g. `() => app.replace({name: "detail", itemId})`).
-   * Pass the request's AbortSignal: a request the caller cancelled itself is ignored.
+   * ApiErrors → the error screen, which replaces the failing screen (or is pushed over it when it is the
+   * bottom entry, so Back returns to it instead of exiting). The failing screen is unmounted while the
+   * error shows, so `retry` must navigate (e.g. `() => app.replace({name: "detail", itemId})`).
+   * A request the caller cancelled itself (`NetworkError.aborted`, or an aborted `signal`) is ignored.
    */
   handleError(e: unknown, retry: () => void, signal?: AbortSignal): void;
   /** One-line message for the pairing screen (e.g. after the device was unpaired). */
@@ -81,7 +82,9 @@ function sameScreen(a: Screen, b: Screen): boolean {
   return true;
 }
 
+/** A failure of a request the caller cancelled itself: never an error screen. */
 function isAbort(e: unknown): boolean {
+  if (e instanceof NetworkError) return e.aborted;
   return typeof e === "object" && e !== null && (e as { name?: unknown }).name === "AbortError";
 }
 
@@ -153,11 +156,17 @@ export function createAppState(deps: AppDeps): AppState {
     setNotice(null);
   }
 
-  function errorScreen(e: unknown, retry: () => void): Screen {
-    if (e instanceof NetworkError) return { name: "error", code: "network", retry };
-    if (e instanceof ApiError) return { name: "error", code: e.code, retry };
-    console.error(e);
-    return { name: "error", code: "internal_error", retry };
+  function errorScreen(e: unknown, retry: () => void, detail?: string): Screen {
+    const code = e instanceof NetworkError ? "network" : e instanceof ApiError ? e.code : "internal_error";
+    if (code === "internal_error" && !(e instanceof ApiError)) console.error(e);
+    return detail === undefined ? { name: "error", code, retry } : { name: "error", code, retry, detail };
+  }
+
+  /** Mid-use error: replace the failing screen, but push over the bottom one so Back returns to it. */
+  function showError(s: Screen): void {
+    const list = entries();
+    if (list.length === 1 && list[0].screen.name !== "error") setEntries(snapshot(list).concat({ screen: s, focusId: null }));
+    else replace(s);
   }
 
   async function start(): Promise<void> {
@@ -185,7 +194,7 @@ export function createAppState(deps: AppDeps): AppState {
       } catch (e) {
         if (!live()) return;
         if (isUnauthorized(e)) clearPairing("unpaired");
-        else reset(errorScreen(e, () => void start()));
+        else reset(errorScreen(e, () => void start(), url));
         return;
       }
       if (!live()) return;
@@ -205,7 +214,7 @@ export function createAppState(deps: AppDeps): AppState {
         } catch (e) {
           if (!live()) return;
           if (isUnauthorized(e)) clearPairing("unpaired");
-          else if (e instanceof NetworkError) reset(errorScreen(e, () => void start()));
+          else if (e instanceof NetworkError) reset(errorScreen(e, () => void start(), url));
           else reset({ name: "profiles" });
         }
         return;
@@ -231,7 +240,7 @@ export function createAppState(deps: AppDeps): AppState {
         reset({ name: "profiles" });
       } catch (e) {
         if (isUnauthorized(e)) clearPairing("unpaired");
-        else replace(errorScreen(e, retry));
+        else showError(errorScreen(e, retry));
       } finally {
         recheck = null;
       }
@@ -244,7 +253,7 @@ export function createAppState(deps: AppDeps): AppState {
       recheckDevice(retry);
       return;
     }
-    replace(errorScreen(e, retry));
+    showError(errorScreen(e, retry));
   }
 
   function go(s: Screen): void {

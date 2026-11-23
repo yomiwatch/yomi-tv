@@ -132,7 +132,7 @@ describe("start", () => {
     api.server.mockRejectedValueOnce(new NetworkError());
     await app.start();
     const s = app.screen();
-    expect(s).toMatchObject({ name: "error", code: "network" });
+    expect(s).toMatchObject({ name: "error", code: "network", detail: PAIRED.serverUrl });
     if (s.name !== "error") throw new Error("expected error screen");
     s.retry();
     await flush();
@@ -222,6 +222,29 @@ describe("handleError", () => {
     app.handleError(new NetworkError(), () => {}, ctrl.signal);
     app.handleError(new DOMException("aborted", "AbortError"), () => {});
     expect(app.screen().name).toBe("home");
+  });
+
+  it("ignores an aborted NetworkError without a signal", async () => {
+    const { app } = await onHome();
+    app.handleError(new NetworkError("aborted", true), () => {});
+    expect(app.screen().name).toBe("home");
+    expect(names(app.stack())).toEqual(["home"]);
+  });
+
+  it("pushes the error over the bottom screen, so back returns to it", async () => {
+    const { app, platform } = await onHome();
+    app.handleError(new NetworkError(), () => {});
+    expect(names(app.stack())).toEqual(["home", "error"]);
+    app.back();
+    expect(app.screen().name).toBe("home");
+    expect(platform.exit).not.toHaveBeenCalled();
+  });
+
+  it("replaces a failing screen above the bottom", async () => {
+    const { app } = await onHome();
+    app.go({ name: "detail", itemId: 7 });
+    app.handleError(new ApiError(404, "item_not_found"), () => {});
+    expect(names(app.stack())).toEqual(["home", "error"]);
   });
 });
 
