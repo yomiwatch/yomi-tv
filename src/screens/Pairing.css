@@ -1,0 +1,9 @@
+.pairing__spinner {
+  animation: pairing-spin 1s linear infinite;
+}
+
+@keyframes pairing-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

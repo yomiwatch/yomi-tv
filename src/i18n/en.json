@@ -41,6 +41,16 @@
   "errors.network": "Can't reach your server",
   "errors.cannot_play": "This title can't be played on this TV",
   "pairing.unpaired": "This TV was unpaired from your server. Pair it again.",
+  "pairing.title": "Pair your server",
+  "pairing.explain": "On your computer or phone, open your Yomi server's admin page, go to Pair devices and enter this code.",
+  "pairing.waiting": "Waiting for your server…",
+  "pairing.validFor.one": "code is valid for {count} more minute",
+  "pairing.validFor.other": "code is valid for {count} more minutes",
+  "pairing.connecting": "Connecting to your server…",
+  "pairing.newCode": "New code",
+  "pairing.manual": "Enter address manually",
+  "pairing.routerBlocked": "Your server was found, but this TV can't reach it. Your router may block this (DNS rebinding protection). Allow s.yomi.watch in your router's settings and try again.",
+  "pairing.installHint": "No server yet? See yomi.watch for how to install one, for example on a NAS or Unraid.",
   "common.tryAgain": "Try again",
   "common.back": "Back"
 }

@@ -1,0 +1,82 @@
+import { cleanup, render, screen } from "@solidjs/testing-library";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { NetworkError } from "../api/errors";
+import { t } from "../i18n";
+import { FocusNode, FocusRoot } from "../nav/solid";
+import { AppContext, type AppState } from "../state/app";
+import { CodeBoxes } from "../ui/CodeBoxes";
+import { Pairing } from "./Pairing";
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+function mount(opts: { poll?: () => Promise<{ serverURL: string }>; exchange?: () => Promise<{ deviceToken: string }>; notice?: string }) {
+  const app = {
+    savePairing: vi.fn(),
+    start: vi.fn(async () => undefined),
+    go: vi.fn(),
+    back: vi.fn(),
+    notice: () => opts.notice ?? null,
+  } as unknown as AppState;
+  const connect = {
+    startPairing: vi.fn(async () => ({ code: "K7P4QX", pollToken: "p", expiresAt: new Date(Date.now() + 540_000).toISOString() })),
+    pollPairing: vi.fn(opts.poll ?? (async () => ({ serverURL: "" }))),
+  };
+  const exchange = vi.fn(opts.exchange ?? (async () => ({ deviceToken: "tok" })));
+  render(() => (
+    <FocusRoot>
+      <AppContext.Provider value={app}>
+        <FocusNode id="app" kind="column" index={0}>
+          <Pairing connect={connect} makeTvApi={() => ({ exchange }) as never} />
+        </FocusNode>
+      </AppContext.Provider>
+    </FocusRoot>
+  ));
+  return { app, connect, exchange };
+}
+
+describe("CodeBoxes", () => {
+  it("renders six boxes with the code and the extra gap after the third", () => {
+    render(() => <CodeBoxes code="K7P4QX" />);
+    const boxes = screen.getAllByTestId("code-box");
+    expect(boxes.map((b) => b.textContent).join("")).toBe("K7P4QX");
+    expect(boxes[2]!.style.marginRight).toBe("40px");
+    expect(boxes[0]!.style.marginRight).toBe("0px");
+  });
+});
+
+describe("Pairing screen", () => {
+  it("shows the code, minutes left and the notice", async () => {
+    vi.useFakeTimers();
+    mount({ notice: "Unpaired" });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(screen.getAllByTestId("code-box").map((b) => b.textContent).join("")).toBe("K7P4QX");
+    expect(screen.getByTestId("pairing-status").textContent).toContain(t("pairing.validFor", { count: 9 }));
+    expect(screen.getByTestId("pairing-notice").textContent).toBe("Unpaired");
+    expect(document.activeElement).toBeTruthy();
+  });
+
+  it("saves the pairing and starts the app once paired", async () => {
+    vi.useFakeTimers();
+    const { app } = mount({ poll: async () => ({ serverURL: "http://nas:8080" }) });
+    await vi.advanceTimersByTimeAsync(2100);
+    expect(app.savePairing).toHaveBeenCalledWith("http://nas:8080", "tok");
+    expect(app.start).toHaveBeenCalled();
+  });
+
+  it("explains the router problem when the exchange cannot connect", async () => {
+    vi.useFakeTimers();
+    mount({
+      poll: async () => ({ serverURL: "http://nas:8080" }),
+      exchange: async () => {
+        throw new NetworkError();
+      },
+    });
+    await vi.advanceTimersByTimeAsync(2100);
+    expect(screen.getByTestId("pairing-status").textContent).toBe(t("pairing.routerBlocked"));
+    expect(screen.getByText(t("common.tryAgain"))).toBeTruthy();
+    expect(screen.getByText(t("pairing.manual"))).toBeTruthy();
+  });
+});

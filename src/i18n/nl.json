@@ -41,6 +41,16 @@
   "errors.network": "Je server is niet bereikbaar",
   "errors.cannot_play": "Deze titel kan niet op deze tv worden afgespeeld",
   "pairing.unpaired": "Deze tv is ontkoppeld van je server. Koppel hem opnieuw.",
+  "pairing.title": "Koppel je server",
+  "pairing.explain": "Open op je computer of telefoon het beheerscherm van je Yomi-server, ga naar Apparaten koppelen en vul deze code in.",
+  "pairing.waiting": "Wachten op je server…",
+  "pairing.validFor.one": "code is nog {count} minuut geldig",
+  "pairing.validFor.other": "code is nog {count} minuten geldig",
+  "pairing.connecting": "Verbinden met je server…",
+  "pairing.newCode": "Nieuwe code",
+  "pairing.manual": "Adres zelf invoeren",
+  "pairing.routerBlocked": "Je server is gevonden, maar deze tv kan er niet bij. Mogelijk blokkeert je router dit (DNS-rebinding-bescherming). Sta s.yomi.watch toe in de instellingen van je router en probeer het opnieuw.",
+  "pairing.installHint": "Nog geen server? Kijk op yomi.watch hoe je er een installeert, bijvoorbeeld op een NAS of Unraid.",
   "common.tryAgain": "Opnieuw proberen",
   "common.back": "Terug"
 }
