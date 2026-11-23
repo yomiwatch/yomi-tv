@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFocusTree, type FocusTree, type NodeOptions } from "./engine";
 
 function leaves(tree: FocusTree, parentId: string, count: number, opts: Partial<NodeOptions> = {}) {
@@ -19,9 +19,35 @@ function build(opts: { a?: Partial<NodeOptions>; b?: Partial<NodeOptions> } = {}
   return tree;
 }
 
+/** Lets the engine settle a batch of synchronous adds (it resolves in a microtask). */
+const settled = () => Promise.resolve();
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
 describe("focus tree", () => {
-  it("focuses the first leaf that is added", () => {
-    expect(build().current()).toBe("menu/0");
+  it("focuses the root's entry leaf once the first mount batch is in", async () => {
+    const tree = build();
+    await settled();
+    expect(tree.current()).toBe("menu/0");
+  });
+
+  it("auto-focus honours an ancestor's entry when its leaves mount in one batch", async () => {
+    const tree = createFocusTree();
+    tree.add("r", null, 0, { kind: "row", entry: () => 2 });
+    leaves(tree, "r", 3);
+    await settled();
+    expect(tree.current()).toBe("r/2");
+  });
+
+  it("falls back to memory when entry() is not a finite number", () => {
+    const tree = build({ b: { entry: () => NaN } });
+    tree.focus("B/1");
+    tree.focus("A/0");
+    tree.move("down");
+    expect(tree.current()).toBe("B/1");
   });
 
   it("moves right within a row and stops at the row end", () => {
@@ -208,19 +234,22 @@ describe("focus tree", () => {
       expect(calls).toEqual(["C/0", "C", "C/1"]);
     });
 
-    it("is deferred for implicit focus and skipped if focus moved on", async () => {
+    it("is deferred for the fallback after a removal and skipped if focus moved on", async () => {
       const tree = createFocusTree();
-      const onA = vi.fn();
       const onB = vi.fn();
+      const onC = vi.fn();
       tree.add("r", null, 0, { kind: "row" });
-      tree.add("a", "r", 0, { kind: "leaf", onFocus: onA });
+      tree.add("a", "r", 0, { kind: "leaf" });
       tree.add("b", "r", 1, { kind: "leaf", onFocus: onB });
-      expect(tree.current()).toBe("a");
-      expect(onA).not.toHaveBeenCalled();
-      tree.focus("b");
-      expect(onB).toHaveBeenCalledTimes(1);
-      await Promise.resolve();
-      expect(onA).not.toHaveBeenCalled();
+      tree.add("c", "r", 2, { kind: "leaf", onFocus: onC });
+      tree.focus("a");
+      tree.remove("a");
+      expect(tree.current()).toBe("b");
+      expect(onB).not.toHaveBeenCalled();
+      tree.focus("c");
+      expect(onC).toHaveBeenCalledTimes(1);
+      await settled();
+      expect(onB).not.toHaveBeenCalled();
     });
   });
 
@@ -265,14 +294,53 @@ describe("focus tree", () => {
       expect(tree.current()).toBe("A/3");
     });
 
-    it("waits for a leaf when the container exists but is still empty", () => {
+    it("waits for a leaf when the container exists but is still empty", async () => {
       const tree = withoutB();
       tree.focus("A/1");
       tree.add("B", "content", 1, { kind: "row" });
       tree.focus("B");
       expect(tree.current()).toBe("A/1");
       leaves(tree, "B", 3);
+      await settled();
       expect(tree.current()).toBe("B/0");
+    });
+
+    it("resolves a pending container at its entry once its leaves are in", async () => {
+      const tree = withoutB();
+      tree.focus("A/1");
+      tree.focus("B");
+      tree.add("B", "content", 1, { kind: "row", entry: () => 2 });
+      leaves(tree, "B", 3);
+      await settled();
+      expect(tree.current()).toBe("B/2");
+    });
+  });
+
+  describe("invalid registrations", () => {
+    it("throw in dev", () => {
+      const tree = build();
+      expect(() => tree.add("A/1", "A", 9, { kind: "leaf" })).toThrow(/duplicate id "A\/1"/);
+      expect(() => tree.add("root2", null, 0, { kind: "row" })).toThrow(/second root/);
+    });
+
+    it("are ignored with a warning in production; the original keeps working", () => {
+      vi.stubEnv("DEV", false);
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const tree = build();
+      const okDup = vi.fn();
+      expect(tree.add("A/1", "B", 9, { kind: "leaf", onOk: okDup })).toBe(false);
+      expect(tree.add("root2", null, 0, { kind: "row" })).toBe(false);
+      expect(tree.add("x", "nope", 0, { kind: "leaf" })).toBe(false);
+      expect(tree.add("y", "A/0", 0, { kind: "leaf" })).toBe(false);
+      expect(warn).toHaveBeenCalledTimes(4);
+
+      tree.focus("A/0");
+      tree.move("right");
+      expect(tree.current()).toBe("A/1");
+      tree.ok();
+      expect(okDup).not.toHaveBeenCalled();
+      tree.focus("B/2");
+      expect(tree.move("right")).toBe(false);
     });
   });
 
@@ -280,6 +348,7 @@ describe("focus tree", () => {
     const tree = createFocusTree();
     tree.add("r", null, 0, { kind: "row" });
     leaves(tree, "r", 1000);
+    tree.focus("r/0");
     const start = performance.now();
     for (let i = 0; i < 1000; i++) tree.move("right");
     const elapsed = performance.now() - start;

@@ -21,6 +21,8 @@ interface Shared {
 interface Ctx {
   shared: Shared;
   parent: string | null;
+  /** Inside a FocusNode whose registration was rejected: descendants do not register either. */
+  ignored?: boolean;
 }
 
 const FocusCtx = createContext<Ctx>();
@@ -68,23 +70,36 @@ export interface FocusNodeProps {
 
 /** Registers with the nearest parent FocusNode (or as the root). Renders only its children. id, kind and index are read once. */
 export function FocusNode(props: FocusNodeProps): JSX.Element {
-  const { shared, parent } = useCtx();
+  const { shared, parent, ignored } = useCtx();
   const id = props.id;
-  shared.parents.set(id, parent);
-  shared.tree.add(id, parent, props.index, {
-    kind: props.kind,
-    get columns() {
-      return props.columns;
-    },
-    get remember() {
-      return props.remember;
-    },
-    get entry() {
-      return props.entry;
-    },
-    onFocus: () => props.onFocus?.(),
-    onOk: () => props.onOk?.(),
-  });
+  if (ignored) return props.children;
+  // set before add: add may focus this node right away, and the path walk needs its parent
+  const had = shared.parents.has(id);
+  if (!had) shared.parents.set(id, parent);
+  let added = false;
+  try {
+    added = shared.tree.add(id, parent, props.index, {
+      kind: props.kind,
+      get columns() {
+        return props.columns;
+      },
+      get remember() {
+        return props.remember;
+      },
+      get entry() {
+        return props.entry;
+      },
+      onFocus: () => props.onFocus?.(),
+      onOk: () => props.onOk?.(),
+    });
+  } finally {
+    // a rejected add (dev throw or production ignore) leaves no trace
+    if (!added && !had) shared.parents.delete(id);
+  }
+  if (!added) {
+    // ignored (e.g. a duplicate item): render it, but keep it and its subtree out of the tree
+    return <FocusCtx.Provider value={{ shared, parent, ignored: true }}>{props.children}</FocusCtx.Provider>;
+  }
   onCleanup(() => {
     shared.tree.remove(id);
     shared.parents.delete(id);
