@@ -52,4 +52,18 @@ describe("ErrorScreen", () => {
     expect(onBack).toHaveBeenCalledTimes(2);
     expect(onRetry).not.toHaveBeenCalled();
   });
+
+  it("without onRetry shows only Back, focused", () => {
+    const onBack = vi.fn();
+    render(() => (
+      <FocusRoot>
+        <ErrorScreen code="item_not_found" onBack={onBack} />
+      </FocusRoot>
+    ));
+    expect(screen.getByText(errorText("item_not_found"))).toBeTruthy();
+    expect(screen.queryByText(t("common.tryAgain"))).toBeNull();
+    expect(screen.getByText(t("common.back")).classList.contains("btn--focused")).toBe(true);
+    press("Enter");
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
 });

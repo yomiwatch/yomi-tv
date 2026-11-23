@@ -16,7 +16,8 @@ export type Screen =
   | { name: "home" }
   | { name: "detail"; itemId: number }
   | { name: "player"; itemId: number; startSeconds: number }
-  | { name: "error"; code: string; retry: () => void; detail?: string };
+  /** No `retry` for an error a retry can never fix (see FINAL_CODES): the screen shows only Back. */
+  | { name: "error"; code: string; retry?: () => void; detail?: string };
 
 export interface AppDeps {
   platform: Platform;
@@ -84,6 +85,8 @@ interface Entry {
 const KEY_URL = "serverUrl"; // stored as yomi.serverUrl (storage adds the prefix)
 const KEY_TOKEN = "deviceToken"; // stored as yomi.deviceToken
 const MAX_STACK = 10;
+/** Errors "Try again" can never fix: the title is gone or hidden for this profile. */
+const FINAL_CODES = new Set(["item_not_found", "age_restricted"]);
 
 function sameScreen(a: Screen, b: Screen): boolean {
   if (a.name !== b.name) return false;
@@ -171,7 +174,9 @@ export function createAppState(deps: AppDeps): AppState {
     // Anything else is a bug in this app, not the server's: the generic message with the code.
     const code = e instanceof NetworkError ? "network" : e instanceof ApiError ? e.code : "unknown";
     if (!(e instanceof NetworkError || e instanceof ApiError)) console.error(e);
-    return detail === undefined ? { name: "error", code, retry } : { name: "error", code, retry, detail };
+    const s: Screen = FINAL_CODES.has(code) ? { name: "error", code } : { name: "error", code, retry };
+    if (detail !== undefined) s.detail = detail;
+    return s;
   }
 
   /** Mid-use error: replace the failing screen, but push over the bottom one so Back returns to it. */

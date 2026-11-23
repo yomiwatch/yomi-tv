@@ -134,7 +134,7 @@ describe("start", () => {
     const s = app.screen();
     expect(s).toMatchObject({ name: "error", code: "network", detail: PAIRED.serverUrl });
     if (s.name !== "error") throw new Error("expected error screen");
-    s.retry();
+    s.retry!();
     await flush();
     expect(api.server).toHaveBeenCalledTimes(2);
     expect(app.screen().name).toBe("profiles");
@@ -205,14 +205,25 @@ describe("handleError", () => {
     app.handleError(new NetworkError(), retry);
     const s = app.screen();
     expect(s).toMatchObject({ name: "error", code: "network" });
-    if (s.name === "error") s.retry();
+    if (s.name === "error") s.retry!();
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
   it("other ApiError → error screen with its code", async () => {
     const { app } = await onHome();
-    app.handleError(new ApiError(404, "item_not_found"), () => {});
-    expect(app.screen()).toMatchObject({ name: "error", code: "item_not_found" });
+    app.handleError(new ApiError(503, "transcoder_busy"), () => {});
+    expect(app.screen()).toMatchObject({ name: "error", code: "transcoder_busy" });
+    const s = app.screen();
+    expect(s.name === "error" && typeof s.retry).toBe("function");
+  });
+
+  it.each(["item_not_found", "age_restricted"])("%s can never succeed on a retry: the error has no retry", async (code) => {
+    const { app } = await onHome();
+    app.go({ name: "detail", itemId: 7 });
+    app.handleLoadError(new ApiError(404, code), () => {});
+    const s = app.screen();
+    expect(s).toMatchObject({ name: "error", code });
+    expect(s.name === "error" && s.retry).toBeUndefined();
   });
 
   it("ignores a failure of a request the caller aborted itself", async () => {
@@ -249,7 +260,7 @@ describe("handleError", () => {
     expect(platform.exit).toHaveBeenCalledTimes(1);
     const s = app.screen();
     if (s.name !== "error") throw new Error("expected error screen");
-    s.retry();
+    s.retry!();
     expect(names(app.stack())).toEqual(["home"]);
   });
 
@@ -299,7 +310,7 @@ describe("handleError", () => {
     app.handleError(new NetworkError(), () => app.go({ name: "profiles" }));
     expect(names(app.stack())).toEqual(["profiles", "error"]);
     const s = app.screen();
-    if (s.name === "error") s.retry();
+    if (s.name === "error") s.retry!();
     expect(names(app.stack())).toEqual(["profiles"]);
   });
 
@@ -309,7 +320,7 @@ describe("handleError", () => {
     app.handleError(new NetworkError(), () => app.go({ name: "profiles" }));
     expect(names(app.stack())).toEqual(["home", "error"]);
     const s = app.screen();
-    if (s.name === "error") s.retry();
+    if (s.name === "error") s.retry!();
     expect(names(app.stack())).toEqual(["home", "profiles"]);
   });
 
@@ -318,7 +329,7 @@ describe("handleError", () => {
     app.handleLoadError(new NetworkError(), () => app.go({ name: "profiles" }));
     expect(names(app.stack())).toEqual(["error"]);
     const s = app.screen();
-    if (s.name === "error") s.retry();
+    if (s.name === "error") s.retry!();
     expect(names(app.stack())).toEqual(["profiles"]);
   });
 

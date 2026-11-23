@@ -532,7 +532,7 @@ describe("Detail · errors", () => {
     expect(app.replace).toHaveBeenCalledWith({ name: "detail", itemId: 9 });
   });
 
-  it("item_not_found in the app: error screen with the message and Back", async () => {
+  it("item_not_found in the app: error screen with the message and only Back", async () => {
     const data = new Map<string, string>([
       ["serverUrl", "https://s.example.nl"],
       ["deviceToken", "t"],
@@ -587,8 +587,8 @@ describe("Detail · errors", () => {
     await flush();
     expect(api.item).toHaveBeenCalledWith(21);
     expect(screen.getByText(t("errors.item_not_found"))).toBeTruthy();
-    expect(screen.getByText(t("common.back"))).toBeTruthy();
-    press("ArrowRight");
+    expect(screen.queryByText(t("common.tryAgain"))).toBeNull();
+    expect(screen.getByText(t("common.back")).classList.contains("btn--focused")).toBe(true);
     press("Enter");
     await flush();
     expect(container.querySelector(".home")).not.toBeNull();
