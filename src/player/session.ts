@@ -1,0 +1,398 @@
+// One title's playback against the Yomi server: the play session, progress
+// reports, keepalive while paused, seeking (inside the session or with a new
+// one), track changes and the safety net. The engine, the clock and the API
+// are injected, so all of this runs in tests without a <video>.
+import { createSignal } from "solid-js";
+import { ApiError, NetworkError } from "../api/errors";
+import type { TvApi } from "../api/tv";
+import type { Decision, Detail, PlayResponse } from "../api/types";
+import type { KeyValueStore } from "../platform/storage";
+import { createRecovery, type Recovery, type Stage } from "./recovery";
+import { seekPlan, titleTime } from "./timeline";
+import { chooseTracks, rememberedTracks } from "./tracks";
+
+export interface MediaEngine {
+  load(url: string): void;
+  play(): void;
+  pause(): void;
+  seek(mediaTime: number): void;
+  mediaTime(): number;
+  /** Start of the first fragment, in media time. */
+  mediaStart(): number;
+  /** Media time the playlist currently reaches. */
+  playlistEnd(): number;
+  ended(): boolean;
+  paused(): boolean;
+  setRate(r: number): void;
+  /** Shows one WebVTT subtitle with its cues shifted by -offset, or none. */
+  setSubtitle(url: string | null, offset: number): void;
+  on(ev: "fatal", fn: (e: { kind: "media" | "network"; stage?: Stage }) => void): void;
+  on(ev: "stall" | "playing" | "ended", fn: () => void): void;
+  destroy(): void;
+}
+
+export type PlaybackState =
+  | { kind: "loading" }
+  | { kind: "playing" }
+  | { kind: "paused" }
+  | { kind: "retrying"; attempt: number }
+  | { kind: "ended" }
+  | { kind: "failed"; code: string };
+
+export type PlaybackApi = Pick<
+  TvApi,
+  "play" | "playFailed" | "keepalive" | "putProgress" | "stopPlay" | "item" | "absolute"
+>;
+
+export interface PlaybackDeps {
+  api: PlaybackApi;
+  engine: MediaEngine;
+  /** Builds the safety net for one title start; `report` posts /failed for the current session. */
+  recovery?: (report: (stage?: Stage) => Promise<void>) => Recovery;
+  /** Milliseconds. */
+  now: () => number;
+  /** One-shot timer; returns a cancel function. */
+  setTimer: (fn: () => void, ms: number) => () => void;
+  profileId: number;
+  /** Where remembered tracks live; defaults to platform storage. */
+  store?: KeyValueStore;
+}
+
+export interface Playback {
+  /** Reactive (a Solid signal). */
+  state(): PlaybackState;
+  /** Loads the item, picks the remembered tracks and starts playing at `startSeconds`. */
+  start(itemId: number, startSeconds: number): Promise<void>;
+  seekTo(titleSeconds: number): Promise<void>;
+  togglePause(): void;
+  /** Restarts with these tracks; null subtitle = off. Remembering them is the caller's job. */
+  changeTracks(audioIndex: number | null, subtitleIndex: number | null): Promise<void>;
+  /** Title seconds. */
+  position(): number;
+  duration(): number;
+  /** Reactive (a Solid signal). */
+  decision(): Decision | null;
+  /** Saves progress, stops the server session and destroys the engine. The playback is done after this. */
+  stop(): Promise<void>;
+}
+
+export const PROGRESS_INTERVAL_MS = 10_000;
+export const KEEPALIVE_INTERVAL_MS = 30_000;
+
+const noop = () => {};
+
+function errorCode(e: unknown): string {
+  if (e instanceof ApiError) return e.code;
+  if (e instanceof NetworkError) return "network";
+  return "cannot_play";
+}
+
+export function createPlayback(deps: PlaybackDeps): Playback {
+  const { api, engine } = deps;
+  const makeRecovery = deps.recovery ?? ((report) => createRecovery({ report }));
+  const [state, setState] = createSignal<PlaybackState>({ kind: "loading" });
+  const [decision, setDecision] = createSignal<Decision | null>(null);
+
+  // Bumped by every start, restart and stop: an async step that finds `gen`
+  // changed was superseded and drops its result (a late play answer is stopped).
+  let gen = 0;
+  // Engine events count only while the current stream is attached.
+  let attached = false;
+  // From load or seek until "playing": waiting is expected, not a stall.
+  let settling = false;
+  // The subtitle is set on the first "playing", when mediaStart is known.
+  let subtitlePending = false;
+  // The server reaped the session while paused: resuming needs a new one.
+  let sessionGone = false;
+
+  let itemId = 0;
+  let detail: Detail | null = null;
+  let recovery: Recovery | null = null;
+  let audioIndex: number | null = null;
+  let subtitleIndex: number | null = null;
+  let subtitlesOff = false;
+  let session: PlayResponse | null = null;
+  // A session was opened since start(): only then is there a position worth saving.
+  let opened = false;
+  let sessionStart = 0;
+  let durationS = 0;
+  // The position while no stream is attached (loading, retrying, failed).
+  let target = 0;
+  let cancelTimer: (() => void) | null = null;
+
+  const duration = () => durationS || detail?.durationS || 0;
+
+  function clamp(t: number): number {
+    const d = duration();
+    return Math.max(0, d > 0 ? Math.min(t, d) : t);
+  }
+
+  function position(): number {
+    if (!attached || !session) return clamp(target);
+    return clamp(titleTime(sessionStart, engine.mediaTime(), engine.mediaStart()));
+  }
+
+  function clearTimer() {
+    cancelTimer?.();
+    cancelTimer = null;
+  }
+
+  function every(ms: number, fn: () => void) {
+    clearTimer();
+    const tick = () => {
+      cancelTimer = deps.setTimer(tick, ms);
+      fn();
+    };
+    cancelTimer = deps.setTimer(tick, ms);
+  }
+
+  function sendProgress(at = position()) {
+    if (!session || duration() <= 0) return Promise.resolve();
+    return api.putProgress(itemId, at, duration(), session.sessionId).catch(noop);
+  }
+
+  function sendKeepalive() {
+    if (!session) return;
+    api.keepalive(session.sessionId).catch((e) => {
+      if (e instanceof ApiError && e.status === 404) sessionGone = true;
+    });
+  }
+
+  const report = (stage?: Stage): Promise<void> =>
+    session ? api.playFailed(session.sessionId, stage).then(noop) : Promise.resolve();
+
+  /** Stops listening to the current stream; returns where it was. */
+  function detach(): number {
+    const at = position();
+    attached = false;
+    clearTimer();
+    target = at;
+    return at;
+  }
+
+  function fail(code: string) {
+    detach();
+    const old = session;
+    session = null;
+    if (old) {
+      engine.pause();
+      api.stopPlay(old.sessionId).catch(noop);
+    }
+    setState({ kind: "failed", code });
+  }
+
+  /** POST /play (one retry on stream_not_ready) and load the stream. */
+  async function open(my: number, startSeconds: number) {
+    let res: PlayResponse | undefined;
+    for (let retried = false; !res; retried = true) {
+      try {
+        res = await api.play({ itemId, startSeconds, audioIndex, subtitleIndex });
+      } catch (e) {
+        if (my !== gen) return; // cancelled meanwhile: not a failure
+        if (!retried && e instanceof ApiError && e.code === "stream_not_ready") continue;
+        fail(errorCode(e));
+        return;
+      }
+    }
+    if (my !== gen) {
+      api.stopPlay(res.sessionId).catch(noop);
+      return;
+    }
+    session = res;
+    opened = true;
+    sessionStart = res.actualStartSeconds ?? res.startSeconds;
+    if (res.durationS > 0) durationS = res.durationS;
+    sessionGone = false;
+    setDecision(res.decision);
+    settling = true;
+    subtitlePending = true;
+    attached = true;
+    engine.load(api.absolute(res.playlistUrl));
+    engine.play();
+  }
+
+  /** stopPlay(old), then a new session at `startSeconds` with the current tracks. */
+  async function restart(startSeconds: number, during: PlaybackState) {
+    const my = ++gen;
+    detach();
+    target = clamp(startSeconds);
+    setState(during);
+    engine.pause();
+    engine.setSubtitle(null, 0);
+    const old = session;
+    session = null;
+    if (old) await api.stopPlay(old.sessionId).catch(noop);
+    if (my !== gen) return;
+    await open(my, target);
+  }
+
+  async function mediaFailure(stage?: Stage) {
+    if (!recovery) return;
+    const at = detach();
+    engine.pause();
+    const my = gen;
+    const verdict = await recovery.onFatal(stage);
+    if (my !== gen) return; // stopped meanwhile
+    if (verdict === "giveUp") {
+      fail("cannot_play");
+      return;
+    }
+    await restart(at, { kind: "retrying", attempt: recovery.attempts() });
+  }
+
+  function applySubtitle() {
+    const d = decision();
+    const sub =
+      !subtitlesOff && session && d?.subtitle === "vtt"
+        ? session.subtitles.find((s) => s.index === d.subtitleIndex)
+        : undefined;
+    if (sub) engine.setSubtitle(api.absolute(sub.url), sessionStart - engine.mediaStart());
+    else engine.setSubtitle(null, 0);
+  }
+
+  function startPlayingTimers() {
+    every(PROGRESS_INTERVAL_MS, () => void sendProgress());
+  }
+
+  engine.on("playing", () => {
+    if (!attached) return;
+    settling = false;
+    if (subtitlePending) {
+      subtitlePending = false;
+      applySubtitle();
+    }
+    const k = state().kind;
+    if (k === "loading" || k === "retrying") {
+      setState({ kind: "playing" });
+      startPlayingTimers();
+    }
+  });
+
+  engine.on("ended", () => {
+    if (!attached || state().kind === "ended") return;
+    clearTimer();
+    setState({ kind: "ended" });
+    void sendProgress(duration() || position());
+  });
+
+  engine.on("stall", () => {
+    if (!attached || settling || state().kind !== "playing" || !recovery) return;
+    if (recovery.onStall(deps.now())) void mediaFailure(undefined);
+  });
+
+  engine.on("fatal", (e) => {
+    if (!attached) return;
+    if (e.kind === "network") fail("network");
+    else void mediaFailure(e.stage);
+  });
+
+  /** Seeking and track changes need a live stream in a settled state. */
+  function canControl(): boolean {
+    const k = state().kind;
+    return attached && !!session && (k === "playing" || k === "paused" || k === "ended");
+  }
+
+  return {
+    state,
+    decision,
+    position,
+    duration,
+
+    async start(id, startSeconds) {
+      const my = ++gen;
+      detach();
+      const old = session;
+      session = null;
+      itemId = id;
+      opened = false;
+      target = Math.max(0, startSeconds);
+      setState({ kind: "loading" });
+      setDecision(null);
+      if (old) {
+        engine.pause();
+        await api.stopPlay(old.sessionId).catch(noop);
+        if (my !== gen) return;
+      }
+      let d: Detail;
+      try {
+        d = await api.item(id);
+      } catch (e) {
+        if (my === gen) fail(errorCode(e));
+        return;
+      }
+      if (my !== gen) return;
+      detail = d;
+      durationS = d.durationS ?? 0;
+      target = clamp(target);
+      const remembered = rememberedTracks(deps.profileId, deps.store);
+      ({ audioIndex, subtitleIndex } = chooseTracks(d, remembered));
+      subtitlesOff = remembered.subtitleLang === "off";
+      recovery = makeRecovery(report);
+      await open(my, target);
+    },
+
+    async seekTo(titleSeconds) {
+      if (!canControl()) return;
+      const k = state().kind;
+      const to = clamp(titleSeconds);
+      const plan = seekPlan(to, {
+        sessionStart,
+        mediaStart: engine.mediaStart(),
+        playlistEnd: engine.playlistEnd(),
+      });
+      if (plan.kind === "restart" || sessionGone) {
+        await restart(to, { kind: "loading" });
+        return;
+      }
+      settling = true;
+      engine.seek(plan.mediaTime);
+      if (k === "ended") {
+        engine.play();
+        setState({ kind: "playing" });
+        startPlayingTimers();
+      }
+    },
+
+    togglePause() {
+      if (!attached || !session) return;
+      const k = state().kind;
+      if (k === "playing") {
+        engine.pause();
+        setState({ kind: "paused" });
+        void sendProgress();
+        every(KEEPALIVE_INTERVAL_MS, sendKeepalive);
+      } else if (k === "paused") {
+        if (sessionGone) {
+          void restart(position(), { kind: "loading" });
+          return;
+        }
+        engine.play();
+        setState({ kind: "playing" });
+        startPlayingTimers();
+      }
+    },
+
+    async changeTracks(a, s) {
+      if (!canControl()) return;
+      audioIndex = a;
+      subtitleIndex = s;
+      subtitlesOff = s === null;
+      await restart(position(), { kind: "loading" });
+    },
+
+    async stop() {
+      ++gen;
+      const at = detach();
+      const old = session;
+      session = null;
+      if (old) {
+        if (duration() > 0) await api.putProgress(itemId, at, duration(), old.sessionId).catch(noop);
+        await api.stopPlay(old.sessionId).catch(noop);
+      } else if (opened && duration() > 0) {
+        // Between sessions (restart pending, or failed): save where the viewer was.
+        await api.putProgress(itemId, at, duration()).catch(noop);
+      }
+      engine.destroy();
+    },
+  };
+}
