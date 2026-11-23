@@ -1,0 +1,20 @@
+:root {
+  --bg: #0b0d10;
+  --surface: #15181e;
+  --surface-2: #101317;
+  --surface-3: #171a20;
+  --amber: #f2b544;
+  --text: #f3f4f6;
+  --text-2: #c9cdd5;
+  --text-3: #a3a8b3;
+  --error: #f08a8a;
+
+  --profile-amber: #f2b544;
+  --profile-green: #7cc8b8;
+  --profile-blue: #8fb3f0;
+  --profile-purple: #c3a8f0;
+  --profile-pink: #f0a8c0;
+  --profile-coral: #f29b7e;
+  --profile-lime: #b9d77e;
+  --profile-sand: #d8c8a4;
+}

@@ -1,0 +1,30 @@
+{
+  "name": "yomi-app",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run src",
+    "typecheck": "tsc --noEmit",
+    "gen-codes": "node scripts/gen-codes.mjs"
+  },
+  "dependencies": {
+    "@fontsource/inter": "5.3.0",
+    "hls.js": "1.7.4",
+    "solid-js": "1.9.20"
+  },
+  "devDependencies": {
+    "@solidjs/testing-library": "0.8.10",
+    "@types/node": "24.19.2",
+    "jsdom": "26.1.0",
+    "typescript": "5.8.3",
+    "vite": "6.4.6",
+    "vite-plugin-solid": "2.11.17",
+    "vitest": "3.2.7"
+  }
+}
