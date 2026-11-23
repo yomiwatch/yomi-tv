@@ -49,11 +49,15 @@ interface Node {
   inPath: boolean;
 }
 
+/** Test hook: the number of child entries positionOf has looked at (complexity checks without a clock). */
+export const engineProbes = { count: 0 };
+
 /** First position whose index is >= `index` (or > `index` when `after`). */
 function bound(list: Node[], index: number, after: boolean): number {
   let lo = 0;
   let hi = list.length;
   while (lo < hi) {
+    engineProbes.count++;
     const mid = (lo + hi) >>> 1;
     const v = list[mid].index;
     if (v < index || (after && v === index)) lo = mid + 1;
@@ -64,7 +68,10 @@ function bound(list: Node[], index: number, after: boolean): number {
 
 function positionOf(node: Node): number {
   const list = node.parent!.children;
-  for (let i = bound(list, node.index, false); i < list.length; i++) if (list[i] === node) return i;
+  for (let i = bound(list, node.index, false); i < list.length; i++) {
+    engineProbes.count++;
+    if (list[i] === node) return i;
+  }
   return -1;
 }
 

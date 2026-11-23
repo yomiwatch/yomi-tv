@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createFocusTree, type FocusTree, type NodeOptions } from "./engine";
+import { createFocusTree, engineProbes, type FocusTree, type NodeOptions } from "./engine";
 
 function leaves(tree: FocusTree, parentId: string, count: number, opts: Partial<NodeOptions> = {}) {
   for (let i = 0; i < count; i++) tree.add(`${parentId}/${i}`, parentId, i, { kind: "leaf", ...opts });
@@ -344,15 +344,22 @@ describe("focus tree", () => {
     });
   });
 
-  it("1000 moves right on a 1000-leaf row take < 50 ms", () => {
-    const tree = createFocusTree();
-    tree.add("r", null, 0, { kind: "row" });
-    leaves(tree, "r", 1000);
-    tree.focus("r/0");
-    const start = performance.now();
-    for (let i = 0; i < 1000; i++) tree.move("right");
-    const elapsed = performance.now() - start;
-    expect(tree.current()).toBe("r/999");
-    expect(elapsed).toBeLessThan(50);
+  it("a move looks at O(log n) children, not the whole row", () => {
+    // Counts the child entries the engine inspects (a test hook), not wall-clock time, so load can't make it flaky.
+    function probesPerMove(n: number): number {
+      const tree = createFocusTree();
+      tree.add("r", null, 0, { kind: "row" });
+      leaves(tree, "r", n);
+      tree.focus("r/0");
+      const before = engineProbes.count;
+      for (let i = 0; i < n - 1; i++) tree.move("right");
+      expect(tree.current()).toBe(`r/${n - 1}`);
+      return (engineProbes.count - before) / (n - 1);
+    }
+    const small = probesPerMove(16);
+    const large = probesPerMove(1024);
+    // log2 grows 4 → 10 (2.5×) while n grows 64×; linear work would be hundreds of probes per move.
+    expect(large).toBeLessThan(2 * Math.log2(1024) + 4);
+    expect(large / small).toBeLessThan(4);
   });
 });
