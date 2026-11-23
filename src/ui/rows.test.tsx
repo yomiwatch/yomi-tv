@@ -135,6 +135,23 @@ describe("Row", () => {
     expect((container.querySelector(".row__blocks") as HTMLElement).style.marginLeft).toBe("");
   });
 
+  it("leaves no gap for a wide block while the row does not hold focus", async () => {
+    const { container } = render(() => (
+      <FocusRoot>
+        <FocusNode id="root" kind="column" index={0}>
+          <FocusNode id="other" kind="leaf" index={0} />
+          <Row id="r" title="R" items={data(5)} index={1} onOk={() => {}} onFocusItem={() => {}} />
+        </FocusNode>
+      </FocusRoot>
+    ));
+    await flush();
+    const tx = (k: string) => (container.querySelector(`[data-key="${k}"]`) as HTMLElement).style.transform;
+    expect(container.querySelector(".block--wide")).toBeNull();
+    expect(tx("1")).toBe("translateX(388px)");
+    press("ArrowDown");
+    expect(tx("1")).toBe("translateX(988px)");
+  });
+
   it("reports focus and ok", async () => {
     const onOk = vi.fn();
     const onFocusItem = vi.fn();

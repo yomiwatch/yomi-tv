@@ -42,5 +42,17 @@
   "errors.cannot_play": "This title can't be played on this TV",
   "pairing.unpaired": "This TV was unpaired from your server. Pair it again.",
   "common.tryAgain": "Try again",
-  "common.back": "Back"
+  "common.back": "Back",
+  "item.episodeN": "Episode {n}",
+  "home.continueWatching": "Continue watching",
+  "home.recentlyAdded": "Recently added",
+  "home.continueButton": "Continue watching · {min} min left",
+  "home.play": "Play",
+  "home.moreInfo": "More info",
+  "home.empty": "Your server has no titles yet. Add a library in the admin screen.",
+  "home.movie": "Movie",
+  "home.series": "Series",
+  "home.seasonEpisode": "Season {season}, episode {episode}",
+  "home.episodeLeft": "S{season} · E{episode} · {min} min left",
+  "home.movieLeft": "Movie · {min} min left"
 }
