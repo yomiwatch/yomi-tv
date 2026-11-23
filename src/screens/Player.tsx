@@ -139,7 +139,11 @@ export function Player(props: PlayerProps): JSX.Element {
   function stopOnce(): void {
     if (stopped) return;
     stopped = true;
-    void playback.stop();
+    // Home's rows (Continue watching) change with this playback: not from the cache. Once more after the
+    // final progress PUT, so a Home loaded while it was still on its way is not kept either.
+    const done = () => app.invalidate("home");
+    done();
+    void playback.stop().then(done, done);
   }
   onCleanup(stopOnce);
 

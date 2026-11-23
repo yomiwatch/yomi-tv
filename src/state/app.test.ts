@@ -431,6 +431,22 @@ describe("cached", () => {
     expect(load).toHaveBeenCalledTimes(3);
   });
 
+  it("invalidate(key) makes the next cached() load again, only for that key", async () => {
+    const { app } = setup();
+    await app.start();
+    let n = 0;
+    const home = vi.fn(async () => ++n);
+    const other = vi.fn(async () => "o");
+    await app.cached("home", 60_000, home);
+    await app.cached("other", 60_000, other);
+    app.invalidate("home");
+    expect(await app.cached("home", 60_000, home)).toBe(2);
+    await app.cached("other", 60_000, other);
+    expect(home).toHaveBeenCalledTimes(2);
+    expect(other).toHaveBeenCalledTimes(1);
+    app.invalidate("nothing-there"); // no-op
+  });
+
   it("does not keep a failed load", async () => {
     const { app } = setup();
     const load = vi.fn().mockRejectedValueOnce(new NetworkError()).mockResolvedValueOnce("ok");

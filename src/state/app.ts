@@ -72,6 +72,8 @@ export interface AppState {
   notice(): string | null;
   /** In-memory cache; cleared by setSession and clearPairing. Failed loads are not kept. */
   cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T>;
+  /** Drops `key` from the cache, so the next cached() loads it again (e.g. "home" after playback). */
+  invalidate(key: string): void;
 }
 
 interface Entry {
@@ -333,6 +335,10 @@ export function createAppState(deps: AppDeps): AppState {
     return value;
   }
 
+  function invalidate(key: string): void {
+    cache.delete(key);
+  }
+
   return {
     screen: () => top().screen,
     stack: () => entries().map((en) => en.screen),
@@ -352,6 +358,7 @@ export function createAppState(deps: AppDeps): AppState {
     handleLoadError,
     notice,
     cached,
+    invalidate,
   };
 }
 

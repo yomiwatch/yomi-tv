@@ -90,6 +90,7 @@ function fakeApp(detail: Detail = episode) {
     go: vi.fn<(s: Screen) => void>(),
     replace: vi.fn<(s: Screen) => void>(),
     handleError: vi.fn(),
+    invalidate: vi.fn(),
   } as unknown as AppState;
   return { app, item };
 }
@@ -290,6 +291,25 @@ describe("Player", () => {
     expect(app.back).toHaveBeenCalledTimes(1);
     const back = app.back as unknown as ReturnType<typeof vi.fn>;
     expect(playback.stop.mock.invocationCallOrder[0]).toBeLessThan(back.mock.invocationCallOrder[0]);
+  });
+
+  it("stopping invalidates the Home cache, again once the progress is saved", async () => {
+    const pb = fakePlayback();
+    let saved!: () => void;
+    pb.playback.stop.mockImplementationOnce(() => new Promise<void>((r) => (saved = r)));
+    const { app } = await mount({ pb });
+    const invalidate = app.invalidate as unknown as ReturnType<typeof vi.fn>;
+    expect(invalidate).not.toHaveBeenCalled();
+    press("Escape");
+    // at once, so the Home that mounts now does not come from the cache
+    expect(invalidate).toHaveBeenCalledWith("home");
+    expect(invalidate.mock.invocationCallOrder[0]).toBeLessThan((app.back as unknown as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]);
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    // and after the final progress PUT, so a Home loaded during it is not kept
+    saved();
+    await tick(0);
+    expect(invalidate).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenLastCalledWith("home");
   });
 
   it("Settings: playback info, speed and autoplay", async () => {
