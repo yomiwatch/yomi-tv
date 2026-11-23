@@ -53,5 +53,5 @@ export function t(key: string, params?: Record<string, string | number>): string
 /** The text for a server error code; an unknown code is shown as is. */
 export function errorText(code: string): string {
   const key = `errors.${code}`;
-  return lookup(key) !== undefined ? t(key) : t("errors.unknown", { code });
+  return lookup(key) !== undefined ? t(key, { code }) : t("errors.unknown", { code });
 }

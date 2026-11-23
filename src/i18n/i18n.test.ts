@@ -49,6 +49,10 @@ describe("errorText", () => {
     expect(errorText("wrong_pin")).toBe(enCat["errors.wrong_pin"]);
   });
 
+  it("fills the code for the code unknown itself", () => {
+    expect(errorText("unknown")).toBe("Something went wrong (unknown)");
+  });
+
   it("shows the code for an unknown code", () => {
     expect(errorText("nope")).toContain("nope");
   });
