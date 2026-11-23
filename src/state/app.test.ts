@@ -240,6 +240,58 @@ describe("handleError", () => {
     expect(platform.exit).not.toHaveBeenCalled();
   });
 
+  it("a bottom screen's own failed load: the error replaces it, so Back exits instead of reloading", async () => {
+    const { app, platform } = await onHome();
+    const retry = vi.fn(() => app.replace({ name: "home" }));
+    app.handleLoadError(new NetworkError(), retry);
+    expect(names(app.stack())).toEqual(["error"]);
+    app.back();
+    expect(platform.exit).toHaveBeenCalledTimes(1);
+    const s = app.screen();
+    if (s.name !== "error") throw new Error("expected error screen");
+    s.retry();
+    expect(names(app.stack())).toEqual(["home"]);
+  });
+
+  it("a failed load above the bottom replaces the failing screen, so Back returns below it", async () => {
+    const { app, platform } = await onHome();
+    app.go({ name: "detail", itemId: 7 });
+    app.handleLoadError(new ApiError(500, "internal_error"), () => {});
+    expect(names(app.stack())).toEqual(["home", "error"]);
+    app.back();
+    expect(app.screen().name).toBe("home");
+    expect(platform.exit).not.toHaveBeenCalled();
+  });
+
+  it("handleLoadError ignores aborted requests and re-checks the device on 401", async () => {
+    const { app, api } = await onHome();
+    app.handleLoadError(new NetworkError("aborted", true), () => {});
+    expect(names(app.stack())).toEqual(["home"]);
+    app.handleLoadError(new ApiError(401, "unauthorized"), () => {});
+    await flush();
+    expect(api.server).toHaveBeenCalledTimes(2);
+    expect(app.screen().name).toBe("profiles");
+  });
+
+  it("a load 401 whose re-check cannot reach the server: Back on the error exits", async () => {
+    const { app, api, platform } = await onHome();
+    api.server.mockRejectedValueOnce(new NetworkError());
+    app.handleLoadError(new ApiError(401, "unauthorized"), () => {});
+    await flush();
+    expect(names(app.stack())).toEqual(["error"]);
+    app.back();
+    expect(platform.exit).toHaveBeenCalledTimes(1);
+  });
+
+  it("an error that is not from the API or the network shows code unknown", async () => {
+    const { app } = await onHome();
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    app.handleError(new TypeError("x is undefined"), () => {});
+    expect(app.screen()).toMatchObject({ name: "error", code: "unknown" });
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
+  });
+
   it("replaces a failing screen above the bottom", async () => {
     const { app } = await onHome();
     app.go({ name: "detail", itemId: 7 });

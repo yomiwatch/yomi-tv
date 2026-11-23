@@ -59,6 +59,12 @@ export interface AppState {
    * A request the caller cancelled itself (`NetworkError.aborted`, or an aborted `signal`) is ignored.
    */
   handleError(e: unknown, retry: () => void, signal?: AbortSignal): void;
+  /**
+   * Like handleError, for the failing screen's own load (it has nothing to show without it): the error
+   * always replaces the screen, also the bottom one. Back on the error then never lands on a screen that
+   * reloads and fails again; on the bottom it exits the app. `retry` re-opens the screen.
+   */
+  handleLoadError(e: unknown, retry: () => void, signal?: AbortSignal): void;
   /** One-line message for the pairing screen (e.g. after the device was unpaired). */
   notice(): string | null;
   /** In-memory cache; cleared by setSession and clearPairing. Failed loads are not kept. */
@@ -157,8 +163,9 @@ export function createAppState(deps: AppDeps): AppState {
   }
 
   function errorScreen(e: unknown, retry: () => void, detail?: string): Screen {
-    const code = e instanceof NetworkError ? "network" : e instanceof ApiError ? e.code : "internal_error";
-    if (code === "internal_error" && !(e instanceof ApiError)) console.error(e);
+    // Anything else is a bug in this app, not the server's: the generic message with the code.
+    const code = e instanceof NetworkError ? "network" : e instanceof ApiError ? e.code : "unknown";
+    if (!(e instanceof NetworkError || e instanceof ApiError)) console.error(e);
     return detail === undefined ? { name: "error", code, retry } : { name: "error", code, retry, detail };
   }
 
@@ -226,7 +233,7 @@ export function createAppState(deps: AppDeps): AppState {
   }
 
   /** A 401: the session is gone. Re-check the device token to tell "pick a profile" from "unpaired". */
-  function recheckDevice(retry: () => void): void {
+  function recheckDevice(retry: () => void, show: (s: Screen) => void): void {
     if (recheck) return; // several requests of one screen fail together
     const tv = api();
     if (!tv) {
@@ -240,21 +247,24 @@ export function createAppState(deps: AppDeps): AppState {
         reset({ name: "profiles" });
       } catch (e) {
         if (isUnauthorized(e)) clearPairing("unpaired");
-        else showError(errorScreen(e, retry));
+        else show(errorScreen(e, retry));
       } finally {
         recheck = null;
       }
     })();
   }
 
-  function handleError(e: unknown, retry: () => void, signal?: AbortSignal): void {
+  function route(show: (s: Screen) => void, e: unknown, retry: () => void, signal?: AbortSignal): void {
     if (signal?.aborted || isAbort(e)) return;
     if (isUnauthorized(e)) {
-      recheckDevice(retry);
+      recheckDevice(retry, show);
       return;
     }
-    showError(errorScreen(e, retry));
+    show(errorScreen(e, retry));
   }
+
+  const handleError = (e: unknown, retry: () => void, signal?: AbortSignal) => route(showError, e, retry, signal);
+  const handleLoadError = (e: unknown, retry: () => void, signal?: AbortSignal) => route(replace, e, retry, signal);
 
   function go(s: Screen): void {
     const list = snapshot(entries());
@@ -335,6 +345,7 @@ export function createAppState(deps: AppDeps): AppState {
     clearPairing,
     setSession,
     handleError,
+    handleLoadError,
     notice,
     cached,
   };

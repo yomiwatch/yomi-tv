@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { NetworkError } from "../api/errors";
 import type { TvApi } from "../api/tv";
 import type { Home as HomeData, Item } from "../api/types";
 import { App } from "../App";
@@ -45,6 +46,7 @@ function fakeApp(data: HomeData, restore: string | null = null) {
     api: () => api as unknown as TvApi,
     profile: () => ({ id: 1, name: "Jesse", color: "amber", hasPin: false }),
     handleError: vi.fn(),
+    handleLoadError: vi.fn(),
     restoreFocus: vi.fn(() => restore),
     cached: (_k: string, _ttl: number, load: () => Promise<unknown>) => load(),
   };
@@ -208,7 +210,7 @@ describe("Home", () => {
     expect(app.go).toHaveBeenCalledWith({ name: "profiles" });
   });
 
-  it("loads through the cache with a 60 s TTL and routes errors to handleError", async () => {
+  it("loads through the cache with a 60 s TTL and routes errors to handleLoadError", async () => {
     const { app } = fakeApp(full);
     const err = new Error("boom");
     const cached = vi.fn(() => Promise.reject(err));
@@ -221,8 +223,9 @@ describe("Home", () => {
     ));
     await flush();
     expect(cached).toHaveBeenCalledWith("home", 60000, expect.any(Function));
-    expect(app.handleError).toHaveBeenCalledWith(err, expect.any(Function));
-    (app.handleError.mock.calls[0] as unknown as [unknown, () => void])[1]();
+    expect(app.handleLoadError).toHaveBeenCalledWith(err, expect.any(Function));
+    expect(app.handleError).not.toHaveBeenCalled();
+    (app.handleLoadError.mock.calls[0] as unknown as [unknown, () => void])[1]();
     expect(app.replace).toHaveBeenCalledWith({ name: "home" });
   });
 
@@ -252,6 +255,51 @@ describe("Home", () => {
 });
 
 describe("Home in the app", () => {
+  it("Back on the error after Home's own load failed exits the app instead of reloading Home", async () => {
+    const data = new Map<string, string>([
+      ["serverUrl", "https://s.example.nl"],
+      ["deviceToken", "t"],
+    ]);
+    const storage: KeyValueStore = {
+      get: (k) => data.get(k) ?? null,
+      set: (k, v) => void data.set(k, v),
+      remove: (k) => void data.delete(k),
+    };
+    const platform: Platform = { name: "desktop", mapKey: () => null, exit: vi.fn(), deviceName: () => "Browser", storage };
+    const api = {
+      server: vi.fn(async () => ({ name: "S", version: "1", profiles: [{ id: 1, name: "Jesse", color: "amber", hasPin: false }] })),
+      putCapabilities: vi.fn(async () => undefined),
+      selectProfile: vi.fn(async () => ({ sessionToken: "s" })),
+      home: vi.fn(async (): Promise<HomeData> => {
+        throw new NetworkError();
+      }),
+      absolute: (p: string) => `http://s${p}`,
+    };
+    const { container } = render(() => (
+      <App
+        deps={{
+          platform,
+          makeApi: () => api as unknown as TvApi,
+          detectCaps: async () => ({ video: [], audio: [], hdr10: false, hlg: false, dolbyVision: false, maxWidth: 1920 }),
+        }}
+      />
+    ));
+    await flush();
+    await flush();
+    expect(screen.getByText(t("errors.network"))).toBeTruthy();
+    press("Escape");
+    await flush();
+    expect(platform.exit).toHaveBeenCalledTimes(1);
+    expect(api.home).toHaveBeenCalledTimes(1);
+    // Try again still reloads Home
+    api.home.mockResolvedValueOnce(full);
+    press("Enter");
+    await flush();
+    await flush();
+    expect(api.home).toHaveBeenCalledTimes(2);
+    expect(container.querySelector(".home__hero")).not.toBeNull();
+  });
+
   it("back from a detail page restores focus to the same block", async () => {
     const data = new Map<string, string>([
       ["serverUrl", "https://s.example.nl"],

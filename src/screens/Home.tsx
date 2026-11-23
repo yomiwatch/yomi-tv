@@ -63,7 +63,8 @@ export function Home(): JSX.Element {
         if (alive) setData(d);
       },
       (e: unknown) => {
-        if (alive) app.handleError(e, () => app.replace({ name: "home" }));
+        // Home's own load: Back on the error must not land on a Home that fails again.
+        if (alive) app.handleLoadError(e, () => app.replace({ name: "home" }));
       },
     );
 
