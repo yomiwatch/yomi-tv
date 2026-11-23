@@ -101,6 +101,17 @@ describe("Profiles", () => {
     expect(f.handleError).toHaveBeenCalled();
     expect(f.handleError.mock.calls[0][0]).toBe(err);
   });
+
+  it("retries a failed select by going back to the existing profiles entry, not stacking a second one", async () => {
+    const f = fakeApp(async () => Promise.reject(new ApiError(500, "internal_error")));
+    mount(() => <Profiles />, f.app);
+    await flush();
+    press("Enter");
+    await flush();
+    (f.handleError.mock.calls[0] as unknown as [unknown, () => void])[1]();
+    expect(f.go).toHaveBeenCalledWith({ name: "profiles" });
+    expect(f.app.replace).not.toHaveBeenCalled();
+  });
 });
 
 describe("Pin", () => {

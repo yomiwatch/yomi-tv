@@ -292,6 +292,17 @@ describe("handleError", () => {
     err.mockRestore();
   });
 
+  it("an error pushed over the bottom profiles screen: go(profiles) pops back to the one entry", async () => {
+    const { app } = setup({ profiles: [anna, ben] });
+    await app.start();
+    expect(names(app.stack())).toEqual(["profiles"]);
+    app.handleError(new NetworkError(), () => app.go({ name: "profiles" }));
+    expect(names(app.stack())).toEqual(["profiles", "error"]);
+    const s = app.screen();
+    if (s.name === "error") s.retry();
+    expect(names(app.stack())).toEqual(["profiles"]);
+  });
+
   it("replaces a failing screen above the bottom", async () => {
     const { app } = await onHome();
     app.go({ name: "detail", itemId: 7 });

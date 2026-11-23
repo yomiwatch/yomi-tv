@@ -67,7 +67,8 @@ export function Profiles(): JSX.Element {
       // go(home) resets the stack to [home]: home stays the bottom of the session
       app.go({ name: "home" });
     } catch (e) {
-      app.handleError(e, () => app.replace({ name: "profiles" }), signal);
+      // go, not replace: the error may sit over this entry (the bottom), and go pops back to it.
+      app.handleError(e, () => app.go({ name: "profiles" }), signal);
     } finally {
       setBusy(false);
     }
