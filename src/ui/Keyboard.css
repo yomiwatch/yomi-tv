@@ -1,0 +1,31 @@
+.kbd {
+  display: grid;
+  gap: 10px;
+}
+
+.kbd__key {
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e5e7eb;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: 4px solid transparent;
+  outline-offset: 4px;
+}
+
+.kbd__key--focused {
+  background: #fff;
+  color: var(--bg);
+  outline-color: #fff;
+}
+
+.kbd__key--focused svg {
+  stroke: var(--bg);
+}

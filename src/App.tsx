@@ -2,6 +2,7 @@ import { onCleanup, Show, untrack, type JSX } from "solid-js";
 import { FocusNode, FocusRoot, useFocusTree } from "./nav/solid";
 import { onKey } from "./platform";
 import { ErrorScreen } from "./screens/ErrorScreen";
+import { ManualAddress } from "./screens/ManualAddress";
 import { Pairing } from "./screens/Pairing";
 import { AppContext, createAppState, useApp, type AppDeps, type Screen } from "./state/app";
 import { Loading } from "./ui/Loading";
@@ -49,6 +50,8 @@ function ScreenView(props: { screen: Screen }): JSX.Element {
   switch (s.name) {
     case "error":
       return <ErrorScreen code={s.code} onRetry={s.retry} onBack={() => app.back()} />;
+    case "manualAddress":
+      return <ManualAddress />;
     case "pairing":
       return <Pairing />;
     default:
