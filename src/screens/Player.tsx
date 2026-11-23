@@ -1,0 +1,486 @@
+// The full-screen player: the <video>, the controls overlay, the Audio & subtitles and Settings
+// panels, the warnings toast, the retrying/failed states and the next-episode card. All playback
+// decisions live in player/session.ts; this screen maps keys and state to the UI.
+import { createEffect, createMemo, createSignal, on, onCleanup, onMount, Show, type JSX } from "solid-js";
+import { ApiError } from "../api/errors";
+import { imageUrl } from "../api/images";
+import type { Detail } from "../api/types";
+import { errorText, t } from "../i18n";
+import { FocusNode, useFocusTree } from "../nav/solid";
+import { platform, type Key } from "../platform";
+import { createHlsEngine } from "../player/hlsAdapter";
+import { createPlayback, type Playback, type PlaybackApi } from "../player/session";
+import { seekStep } from "../player/timeline";
+import { rememberTracks } from "../player/tracks";
+import { AudioPanel, audioOptionId, AUDIO_PANEL } from "../player/ui/AudioPanel";
+import { Controls } from "../player/ui/Controls";
+import { playerTitle } from "../player/ui/format";
+import { NextEpisode, NEXT_ID } from "../player/ui/NextEpisode";
+import { SettingsPanel, SUBTITLE_SIZES, type SubtitleSize } from "../player/ui/SettingsPanel";
+import "../player/ui/player.css";
+import { useApp } from "../state/app";
+import { Button } from "../ui/Button";
+import { Loading } from "../ui/Loading";
+import { createToast, Toast } from "../ui/Toast";
+
+export const HIDE_CONTROLS_MS = 5000;
+export const SEEK_COMMIT_MS = 800;
+/** The next-episode card shows from this many seconds before the end. */
+export const NEXT_CARD_S = 30;
+export const AUTOPLAY_COUNTDOWN_S = 10;
+const TICK_MS = 500;
+
+const KEY_AUTOPLAY = "autoplay"; // stored as yomi.autoplay
+const KEY_SUBTITLE_SIZE = "subtitleSize"; // stored as yomi.subtitleSize
+
+export interface PlaybackFactoryDeps {
+  /** The API, with item() shared with the screen (one fetch per title). */
+  api: PlaybackApi;
+  video: HTMLVideoElement;
+  profileId: number;
+}
+
+export interface PlayerProps {
+  itemId: number;
+  startSeconds: number;
+  /** Test seam: builds the playback. Default: createPlayback on hls.js. */
+  makePlayback?: (deps: PlaybackFactoryDeps) => Playback;
+}
+
+function defaultPlayback(deps: PlaybackFactoryDeps): Playback {
+  return createPlayback({
+    api: deps.api,
+    engine: createHlsEngine(deps.video),
+    now: Date.now,
+    setTimer: (fn, ms) => {
+      const h = setTimeout(fn, ms);
+      return () => clearTimeout(h);
+    },
+    profileId: deps.profileId,
+  });
+}
+
+/** Like onKey, but ahead of the focus engine: a handler returning true consumes the key. */
+function onKeyFirst(handler: (k: Key, e: KeyboardEvent) => boolean): () => void {
+  const listener = (e: KeyboardEvent) => {
+    const k = platform.mapKey(e);
+    if (k === null) return;
+    if (handler(k, e)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+  window.addEventListener("keydown", listener, true);
+  return () => window.removeEventListener("keydown", listener, true);
+}
+
+type Panel = "audio" | "settings" | null;
+
+export function Player(props: PlayerProps): JSX.Element {
+  const app = useApp();
+  const tree = useFocusTree();
+  const api = app.api();
+  if (!api) {
+    // No session: nothing to play.
+    queueMicrotask(() => app.back());
+    return null;
+  }
+  const tv = api;
+  const itemId = props.itemId;
+  const profileId = app.profile()?.id ?? 0;
+  const store = platform.storage;
+
+  // ---- the item: one request, shared with the session's start() ----
+  const [detail, setDetail] = createSignal<Detail | null>(null);
+  let itemReq: Promise<Detail> | null = null;
+  function loadItem(id: number): Promise<Detail> {
+    if (id !== itemId) return tv.item(id);
+    if (!itemReq) {
+      const req = tv.item(id);
+      itemReq = req;
+      req.then(setDetail, () => {
+        if (itemReq === req) itemReq = null; // a retry fetches again
+      });
+    }
+    return itemReq;
+  }
+
+  // ---- settings ----
+  const [autoplay, setAutoplay] = createSignal(store.get(KEY_AUTOPLAY) !== "off");
+  const storedSize = store.get(KEY_SUBTITLE_SIZE) as SubtitleSize | null;
+  const [subtitleSize, setSubtitleSize] = createSignal<SubtitleSize>(
+    storedSize && SUBTITLE_SIZES.includes(storedSize) ? storedSize : "normal",
+  );
+  const [speed, setSpeed] = createSignal(1);
+
+  const video = (
+    <video
+      class="player__video"
+      classList={{
+        "player__video--sub-small": subtitleSize() === "small",
+        "player__video--sub-large": subtitleSize() === "large",
+      }}
+    />
+  ) as HTMLVideoElement;
+
+  const playback = (props.makePlayback ?? defaultPlayback)({ api: { ...api, item: loadItem }, video, profileId });
+  const kind = () => playback.state().kind;
+  /** The in-player error; unauthorized goes to the app's session-loss handling instead. */
+  const errorCode = () => {
+    const s = playback.state();
+    return s.kind === "failed" && s.code !== "unauthorized" ? s.code : null;
+  };
+
+  let stopped = false;
+  function stopOnce(): void {
+    if (stopped) return;
+    stopped = true;
+    void playback.stop();
+  }
+  onCleanup(stopOnce);
+
+  /** Leave the player: silence it, then back. */
+  function finish(): void {
+    stopOnce();
+    app.back();
+  }
+
+  void loadItem(itemId).catch(() => {
+    /* the session reports it as failed */
+  });
+  void playback.start(itemId, props.startSeconds);
+
+  // ---- position clock (the engine's time is not reactive) ----
+  const [pos, setPos] = createSignal(playback.position());
+  const [dur, setDur] = createSignal(playback.duration());
+  const [buffered, setBuffered] = createSignal(0);
+  function bufferedAhead(): number {
+    try {
+      const b = video.buffered;
+      const at = video.currentTime;
+      for (let i = 0; i < b.length; i++) if (b.start(i) <= at + 0.5 && b.end(i) >= at) return b.end(i) - at;
+    } catch {
+      /* no media */
+    }
+    return 0;
+  }
+  function sample(): void {
+    const p = playback.position();
+    setPos(p);
+    setDur(playback.duration() || detail()?.durationS || 0);
+    setBuffered(p + bufferedAhead());
+  }
+  const ticker = setInterval(sample, TICK_MS);
+  onCleanup(() => clearInterval(ticker));
+
+  // ---- controls visibility ----
+  const [visible, setVisible] = createSignal(true);
+  const [panel, setPanel] = createSignal<Panel>(null);
+  let hideTimer: ReturnType<typeof setTimeout> | undefined;
+  function armHide(): void {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => {
+      if (kind() === "playing" && !panel() && preview() === null) setVisible(false);
+    }, HIDE_CONTROLS_MS);
+  }
+  function showControls(): void {
+    setVisible(true);
+    armHide();
+  }
+  onCleanup(() => clearTimeout(hideTimer));
+  createEffect(
+    on(kind, (k) => {
+      if (k !== "playing") setVisible(true);
+      armHide();
+    }),
+  );
+
+  // ---- seeking on the timeline ----
+  const [preview, setPreview] = createSignal<number | null>(null);
+  let commitTimer: ReturnType<typeof setTimeout> | undefined;
+  let heldSince = 0;
+  onCleanup(() => clearTimeout(commitTimer));
+  function stepPreview(dir: -1 | 1, repeat: boolean): void {
+    const now = Date.now();
+    if (!repeat) heldSince = now;
+    const d = playback.duration();
+    const base = preview() ?? playback.position();
+    const to = base + dir * seekStep(now - heldSince);
+    setPreview(Math.max(0, d > 0 ? Math.min(to, d) : to));
+    clearTimeout(commitTimer);
+    commitTimer = setTimeout(commitPreview, SEEK_COMMIT_MS);
+  }
+  function commitPreview(): void {
+    clearTimeout(commitTimer);
+    const to = preview();
+    if (to === null) return;
+    setPreview(null);
+    setPos(to); // no flash back to the old position before the next tick
+    void playback.seekTo(to);
+    armHide();
+  }
+  const shownPos = () => preview() ?? pos();
+
+  // ---- tracks ----
+  const [pending, setPending] = createSignal<{ audio: number | null; sub: number | null } | null>(null);
+  createEffect(on(playback.decision, () => setPending(null), { defer: true }));
+  const currentAudio = (): number | null => {
+    const p = pending();
+    if (p) return p.audio;
+    const d = playback.decision();
+    return d && d.audioIndex >= 0 ? d.audioIndex : null;
+  };
+  const currentSub = (): number | null => {
+    const p = pending();
+    if (p) return p.sub;
+    const d = playback.decision();
+    return d && d.subtitle ? d.subtitleIndex : null;
+  };
+  function chooseTracks(audio: number | null, sub: number | null): void {
+    const k = kind();
+    if (k !== "playing" && k !== "paused" && k !== "ended") return; // the session ignores it then
+    if (audio === currentAudio() && sub === currentSub()) return;
+    setPending({ audio, sub });
+    void playback.changeTracks(audio, sub);
+    const d = detail();
+    rememberTracks(profileId, {
+      audioLang: d?.audio?.find((a) => a.index === audio)?.language,
+      subtitleLang: sub === null ? "off" : d?.subtitles?.find((s) => s.index === sub)?.language,
+    });
+  }
+
+  // ---- panels ----
+  function openPanel(p: "audio" | "settings"): void {
+    clearTimeout(commitTimer);
+    setPreview(null);
+    setPanel(p);
+    if (p === "audio") {
+      const a = currentAudio();
+      tree.focus(a !== null && detail()?.audio?.some((x) => x.index === a) ? audioOptionId(a) : AUDIO_PANEL);
+    } else {
+      tree.focus("player/settings/quality");
+    }
+  }
+  function closePanel(): void {
+    const was = panel();
+    setPanel(null);
+    tree.focus(was === "audio" ? "player/audio" : "player/settings");
+    showControls();
+  }
+
+  // ---- warnings toast ----
+  const toast = createToast();
+  const warned = new Set<string>();
+  createEffect(() => {
+    const d = playback.decision();
+    if (!d) return;
+    const lines: string[] = [];
+    for (const w of d.warnings) {
+      if (warned.has(w.code)) continue;
+      warned.add(w.code);
+      const key = `warnings.${w.code}`;
+      const text = t(key);
+      if (text !== key) lines.push(text); // never the server's own message
+    }
+    if (lines.length > 0) toast.show(lines);
+  });
+
+  // ---- failed / ended ----
+  const nextItem = () => {
+    const d = detail();
+    return d?.kind === "episode" ? (d.nextEpisode ?? null) : null;
+  };
+  createEffect(
+    on(playback.state, (s) => {
+      if (s.kind === "failed") {
+        if (s.code === "unauthorized") {
+          // The session is gone: the app's session-loss handling, not the in-player error.
+          stopOnce();
+          const at = playback.position();
+          app.handleError(new ApiError(401, "unauthorized"), () => app.replace({ name: "player", itemId, startSeconds: at }));
+          return;
+        }
+        setPanel(null);
+        tree.focus("player/error/retry");
+      } else if (s.kind === "ended" && !nextItem()) {
+        finish();
+      }
+    }),
+  );
+  function retry(): void {
+    const at = playback.position();
+    tree.focus("player/playPause");
+    void playback.start(itemId, at);
+  }
+
+  // ---- next episode ----
+  // A memo: pos() changes every tick, the effects below must run only when this flips.
+  const showNext = createMemo(() => {
+    const k = kind();
+    return !!nextItem() && dur() > 0 && pos() >= dur() - NEXT_CARD_S && (k === "playing" || k === "paused" || k === "ended");
+  });
+  const [countdown, setCountdown] = createSignal(AUTOPLAY_COUNTDOWN_S);
+  createEffect(
+    on(showNext, (shown) => {
+      if (!shown) {
+        setCountdown(AUTOPLAY_COUNTDOWN_S);
+        return;
+      }
+      if (!panel()) tree.focus(NEXT_ID);
+    }),
+  );
+  createEffect(() => {
+    if (!showNext() || !autoplay() || kind() === "paused") return;
+    const h = setInterval(() => {
+      const n = countdown() - 1;
+      setCountdown(n);
+      if (n <= 0) playNext();
+    }, 1000);
+    onCleanup(() => clearInterval(h));
+  });
+  function playNext(): void {
+    const n = nextItem();
+    if (!n) return;
+    stopOnce();
+    app.replace({ name: "player", itemId: n.id, startSeconds: 0 });
+  }
+
+  // ---- keys ----
+  onCleanup(
+    onKeyFirst((k, e) => {
+      const s = kind();
+      if (k === "back") {
+        if (panel()) closePanel();
+        else finish();
+        return true;
+      }
+      if (s === "failed") return false; // the error buttons
+      if (k === "playPause" || k === "play" || k === "pause") {
+        if (k === "playPause" || (k === "play" && s === "paused") || (k === "pause" && s === "playing")) playback.togglePause();
+        showControls();
+        return true;
+      }
+      if (panel()) return false; // the panel's own focus column
+      if (!visible()) {
+        showControls();
+        // OK on the next-episode card works with the controls hidden; any other key only shows them.
+        return !(k === "ok" && tree.current() === NEXT_ID);
+      }
+      showControls();
+      if (tree.current() === "player/timeline" && (k === "left" || k === "right")) {
+        stepPreview(k === "left" ? -1 : 1, e.repeat);
+        return true;
+      }
+      return false;
+    }),
+  );
+
+  onMount(() => tree.focus("player/playPause"));
+
+  const title = () => {
+    const d = detail();
+    return d ? playerTitle(d) : "";
+  };
+  const logoUrl = () => {
+    const d = detail();
+    return d ? imageUrl(api, d.images.logo, 300) : null;
+  };
+
+  return (
+    <div class="player" data-testid="screen-player">
+      {video}
+      <FocusNode id="player" kind="column" index={0}>
+        <Show when={kind() === "loading"}>
+          <Loading />
+        </Show>
+        <Show when={kind() === "retrying"}>
+          <div class="player__status">{t("player.retrying")}</div>
+        </Show>
+
+        <Show when={!panel() && kind() !== "failed"}>
+          <Controls
+            visible={visible()}
+            title={title()}
+            logoUrl={logoUrl()}
+            position={shownPos()}
+            buffered={preview() === null ? buffered() : shownPos()}
+            duration={dur()}
+            playing={kind() === "playing" || kind() === "loading"}
+            onPlayPause={() => playback.togglePause()}
+            onTimelineOk={commitPreview}
+            onAudio={() => openPanel("audio")}
+            onSettings={() => openPanel("settings")}
+          />
+        </Show>
+
+        <Show when={showNext() && !panel() && nextItem()}>
+          {(n) => (
+            <NextEpisode
+              item={n()}
+              index={1}
+              stillUrl={imageUrl(api, n().images.still, 960)}
+              countdown={autoplay() ? countdown() : null}
+              onPlay={playNext}
+            />
+          )}
+        </Show>
+
+        <Show when={errorCode()}>
+          {(code) => (
+            <div class="player__error">
+              <p class="player__errorText">{errorText(code())}</p>
+              <div class="player__errorButtons">
+                <FocusNode id="player/error" kind="row" index={2}>
+                  <Button id="player/error/retry" index={0} onOk={retry}>
+                    {t("common.tryAgain")}
+                  </Button>
+                  <Button id="player/error/back" index={1} variant="secondary" onOk={finish}>
+                    {t("common.back")}
+                  </Button>
+                </FocusNode>
+              </div>
+            </div>
+          )}
+        </Show>
+
+        {/* below the panels: an open panel covers it */}
+        <Toast lines={toast.lines()} />
+
+        <Show when={panel()}>
+          <div class="player__dim" />
+        </Show>
+        <Show when={panel() === "audio"}>
+          <AudioPanel
+            audio={detail()?.audio ?? []}
+            subtitles={detail()?.subtitles ?? []}
+            audioIndex={currentAudio()}
+            subtitleIndex={currentSub()}
+            onAudio={(a) => chooseTracks(a, currentSub())}
+            onSubtitle={(s) => chooseTracks(currentAudio(), s)}
+          />
+        </Show>
+        <Show when={panel() === "settings"}>
+          <SettingsPanel
+            decision={playback.decision()}
+            subtitleSize={subtitleSize()}
+            speed={speed()}
+            autoplay={autoplay()}
+            onSubtitleSize={(v) => {
+              setSubtitleSize(v);
+              store.set(KEY_SUBTITLE_SIZE, v);
+            }}
+            onSpeed={(r) => {
+              setSpeed(r);
+              video.defaultPlaybackRate = r; // survives the reload of a new session
+              video.playbackRate = r;
+            }}
+            onAutoplay={(v) => {
+              setAutoplay(v);
+              store.set(KEY_AUTOPLAY, v ? "on" : "off");
+            }}
+          />
+        </Show>
+      </FocusNode>
+    </div>
+  );
+}

@@ -5,6 +5,7 @@ import { ErrorScreen } from "./screens/ErrorScreen";
 import { ManualAddress } from "./screens/ManualAddress";
 import { Pairing } from "./screens/Pairing";
 import { Pin } from "./screens/Pin";
+import { Player } from "./screens/Player";
 import { Profiles } from "./screens/Profiles";
 import { Detail } from "./screens/Detail";
 import { Home } from "./screens/Home";
@@ -66,6 +67,8 @@ function ScreenView(props: { screen: Screen }): JSX.Element {
       return <Profiles />;
     case "pin":
       return <Pin profile={s.profile} />;
+    case "player":
+      return <Player itemId={s.itemId} startSeconds={s.startSeconds} />;
     default:
       return <Placeholder name={s.name} />;
   }
