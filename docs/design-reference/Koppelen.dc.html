@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Koppelen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F2B544}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="width: 1920px; height: 1080px; position: relative; overflow: hidden; background: #0B0D10; font-family: Inter, system-ui, sans-serif; color: #F3F4F6">
+
+  <div style="position: absolute; top: 72px; left: 162px; display: flex; align-items: center; gap: 20px">
+    <span style="width: 56px; height: 56px; border-radius: 14px; background: #F2B544; display: flex; align-items: center; justify-content: center">
+      <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="#0B0D10"></path></svg>
+    </span>
+    <span style="font-size: 28px; font-weight: 700; letter-spacing: 0.02em">Yomi</span>
+  </div>
+
+  <div style="position: absolute; top: 250px; left: 162px; width: 1000px; display: flex; flex-direction: column; gap: 56px">
+    <div style="display: flex; flex-direction: column; gap: 16px">
+      <h1 style="margin: 0; font-size: 64px; font-weight: 700; line-height: 1.1">Koppel je server</h1>
+      <p style="margin: 0; font-size: 28px; line-height: 1.45; color: #C9CDD5; max-width: 900px">Open op je computer of telefoon het beheerscherm van je Yomi-server, ga naar <span style="color: #FFFFFF; font-weight: 600">Apparaten koppelen</span> en vul deze code in.</p>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 16px">
+      <sc-for list="{{ tekens }}" as="t" hint-placeholder-count="6">
+        <div style="width: 112px; height: 144px; border-radius: 16px; background: #171A20; display: flex; align-items: center; justify-content: center; font-size: 80px; font-weight: 700; color: #F2B544; margin-right: {{ t.extra }}">{{ t.c }}</div>
+      </sc-for>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 16px; font-size: 24px; color: #A3A8B3">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#F2B544" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 1-9 9"></path></svg>
+      Wachten op je server… · code is nog 9 minuten geldig
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 162px; bottom: 96px; display: flex; gap: 20px; white-space: nowrap">
+    <button style="font: inherit; font-size: 26px; font-weight: 600; background: #FFFFFF; color: #0B0D10; border: 0; border-radius: 10px; padding: 18px 36px">Nieuwe code</button>
+    <button style="font: inherit; font-size: 26px; font-weight: 600; background: rgba(255,255,255,0.14); color: #FFFFFF; border: 0; border-radius: 10px; padding: 18px 36px">Adres zelf invoeren</button>
+  </div>
+
+  <div style="position: absolute; right: 162px; bottom: 104px; width: 560px; font-size: 22px; line-height: 1.5; color: #A3A8B3; text-align: right">Nog geen server? Kijk op yomi.watch hoe je er een installeert, bijvoorbeeld op een NAS of Unraid.</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const code = 'K7P4QX'.split('');
+    return { tekens: code.map((c, i) => ({ c: c, extra: i === 2 ? '40px' : '0px' })) };
+  }
+}
+</script>
+</body>
+</html>

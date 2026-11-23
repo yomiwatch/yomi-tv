@@ -85,11 +85,12 @@ The main open "how" was focus navigation (the product design says "own spatial n
 
 ## Decided
 
-- **Stack:** Solid + TypeScript + Vite, `@solidjs/router` (memory/hash routing — the app is a
-  single static page), hls.js for playback via MSE. Vitest for tests. *(Builder's choices,
-  confirmed by the owner, except the router mode, which is the builder's.)*
+- **Stack:** Solid + TypeScript + Vite, hls.js for playback via MSE. Vitest for tests.
+  Screen navigation is a small in-memory stack instead of a router library (the app has no
+  URLs to keep; the back key pops the stack). *(Builder's choices, confirmed by the owner,
+  except the navigation stack, which is the builder's.)*
 - **Same toolchain as the admin UI** (`yomi-server/web/admin`, built 2026-11-23): the same
-  pinned versions of `solid-js`, `@solidjs/router`, `vite`, `vite-plugin-solid`, `vitest`,
+  pinned versions of `solid-js`, `vite`, `vite-plugin-solid`, `vitest`,
   `typescript` and `@fontsource/inter` (self-hosted Inter, no Google Fonts call from the TV);
   the admin UI's `theme.css`, `colors.ts` and `i18n` setup are the reference to copy from, and
   its `scripts/gen-codes.mjs` approach (generate the error-code list from
