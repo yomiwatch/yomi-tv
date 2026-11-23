@@ -1,6 +1,5 @@
-import { onCleanup, Show, untrack, type JSX } from "solid-js";
+import { Show, untrack, type JSX } from "solid-js";
 import { FocusNode, FocusRoot, useFocusTree } from "./nav/solid";
-import { onKey } from "./platform";
 import { ErrorScreen } from "./screens/ErrorScreen";
 import { ManualAddress } from "./screens/ManualAddress";
 import { Pairing } from "./screens/Pairing";
@@ -69,25 +68,10 @@ function ScreenView(props: { screen: Screen }): JSX.Element {
       return <Pin profile={s.profile} />;
     case "player":
       return <Player itemId={s.itemId} startSeconds={s.startSeconds} />;
-    default:
-      return <Placeholder name={s.name} />;
+    default: {
+      const unknown: never = s;
+      return unknown;
+    }
   }
 }
 
-/** Stand-in for screens that are not built yet. The back key pops the stack. */
-function Placeholder(props: { name: string }): JSX.Element {
-  const app = useApp();
-  onCleanup(
-    onKey((k) => {
-      if (k === "back") app.back();
-    }),
-  );
-  return (
-    <div
-      data-testid={`screen-${props.name}`}
-      style={{ position: "absolute", inset: "0", display: "flex", "align-items": "center", "justify-content": "center", "font-size": "48px" }}
-    >
-      {props.name}
-    </div>
-  );
-}
