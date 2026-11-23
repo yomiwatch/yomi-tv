@@ -39,5 +39,8 @@
   "errors.too_many_pending_codes": "Te veel codes aangevraagd. Probeer het later opnieuw",
   "errors.unknown": "Er ging iets mis ({code})",
   "errors.network": "Je server is niet bereikbaar",
-  "errors.cannot_play": "Deze titel kan niet op deze tv worden afgespeeld"
+  "errors.cannot_play": "Deze titel kan niet op deze tv worden afgespeeld",
+  "pairing.unpaired": "Deze tv is ontkoppeld van je server. Koppel hem opnieuw.",
+  "common.tryAgain": "Opnieuw proberen",
+  "common.back": "Terug"
 }

@@ -1,0 +1,23 @@
+.loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.loading__spinner {
+  width: 72px;
+  height: 72px;
+  border: 6px solid rgba(242, 181, 68, 0.25);
+  border-top-color: var(--amber);
+  border-radius: 50%;
+  animation: loading-spin 0.9s linear infinite;
+}
+
+@keyframes loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
