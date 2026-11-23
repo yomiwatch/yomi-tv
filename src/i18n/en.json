@@ -82,5 +82,22 @@
   "home.series": "Series",
   "home.seasonEpisode": "Season {season}, episode {episode}",
   "home.episodeLeft": "S{season} · E{episode} · {min} min left",
-  "home.movieLeft": "Movie · {min} min left"
+  "home.movieLeft": "Movie · {min} min left",
+  "detail.hoursMinutes": "{h} h {m} min",
+  "detail.minutes": "{m} min",
+  "detail.seasons.one": "{count} season",
+  "detail.seasons.other": "{count} seasons",
+  "detail.minLeft": "{min} min left",
+  "detail.continue": "Continue watching",
+  "detail.fromStart": "Play from start",
+  "detail.play": "Play",
+  "detail.continueEpisode": "S{season} · E{episode} continue watching",
+  "detail.playEpisode": "Play S{season} · E{episode}",
+  "detail.playFirst": "Play from the start",
+  "detail.seasonN": "Season {n}",
+  "detail.noEpisodes": "This season has no episodes yet",
+  "detail.episode": "S{season} · E{episode}",
+  "detail.episodeLeft": "S{season} · E{episode} · {min} min left",
+  "detail.episodeWatched": "S{season} · E{episode} · watched",
+  "detail.episodeDuration": "S{season} · E{episode} · {min} min"
 }

@@ -1,0 +1,557 @@
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  Match,
+  onCleanup,
+  onMount,
+  Show,
+  Switch,
+  type Accessor,
+  type JSX,
+  type Setter,
+} from "solid-js";
+import { imageUrl } from "../api/images";
+import type { TvApi } from "../api/tv";
+import type { Detail as DetailData, Item, Progress } from "../api/types";
+import { t } from "../i18n";
+import { FocusNode, useFocused, useFocusTree } from "../nav/solid";
+import { onKey } from "../platform";
+import { useApp } from "../state/app";
+import { Button } from "../ui/Button";
+import type { BlockData } from "../ui/Block";
+import { Loading } from "../ui/Loading";
+import { Row } from "../ui/Row";
+import { backdropPath, displayTitle, episodeTitle, minutesLeft, toBlock } from "./blockData";
+import "./Detail.css";
+
+const HOME_TTL_MS = 60000; // same cache entry as the Home screen
+const PRIMARY = "hero/primary";
+/** Rows column top in the hero step (a dimmed sliver under the hero) and the rows step. */
+const ROWS_TOP_HERO_MOVIE = 960;
+const ROWS_TOP_HERO_SERIES = 930;
+const ROWS_TOP_LIST = 48;
+/** One row (36 title + 20 gap + 610 blocks) plus the 96 px between rows. */
+const ROW_PITCH = 762;
+
+/** What the page shows: the movie or series, plus the episode to enter its season row at (ruling R6). */
+interface Loaded {
+  item: DetailData;
+  /** An episode id was opened: its series is shown, and this episode's season row enters at it. */
+  target?: Item;
+}
+
+interface HeroButton {
+  label: string;
+  primary: boolean;
+  onOk: () => void;
+}
+
+/** One row of the page. `items` is null while loading. */
+interface RowModel {
+  id: string;
+  title: string;
+  items: Accessor<Item[] | null>;
+  block: (it: Item) => BlockData;
+  entry: Accessor<number>;
+  setEntry: Setter<number>;
+  onOk: (it: Item) => void;
+  /** Background for the rows step while one of its items has focus; null: the hero backdrop. */
+  bg?: (it: Item) => string | null;
+  /** Start loading the items (seasons load lazily); returns them. */
+  load?: () => Promise<Item[]>;
+  /** Key of the item the row enters at once loaded. */
+  enterAt?: string;
+  /** Called with the items just before they are shown. */
+  onLoaded?: (list: Item[]) => void;
+  /** Set by RowView while mounted: swaps the items in and keeps focus in the row if its placeholder had it. */
+  arrive?: (list: Item[], set: Setter<Item[] | null>) => void;
+}
+
+/** Playable position: a saved, unfinished position, else 0. */
+function resumeAt(p: Progress | undefined): number {
+  return p && !p.watched && p.positionS > 0 ? p.positionS : 0;
+}
+
+function hasResume(p: Progress | undefined): p is Progress {
+  return resumeAt(p) > 0;
+}
+
+function durationText(durationS: number): string {
+  const total = Math.round(durationS / 60);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return h > 0 ? t("detail.hoursMinutes", { h, m }) : t("detail.minutes", { m });
+}
+
+/** Episode block: still as backdrop, number, watched check, progress, `S1 · E4 · …` line. */
+export function episodeBlock(ep: Item, api: Pick<TvApi, "absolute">): BlockData {
+  const se = { season: ep.season ?? "", episode: ep.episode ?? "" };
+  const p = ep.progress;
+  const durationS = (ep as DetailData).durationS;
+  let line2: string;
+  if (p?.watched) line2 = t("detail.episodeWatched", se);
+  else if (p && p.positionS > 0) line2 = t("detail.episodeLeft", { ...se, min: minutesLeft(p) });
+  else if (durationS) line2 = t("detail.episodeDuration", { ...se, min: Math.round(durationS / 60) });
+  else line2 = t("detail.episode", se);
+  let progress: number | undefined;
+  if (p?.watched) progress = 1;
+  else if (p && p.durationS > 0 && p.positionS > 0) progress = p.positionS / p.durationS;
+  return {
+    key: String(ep.id),
+    title: episodeTitle(ep),
+    line1: episodeTitle(ep),
+    line2,
+    backdrop: imageUrl(api, ep.images.still, 960),
+    logo: null,
+    progress,
+    watched: !!p?.watched,
+    episodeNumber: ep.episode,
+  };
+}
+
+/**
+ * Movie or series detail. An episode or season id shows its series (loaded in place, the stack entry keeps the
+ * opened id); an episode id also makes its season row enter at that episode.
+ */
+export function Detail(props: { itemId: number }): JSX.Element {
+  const app = useApp();
+  const [data, setData] = createSignal<Loaded | null>(null);
+  let alive = true;
+  onCleanup(() => (alive = false));
+
+  let onBack: () => void = () => app.back();
+  onCleanup(
+    onKey((k) => {
+      if (k === "back") onBack();
+    }),
+  );
+
+  const retry = () => app.replace({ name: "detail", itemId: props.itemId });
+  const tv = app.api();
+  const load = async (): Promise<Loaded> => {
+    if (!tv) throw new Error("detail: no api");
+    const d = await tv.item(props.itemId);
+    const seriesId = d.kind === "episode" ? d.seriesId : d.kind === "season" ? (d.seriesId ?? d.parentId) : undefined;
+    if (seriesId === undefined) return { item: d };
+    const series = await tv.item(seriesId);
+    return d.kind === "episode" ? { item: series, target: d } : { item: series };
+  };
+  load().then(
+    (d) => {
+      if (alive) setData(d);
+    },
+    (e: unknown) => {
+      if (alive) app.handleError(e, retry);
+    },
+  );
+
+  return (
+    <div class="detail-screen">
+      <Show when={data()} fallback={<Loading />}>
+        {(d) => <DetailView data={d()} api={tv!} retry={retry} setBack={(fn) => (onBack = fn)} />}
+      </Show>
+    </div>
+  );
+}
+
+function DetailView(props: {
+  data: Loaded;
+  api: TvApi;
+  retry: () => void;
+  setBack: (fn: () => void) => void;
+}): JSX.Element {
+  const app = useApp();
+  const tree = useFocusTree();
+  const api = props.api;
+  const item = props.data.item;
+  const isSeries = item.kind === "series";
+  let alive = true;
+  onCleanup(() => (alive = false));
+
+  const play = (it: Item, startSeconds: number) => app.go({ name: "player", itemId: it.id, startSeconds });
+  const onError = (e: unknown) => {
+    if (alive) app.handleError(e, props.retry);
+  };
+
+  // Rows: the seasons of a series, or "Recently added" for a movie.
+  let rows: Accessor<RowModel[]>;
+  let models: RowModel[] = [];
+  let startRow = 0;
+  if (isSeries) {
+    const next = item.nextEpisode;
+    const target = props.data.target;
+    models = (item.seasons ?? []).map((season) => seasonRow(season, api, play, onError, () => alive));
+    const seasonOf = (ep: Item | undefined) =>
+      ep
+        ? (item.seasons ?? []).findIndex((s) =>
+            ep.parentId !== undefined ? s.id === ep.parentId : s.season === ep.season,
+          )
+        : -1;
+    // Entry episodes per row: the next episode in its season, the opened episode in its own (later wins).
+    const entryFor = new Map<number, Item>();
+    for (const ep of [next, target]) {
+      const ri = seasonOf(ep);
+      if (ep && ri >= 0) entryFor.set(ri, ep);
+    }
+    models.forEach((m, ri) => {
+      const ep = entryFor.get(ri);
+      if (ep) m.enterAt = String(ep.id);
+    });
+    startRow = Math.max(0, target ? seasonOf(target) : seasonOf(next));
+    rows = () => models;
+  } else {
+    const [recent, setRecent] = createSignal<Item[] | null>(null);
+    const [entry, setEntry] = createSignal(0);
+    const model: RowModel = {
+      id: "row-recent",
+      title: t("home.recentlyAdded"),
+      items: recent,
+      block: (it) => toBlock(it, "recent", api),
+      entry,
+      setEntry,
+      onOk: (it) => app.go({ name: "detail", itemId: it.id }),
+      bg: (it) => imageUrl(api, backdropPath(it), 1920),
+    };
+    models = [model];
+    app
+      .cached("home", HOME_TTL_MS, () => api.home())
+      .then(
+        (h) => {
+          if (!alive) return;
+          const list = h.recentlyAdded.filter((it) => it.id !== item.id);
+          restoreInto(model, list);
+          setRecent(list);
+        },
+        // The row is extra: without it the page still works.
+        (e: unknown) => console.warn("detail: recently added not loaded", e),
+      );
+    rows = () => (recent()?.length ? [model] : []);
+  }
+
+  // Restored focus (back from the player or from another detail page).
+  const restored = app.restoreFocus();
+  let startId = PRIMARY;
+  let restoreRow = -1;
+  let restoreKey = "";
+  if (restored === PRIMARY || restored === "hero/secondary") startId = restored;
+  models.forEach((m, ri) => {
+    if (restored?.startsWith(`${m.id}/`)) {
+      restoreRow = ri;
+      restoreKey = restored.slice(m.id.length + 1);
+      startId = restored;
+    }
+  });
+  function restoreInto(m: RowModel, list: Item[]): void {
+    if (models[restoreRow] !== m) return;
+    const i = list.findIndex((it) => String(it.id) === restoreKey);
+    if (i >= 0) m.setEntry(i);
+  }
+  for (const m of models) m.onLoaded = (list) => restoreInto(m, list);
+  if (restoreRow >= 0) startRow = restoreRow;
+
+  const [step, setStep] = createSignal<"hero" | "rows">(restoreRow >= 0 ? "rows" : "hero");
+  const [rowPos, setRowPos] = createSignal(startRow);
+  const [bg, setBg] = createSignal<string | null>(null);
+
+  // Seasons load when their row, or a neighbouring one, is the one in view.
+  if (isSeries) {
+    createEffect(() => {
+      const p = rowPos();
+      for (let i = p - 1; i <= p + 1; i++) models[i]?.load?.().catch(() => undefined);
+    });
+  }
+
+  const heroBg = imageUrl(api, item.images.backdrop, 1920);
+  const bgUrl = () => (step() === "hero" ? heroBg : (bg() ?? heroBg));
+
+  // Hero buttons.
+  const buttons: HeroButton[] = [];
+  if (isSeries) {
+    const next = item.nextEpisode;
+    if (next) {
+      const se = { season: next.season ?? "", episode: next.episode ?? "" };
+      if (hasResume(next.progress)) {
+        buttons.push({
+          label: t("detail.continueEpisode", se),
+          primary: true,
+          onOk: () => play(next, resumeAt(next.progress)),
+        });
+        buttons.push({ label: t("detail.fromStart"), primary: false, onOk: () => play(next, 0) });
+      } else {
+        buttons.push({ label: t("detail.playEpisode", se), primary: true, onOk: () => play(next, 0) });
+      }
+    } else {
+      buttons.push({ label: t("detail.playFirst"), primary: true, onOk: () => void playFirst() });
+    }
+  } else if (hasResume(item.progress)) {
+    buttons.push({ label: t("detail.continue"), primary: true, onOk: () => play(item, resumeAt(item.progress)) });
+    buttons.push({ label: t("detail.fromStart"), primary: false, onOk: () => play(item, 0) });
+  } else {
+    buttons.push({ label: t("detail.play"), primary: true, onOk: () => play(item, 0) });
+  }
+
+  /** S1·E1: the first episode of the first season (specials, season 0, only when there is nothing else). */
+  async function playFirst(): Promise<void> {
+    const seasons = item.seasons ?? [];
+    const order = models
+      .map((m, i) => ({ m, s: seasons[i] }))
+      .sort((a, b) => Number(a.s.season === 0) - Number(b.s.season === 0));
+    try {
+      for (const { m } of order) {
+        const eps = await m.load!();
+        if (!alive) return;
+        if (eps.length > 0) {
+          play(eps[0], 0);
+          return;
+        }
+      }
+    } catch {
+      // the season load has already routed the error
+    }
+  }
+
+  props.setBack(() => {
+    if (step() === "rows") tree.focus(PRIMARY);
+    else app.back();
+  });
+
+  onMount(() => tree.focus(startId));
+
+  const rowsTopHero = isSeries ? ROWS_TOP_HERO_SERIES : ROWS_TOP_HERO_MOVIE;
+  const rowsTransform = () =>
+    `translateY(${(step() === "hero" ? rowsTopHero : ROWS_TOP_LIST) - rowPos() * ROW_PITCH}px)`;
+  const rowOpacity = (ri: number) => {
+    if (step() === "hero") return ri < rowPos() ? "0" : "1";
+    return ri === rowPos() ? "1" : "0.4";
+  };
+  const enterRows = (ri: number) => {
+    setRowPos(ri);
+    setStep("rows");
+  };
+
+  return (
+    <div class="detail" classList={{ "detail--rows": step() === "rows" }}>
+      <Show when={bgUrl()}>{(src) => <img class="detail__bg" src={src()} alt="" decoding="async" />}</Show>
+      <div class="detail__shade-left" />
+      <div class="detail__shade-bottom" />
+      <div class="detail__dim" />
+      <FocusNode id="detail" kind="column" index={0} entry={() => (step() === "rows" ? 1 : 0)}>
+        <FocusNode id="hero" kind="row" index={0} onFocus={() => setStep("hero")}>
+          <Hero item={item} api={api} buttons={buttons} />
+        </FocusNode>
+        <div class="detail__rows" style={{ transform: rowsTransform() }}>
+          <div class="detail__rowlist">
+            <FocusNode id="rows" kind="column" index={1} entry={rowPos}>
+              <For each={rows()}>
+                {(m, ri) => (
+                  <div class="detail__row" style={{ opacity: rowOpacity(ri()) }}>
+                    <RowView
+                      model={m}
+                      index={ri()}
+                      onFocusRow={() => enterRows(ri())}
+                      onFocusItem={(it) => setBg(m.bg?.(it) ?? null)}
+                    />
+                  </div>
+                )}
+              </For>
+            </FocusNode>
+          </div>
+        </div>
+      </FocusNode>
+    </div>
+  );
+}
+
+function seasonRow(
+  season: Item,
+  api: TvApi,
+  play: (it: Item, at: number) => void,
+  onError: (e: unknown) => void,
+  alive: () => boolean,
+): RowModel {
+  const [items, setItems] = createSignal<Item[] | null>(null);
+  const [entry, setEntry] = createSignal(0);
+  let pending: Promise<Item[]> | null = null;
+  const model: RowModel = {
+    id: `season-${season.id}`,
+    title: season.title || t("detail.seasonN", { n: season.season ?? "" }),
+    items,
+    block: (ep) => episodeBlock(ep, api),
+    entry,
+    setEntry,
+    onOk: (ep) => play(ep, resumeAt(ep.progress)),
+    load: () => {
+      if (!pending) {
+        pending = api.item(season.id).then((d) => {
+          const list = d.episodes ?? [];
+          if (!alive()) return list;
+          const at = model.enterAt === undefined ? -1 : list.findIndex((ep) => String(ep.id) === model.enterAt);
+          if (at >= 0) setEntry(at);
+          model.onLoaded?.(list);
+          if (model.arrive) model.arrive(list, setItems);
+          else setItems(list);
+          return list;
+        });
+        pending.catch((e: unknown) => {
+          pending = null; // a later focus may try again
+          onError(e);
+        });
+      }
+      return pending;
+    },
+  };
+  return model;
+}
+
+function RowView(props: {
+  model: RowModel;
+  index: number;
+  onFocusRow: () => void;
+  onFocusItem: (it: Item) => void;
+}): JSX.Element {
+  const tree = useFocusTree();
+  const m = props.model;
+  const waitId = `${m.id}-wait`;
+  const emptyId = `${m.id}-empty`;
+  m.arrive = (list, set) => {
+    const held = tree.current() === `${waitId}/0`;
+    set(list);
+    if (held) tree.focus(list.length > 0 ? m.id : emptyId);
+  };
+  onCleanup(() => (m.arrive = undefined));
+  return (
+    <Switch>
+      <Match when={m.items() === null}>
+        <PlaceholderRow id={waitId} index={props.index} title={m.title} onFocus={props.onFocusRow}>
+          <div class="detail__wait">
+            <Loading />
+          </div>
+        </PlaceholderRow>
+      </Match>
+      <Match when={m.items()?.length === 0}>
+        <PlaceholderRow id={emptyId} index={props.index} title={m.title} onFocus={props.onFocusRow}>
+          <p class="detail__empty">{t("detail.noEpisodes")}</p>
+        </PlaceholderRow>
+      </Match>
+      <Match when={m.items()}>
+        {(list) => {
+          // Built once per load: Row reads its items on every focus move.
+          const blocks = createMemo(() => list().map(m.block));
+          return (
+            <Row
+              id={m.id}
+              title={m.title}
+              items={blocks()}
+              index={props.index}
+              entry={m.entry}
+              onOk={(i) => {
+                const it = list()[i];
+                if (it) m.onOk(it);
+              }}
+              onFocusItem={(i) => {
+                m.setEntry(i);
+                props.onFocusRow();
+                const it = list()[i];
+                if (it) props.onFocusItem(it);
+              }}
+            />
+          );
+        }}
+      </Match>
+    </Switch>
+  );
+}
+
+/** A row without items (loading, or an empty season): one focusable leaf so up/down can pass through it. */
+function PlaceholderRow(props: {
+  id: string;
+  index: number;
+  title: string;
+  onFocus: () => void;
+  children: JSX.Element;
+}): JSX.Element {
+  const leaf = `${props.id}/0`;
+  const focused = useFocused(leaf);
+  return (
+    <FocusNode id={props.id} kind="row" index={props.index}>
+      <FocusNode id={leaf} kind="leaf" index={0} onFocus={props.onFocus}>
+        <section class="row">
+          <h2 class="row__title">{props.title}</h2>
+          <div class="detail__placeholder" classList={{ "detail__placeholder--focused": focused() }}>
+            {props.children}
+          </div>
+        </section>
+      </FocusNode>
+    </FocusNode>
+  );
+}
+
+function Hero(props: { item: DetailData; api: TvApi; buttons: HeroButton[] }): JSX.Element {
+  const item = props.item;
+  const isSeries = item.kind === "series";
+  const logo = imageUrl(props.api, item.images.logo, 640);
+  const title = displayTitle(item);
+  const meta: string[] = [isSeries ? t("home.series") : t("home.movie")];
+  if (item.year) meta.push(String(item.year));
+  if (isSeries) {
+    const count = item.seasonCount ?? item.seasons?.length ?? 0;
+    if (count > 0) meta.push(t("detail.seasons", { count }));
+  } else if (item.durationS) {
+    meta.push(durationText(item.durationS));
+  }
+  const p = !isSeries && hasResume(item.progress) ? item.progress : undefined;
+  return (
+    <div class="detail__hero" classList={{ "detail__hero--series": isSeries }}>
+      {logo ? (
+        <img class="detail__logo" src={logo} alt={title} decoding="async" />
+      ) : (
+        <h1 class="detail__title">{title}</h1>
+      )}
+      <div class="detail__meta">
+        <For each={meta}>
+          {(part, i) => (
+            <>
+              <Show when={i() > 0}>
+                <span>·</span>
+              </Show>
+              <span>{part}</span>
+            </>
+          )}
+        </For>
+      </div>
+      <Show when={item.overview}>{(o) => <p class="detail__overview">{o()}</p>}</Show>
+      <Show when={p}>
+        {(pr) => (
+          <div class="detail__progress">
+            <div class="detail__bar">
+              <div style={{ width: `${Math.round(Math.min(1, pr().positionS / pr().durationS) * 100)}%` }} />
+            </div>
+            {t("detail.minLeft", { min: minutesLeft(pr()) })}
+          </div>
+        )}
+      </Show>
+      <div class="detail__buttons">
+        <For each={props.buttons}>
+          {(b, i) => (
+            <Button
+              id={i() === 0 ? PRIMARY : "hero/secondary"}
+              index={i()}
+              variant={b.primary ? "primary" : "secondary"}
+              ring={!b.primary}
+              onOk={b.onOk}
+            >
+              <Show when={b.primary}>
+                <svg class="detail__play" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M7 4.5v15l12-7.5z" fill="#0B0D10" />
+                </svg>
+              </Show>
+              {b.label}
+            </Button>
+          )}
+        </For>
+      </div>
+    </div>
+  );
+}

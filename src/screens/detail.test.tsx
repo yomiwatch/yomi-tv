@@ -1,0 +1,446 @@
+import { cleanup, render, screen } from "@solidjs/testing-library";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../api/errors";
+import type { TvApi } from "../api/tv";
+import type { Detail as DetailData, Home as HomeData } from "../api/types";
+import { App } from "../App";
+import { t } from "../i18n";
+import { FocusRoot } from "../nav/solid";
+import type { KeyValueStore, Platform } from "../platform";
+import { AppContext, type AppState } from "../state/app";
+import { Detail } from "./Detail";
+
+const flush = () => new Promise((r) => setTimeout(r, 0));
+const press = (key: string) => window.dispatchEvent(new KeyboardEvent("keydown", { key }));
+afterEach(cleanup);
+
+function base(id: number, over: Partial<DetailData> = {}): DetailData {
+  return {
+    id,
+    kind: "movie",
+    title: `Title ${id}`,
+    year: 2026,
+    overview: `Overview ${id}`,
+    addedAt: 0,
+    images: { poster: "", backdrop: `/b${id}`, logo: "", still: "" },
+    favorite: false,
+    ...over,
+  };
+}
+
+function episode(id: number, season: number, n: number, seasonId: number, over: Partial<DetailData> = {}): DetailData {
+  return base(id, {
+    kind: "episode",
+    title: `Episode title ${n}`,
+    season,
+    episode: n,
+    parentId: seasonId,
+    seriesId: 100,
+    seriesTitle: "MobLand",
+    images: { poster: "", backdrop: "", logo: "", still: `/still${id}` },
+    durationS: 3000,
+    ...over,
+  });
+}
+
+const movieProgress = { positionS: 600, durationS: 2040, watched: false };
+
+function seriesData(over: Partial<DetailData> = {}): Record<number, DetailData> {
+  const s1 = base(201, { kind: "season", title: "Season 1", season: 1, parentId: 100, seriesId: 100 });
+  const s2 = base(202, { kind: "season", title: "Season 2", season: 2, parentId: 100, seriesId: 100 });
+  const s3 = base(203, { kind: "season", title: "Season 3", season: 3, parentId: 100, seriesId: 100 });
+  const eps1 = [1, 2, 3, 4, 5, 6].map((n) =>
+    episode(300 + n, 1, n, 201, {
+      progress:
+        n < 4
+          ? { positionS: 3000, durationS: 3000, watched: true }
+          : n === 4
+            ? { positionS: 1560, durationS: 3000, watched: false }
+            : undefined,
+    }),
+  );
+  const eps2 = [1, 2].map((n) => episode(400 + n, 2, n, 202));
+  const eps3 = [1, 2].map((n) => episode(500 + n, 3, n, 203));
+  const series = base(100, {
+    kind: "series",
+    title: "MobLand",
+    year: 2025,
+    seasonCount: 3,
+    seasons: [s1, s2, s3],
+    nextEpisode: eps1[3],
+    ...over,
+  });
+  const map: Record<number, DetailData> = {
+    100: series,
+    201: { ...s1, episodes: eps1 },
+    202: { ...s2, episodes: eps2 },
+    203: { ...s3, episodes: eps3 },
+  };
+  for (const e of [...eps1, ...eps2, ...eps3]) map[e.id] = e;
+  return map;
+}
+
+const homeData: HomeData = {
+  continueWatching: [],
+  recentlyAdded: [base(1), base(21), base(22, { kind: "series", year: 2025 })],
+};
+
+function fakeApp(items: Record<number, DetailData>, opts: { restore?: string | null; home?: HomeData } = {}) {
+  const api = {
+    item: vi.fn(async (id: number) => {
+      const d = items[id];
+      if (!d) throw new ApiError(404, "item_not_found");
+      return d;
+    }),
+    home: vi.fn(async () => opts.home ?? homeData),
+    absolute: (p: string) => `http://s${p}`,
+  };
+  const app = {
+    go: vi.fn(),
+    back: vi.fn(),
+    replace: vi.fn(),
+    api: () => api as unknown as TvApi,
+    profile: () => ({ id: 1, name: "Jesse", color: "amber", hasPin: false }),
+    handleError: vi.fn(),
+    restoreFocus: vi.fn(() => opts.restore ?? null),
+    cached: (_k: string, _ttl: number, load: () => Promise<unknown>) => load(),
+  };
+  return { app, api };
+}
+
+function mount(
+  itemId: number,
+  items: Record<number, DetailData>,
+  opts: { restore?: string | null; home?: HomeData } = {},
+) {
+  const { app, api } = fakeApp(items, opts);
+  const r = render(() => (
+    <FocusRoot>
+      <AppContext.Provider value={app as unknown as AppState}>
+        <Detail itemId={itemId} />
+      </AppContext.Provider>
+    </FocusRoot>
+  ));
+  return { app, api, ...r };
+}
+
+const wide = (c: HTMLElement) => c.querySelector(".block--wide")?.getAttribute("data-key");
+const buttons = (c: HTMLElement) =>
+  Array.from(c.querySelectorAll(".detail__hero button")).map((b) => b.textContent?.trim());
+const focusedButton = (c: HTMLElement) => c.querySelector(".detail__hero .btn--focused")?.textContent?.trim();
+
+describe("Detail · movie", () => {
+  it("with progress: meta, progress bar with minutes left, Continue watching + Play from start", async () => {
+    const { container, app } = mount(1, { 1: base(1, { durationS: 8040, progress: movieProgress }) });
+    await flush();
+    const hero = container.querySelector(".detail__hero")!;
+    expect(hero.textContent).toContain("Title 1");
+    expect(hero.textContent).toContain("Overview 1");
+    expect(container.querySelector(".detail__meta")!.textContent).toBe("Movie·2026·2 h 14 min");
+    expect(hero.textContent).toContain("24 min left");
+    expect(container.querySelector<HTMLElement>(".detail__bar > div")!.style.width).toBe("29%");
+    expect(buttons(container)).toEqual(["Continue watching", "Play from start"]);
+    expect(focusedButton(container)).toBe("Continue watching");
+    press("Enter");
+    expect(app.go).toHaveBeenLastCalledWith({ name: "player", itemId: 1, startSeconds: 600 });
+    press("ArrowRight");
+    press("Enter");
+    expect(app.go).toHaveBeenLastCalledWith({ name: "player", itemId: 1, startSeconds: 0 });
+  });
+
+  it("without progress: only Play, no minutes left", async () => {
+    const { container, app } = mount(1, { 1: base(1, { durationS: 2700 }) });
+    await flush();
+    expect(buttons(container)).toEqual(["Play"]);
+    expect(container.textContent).not.toContain("min left");
+    expect(container.querySelector(".detail__bar")).toBeNull();
+    expect(container.querySelector(".detail__meta")!.textContent).toBe("Movie·2026·45 min");
+    press("Enter");
+    expect(app.go).toHaveBeenCalledWith({ name: "player", itemId: 1, startSeconds: 0 });
+  });
+
+  it("a watched movie counts as no progress", async () => {
+    const { container } = mount(1, {
+      1: base(1, { durationS: 2700, progress: { positionS: 2700, durationS: 2700, watched: true } }),
+    });
+    await flush();
+    expect(buttons(container)).toEqual(["Play"]);
+    expect(container.querySelector(".detail__bar")).toBeNull();
+  });
+
+  it("logo at 640 when there is one, title as text otherwise", async () => {
+    const { container } = mount(1, { 1: base(1, { images: { poster: "", backdrop: "/b1", logo: "/l1", still: "" } }) });
+    await flush();
+    expect(container.querySelector<HTMLImageElement>(".detail__logo")!.getAttribute("src")).toBe("http://s/l1?w=640");
+    expect(container.querySelector<HTMLImageElement>(".detail__bg")!.getAttribute("src")).toBe("http://s/b1?w=1920");
+    cleanup();
+    const r = mount(1, { 1: base(1) });
+    await flush();
+    expect(r.container.querySelector(".detail__logo")).toBeNull();
+    expect(r.container.querySelector(".detail__title")!.textContent).toBe("Title 1");
+  });
+
+  it("down goes to Recently added (without this movie); OK opens that title; back returns to the hero", async () => {
+    const { container, app, api } = mount(1, { 1: base(1) });
+    await flush();
+    expect(api.home).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(t("home.recentlyAdded"))).toBeTruthy();
+    const keys = Array.from(container.querySelectorAll(".block")).map((b) => b.getAttribute("data-key"));
+    expect(keys).toEqual(["21", "22"]);
+    press("ArrowDown");
+    expect(container.querySelector(".detail")!.classList.contains("detail--rows")).toBe(true);
+    expect(wide(container)).toBe("21");
+    press("ArrowRight");
+    press("Enter");
+    expect(app.go).toHaveBeenCalledWith({ name: "detail", itemId: 22 });
+    press("Escape");
+    expect(container.querySelector(".detail")!.classList.contains("detail--rows")).toBe(false);
+    expect(app.back).not.toHaveBeenCalled();
+    press("Escape");
+    expect(app.back).toHaveBeenCalledTimes(1);
+  });
+
+  it("no row when Recently added holds only this movie", async () => {
+    const { container } = mount(1, { 1: base(1) }, { home: { continueWatching: [], recentlyAdded: [base(1)] } });
+    await flush();
+    expect(container.querySelector(".row")).toBeNull();
+  });
+});
+
+describe("Detail · series", () => {
+  it("nextEpisode S1E4 with progress: S1 · E4 continue watching + Play from start; down enters season 1 at episode 4", async () => {
+    const { container, app } = mount(100, seriesData());
+    await flush();
+    await flush();
+    expect(container.querySelector(".detail__meta")!.textContent).toBe("Series·2025·3 seasons");
+    expect(buttons(container)).toEqual(["S1 · E4 continue watching", "Play from start"]);
+    press("ArrowDown");
+    expect(wide(container)).toBe("304");
+    const row = container.querySelector(".row")!;
+    expect(row.querySelector(".row__title")!.textContent).toBe("Season 1");
+    const blocks = Array.from(row.querySelectorAll(".block"));
+    expect(blocks.findIndex((b) => b.getAttribute("data-key") === "304")).toBe(3);
+    press("Escape");
+    press("Enter");
+    expect(app.go).toHaveBeenLastCalledWith({ name: "player", itemId: 304, startSeconds: 1560 });
+    press("ArrowRight");
+    press("Enter");
+    expect(app.go).toHaveBeenLastCalledWith({ name: "player", itemId: 304, startSeconds: 0 });
+  });
+
+  it("episode blocks: number, watched check, progress, titles and lines", async () => {
+    const { container } = mount(100, seriesData());
+    await flush();
+    await flush();
+    const block = (key: string) => container.querySelector(`.block[data-key="${key}"]`)!;
+    expect(block("301").querySelector(".block__episode")!.textContent).toBe("1");
+    expect(block("301").querySelector(".block__watched")).not.toBeNull();
+    expect(block("301").querySelector(".block__line2")!.textContent).toBe("S1 · E1 · watched");
+    expect(block("304").querySelector(".block__watched")).toBeNull();
+    expect(block("304").querySelector(".block__line1")!.textContent).toBe("Episode title 4");
+    expect(block("304").querySelector(".block__line2")!.textContent).toBe("S1 · E4 · 24 min left");
+    expect(block("304").querySelector<HTMLElement>(".block__progress > div")!.style.width).toBe("52%");
+    expect(block("305").querySelector(".block__line2")!.textContent).toBe("S1 · E5 · 50 min");
+    expect(block("304").querySelector<HTMLImageElement>(".block__backdrop")!.getAttribute("src")).toBe(
+      "http://s/still304?w=960",
+    );
+  });
+
+  it("an episode without title or duration: Episode N, no duration", async () => {
+    const data = seriesData({ nextEpisode: undefined });
+    data[202] = { ...data[202], episodes: [episode(401, 2, 1, 202, { title: "", durationS: undefined })] };
+    const { container } = mount(100, data);
+    await flush();
+    await flush();
+    const b = container.querySelector(`.block[data-key="401"]`)!;
+    expect(b.querySelector(".block__line1")!.textContent).toBe("Episode 1");
+    expect(b.querySelector(".block__line2")!.textContent).toBe("S2 · E1");
+  });
+
+  it("nextEpisode without progress: Play S1 · E5 only", async () => {
+    const data = seriesData();
+    data[100] = { ...data[100], nextEpisode: data[305] };
+    const { container, app } = mount(100, data);
+    await flush();
+    expect(buttons(container)).toEqual(["Play S1 · E5"]);
+    press("Enter");
+    expect(app.go).toHaveBeenCalledWith({ name: "player", itemId: 305, startSeconds: 0 });
+  });
+
+  it("no nextEpisode: Play from the start starts the first episode of season 1 at 0", async () => {
+    const { container, app } = mount(100, seriesData({ nextEpisode: undefined }));
+    await flush();
+    expect(buttons(container)).toEqual(["Play from the start"]);
+    press("Enter");
+    await flush();
+    expect(app.go).toHaveBeenCalledWith({ name: "player", itemId: 301, startSeconds: 0 });
+    press("ArrowDown");
+    expect(wide(container)).toBe("301");
+  });
+
+  it("a season with no episodes shows the no-episodes text and can be passed", async () => {
+    const data = seriesData({ nextEpisode: undefined });
+    data[202] = { ...data[202], episodes: [] };
+    const { container } = mount(100, data);
+    await flush();
+    await flush();
+    expect(screen.getByText(t("detail.noEpisodes"))).toBeTruthy();
+    press("ArrowDown");
+    press("ArrowDown");
+    await flush();
+    press("ArrowDown");
+    await flush();
+    expect(wide(container)).toBe("501");
+  });
+
+  it("loads episodes only for the row in view and its neighbours", async () => {
+    const data = seriesData();
+    const { api } = mount(100, data);
+    await flush();
+    await flush();
+    const loaded = () => api.item.mock.calls.map((c) => c[0]);
+    expect(loaded()).toEqual([100, 201, 202]);
+    press("ArrowDown");
+    press("ArrowDown");
+    await flush();
+    expect(loaded()).toContain(203);
+  });
+
+  it("a row still loading shows Loading; once loaded, focus enters it at its entry", async () => {
+    const data = seriesData();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const { container, api } = mount(100, data);
+    api.item.mockImplementation(async (id: number) => {
+      if (id === 201) await gate;
+      return data[id];
+    });
+    await flush();
+    await flush();
+    expect(container.querySelector(".detail__wait")).not.toBeNull();
+    press("ArrowDown");
+    expect(container.querySelector(".detail--rows")).not.toBeNull();
+    release();
+    await flush();
+    await flush();
+    expect(wide(container)).toBe("304");
+  });
+
+  it("an episode id shows its series, with that episode's season entered at it", async () => {
+    const data = seriesData();
+    const { container, api } = mount(402, data);
+    await flush();
+    await flush();
+    expect(api.item).toHaveBeenCalledWith(402);
+    expect(api.item).toHaveBeenCalledWith(100);
+    expect(container.querySelector(".detail__meta")!.textContent).toBe("Series·2025·3 seasons");
+    expect(buttons(container)).toEqual(["S1 · E4 continue watching", "Play from start"]);
+    press("ArrowDown");
+    await flush();
+    expect(wide(container)).toBe("402");
+    press("ArrowUp");
+    expect(wide(container)).toBe("304");
+    press("ArrowUp");
+    expect(container.querySelector(".detail--rows")).toBeNull();
+  });
+
+  it("a season id shows its series", async () => {
+    const { container } = mount(202, seriesData());
+    await flush();
+    await flush();
+    expect(container.querySelector(".detail__meta")!.textContent).toBe("Series·2025·3 seasons");
+  });
+
+  it("restores focus on an episode after coming back from the player", async () => {
+    const { container } = mount(100, seriesData(), { restore: "season-202/402" });
+    await flush();
+    await flush();
+    await flush();
+    expect(container.querySelector(".detail--rows")).not.toBeNull();
+    expect(wide(container)).toBe("402");
+  });
+
+  it("OK on an episode plays it from its position (0 when watched)", async () => {
+    const { app } = mount(100, seriesData());
+    await flush();
+    await flush();
+    press("ArrowDown");
+    press("Enter");
+    expect(app.go).toHaveBeenLastCalledWith({ name: "player", itemId: 304, startSeconds: 1560 });
+    press("ArrowLeft");
+    press("Enter");
+    expect(app.go).toHaveBeenLastCalledWith({ name: "player", itemId: 303, startSeconds: 0 });
+  });
+});
+
+describe("Detail · errors", () => {
+  it("routes a failed item() to handleError with a retry that reloads the page", async () => {
+    const { app } = mount(9, {});
+    await flush();
+    expect(app.handleError).toHaveBeenCalledWith(expect.any(ApiError), expect.any(Function));
+    (app.handleError.mock.calls[0] as unknown as [unknown, () => void])[1]();
+    expect(app.replace).toHaveBeenCalledWith({ name: "detail", itemId: 9 });
+  });
+
+  it("item_not_found in the app: error screen with the message and Back", async () => {
+    const data = new Map<string, string>([
+      ["serverUrl", "https://s.example.nl"],
+      ["deviceToken", "t"],
+    ]);
+    const storage: KeyValueStore = {
+      get: (k) => data.get(k) ?? null,
+      set: (k, v) => void data.set(k, v),
+      remove: (k) => void data.delete(k),
+    };
+    const platform: Platform = {
+      name: "desktop",
+      mapKey: () => null,
+      exit: vi.fn(),
+      deviceName: () => "Browser",
+      storage,
+    };
+    const api = {
+      server: vi.fn(async () => ({
+        name: "S",
+        version: "1",
+        profiles: [{ id: 1, name: "Jesse", color: "amber", hasPin: false }],
+      })),
+      putCapabilities: vi.fn(async () => undefined),
+      selectProfile: vi.fn(async () => ({ sessionToken: "s" })),
+      home: vi.fn(async () => ({ continueWatching: [], recentlyAdded: [base(21), base(22)] })),
+      item: vi.fn(async () => {
+        throw new ApiError(404, "item_not_found");
+      }),
+      absolute: (p: string) => `http://s${p}`,
+    };
+    const { container } = render(() => (
+      <App
+        deps={{
+          platform,
+          makeApi: () => api as unknown as TvApi,
+          detectCaps: async () => ({
+            video: [],
+            audio: [],
+            hdr10: false,
+            hlg: false,
+            dolbyVision: false,
+            maxWidth: 1920,
+          }),
+        }}
+      />
+    ));
+    await flush();
+    await flush();
+    press("ArrowDown");
+    press("Enter");
+    await flush();
+    await flush();
+    expect(api.item).toHaveBeenCalledWith(21);
+    expect(screen.getByText(t("errors.item_not_found"))).toBeTruthy();
+    expect(screen.getByText(t("common.back"))).toBeTruthy();
+    press("ArrowRight");
+    press("Enter");
+    await flush();
+    expect(container.querySelector(".home")).not.toBeNull();
+  });
+});
