@@ -1,0 +1,416 @@
+import { cleanup, render, screen } from "@solidjs/testing-library";
+import { createSignal } from "solid-js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../api/errors";
+import type { Decision, Detail, Item } from "../api/types";
+import { errorText, t } from "../i18n";
+import { FocusRoot, useFocusTree } from "../nav/solid";
+import type { Playback, PlaybackApi, PlaybackState } from "../player/session";
+import { AppContext, type AppState, type Screen } from "../state/app";
+import { Player, type PlayerProps } from "./Player";
+
+const press = (key: string, repeat = false) => window.dispatchEvent(new KeyboardEvent("keydown", { key, repeat }));
+const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
+
+const images = { poster: "", backdrop: "", logo: "", still: "" };
+
+const next: Item = {
+  id: 8,
+  kind: "episode",
+  title: "Half Loop",
+  season: 1,
+  episode: 4,
+  seriesId: 5,
+  seriesTitle: "Severance",
+  addedAt: 0,
+  images: { ...images, still: "/images/still8" },
+  favorite: false,
+};
+
+const episode: Detail = {
+  id: 7,
+  kind: "episode",
+  title: "In Perpetuity",
+  season: 1,
+  episode: 3,
+  seriesId: 5,
+  seriesTitle: "Severance",
+  addedAt: 0,
+  images: { ...images, logo: "/images/logo5" },
+  favorite: false,
+  durationS: 3000,
+  audio: [
+    { index: 1, codec: "eac3", language: "eng", channels: 6, default: true },
+    { index: 2, codec: "aac", language: "nld", channels: 2, default: false },
+  ],
+  subtitles: [
+    { index: 3, codec: "subrip", language: "nld", image: false, default: false, forced: false },
+    { index: 4, codec: "hdmv_pgs_subtitle", language: "eng", image: true, default: false, forced: false },
+  ],
+  nextEpisode: next,
+};
+
+const movie: Detail = { ...episode, id: 9, kind: "movie", title: "Arrival", season: undefined, episode: undefined, seriesTitle: undefined, nextEpisode: undefined };
+
+const remux: Decision = {
+  method: "remux",
+  videoCodec: "copy",
+  audioCodec: "copy",
+  audioIndex: 1,
+  audioChannels: 6,
+  subtitle: "vtt",
+  subtitleIndex: 3,
+  warnings: [],
+};
+
+function fakePlayback(init: PlaybackState = { kind: "playing" }, dec: Decision | null = remux) {
+  const [state, setState] = createSignal<PlaybackState>(init);
+  const [decision, setDecision] = createSignal<Decision | null>(dec);
+  const clock = { pos: 100, dur: 3000 };
+  const playback = {
+    state,
+    decision,
+    start: vi.fn(async (_id: number, _s: number) => {}),
+    seekTo: vi.fn(async (_s: number) => {}),
+    togglePause: vi.fn(() => setState((s): PlaybackState => (s.kind === "playing" ? { kind: "paused" } : { kind: "playing" }))),
+    changeTracks: vi.fn(async (_a: number | null, _s: number | null) => {}),
+    position: () => clock.pos,
+    duration: () => clock.dur,
+    stop: vi.fn(async () => {}),
+  } satisfies Playback;
+  return { playback, setState, setDecision, clock };
+}
+
+function fakeApp(detail: Detail = episode) {
+  const item = vi.fn(async (_id: number) => detail);
+  const app = {
+    api: () => ({ item, absolute: (p: string) => `http://srv${p}` }),
+    profile: () => ({ id: 1, name: "Jesse", color: "amber", hasPin: false }),
+    back: vi.fn(),
+    go: vi.fn<(s: Screen) => void>(),
+    replace: vi.fn<(s: Screen) => void>(),
+    handleError: vi.fn(),
+  } as unknown as AppState;
+  return { app, item };
+}
+
+let focusTree: ReturnType<typeof useFocusTree> | null = null;
+function Probe() {
+  focusTree = useFocusTree();
+  return null;
+}
+
+async function mount(opts: { detail?: Detail; pb?: ReturnType<typeof fakePlayback>; props?: Partial<PlayerProps> } = {}) {
+  const pb = opts.pb ?? fakePlayback();
+  const f = fakeApp(opts.detail ?? episode);
+  const makePlayback = vi.fn((_deps: { api: PlaybackApi; video: HTMLVideoElement; profileId: number }) => pb.playback);
+  render(() => (
+    <AppContext.Provider value={f.app}>
+      <FocusRoot>
+        <Probe />
+        <Player itemId={(opts.detail ?? episode).id} startSeconds={100} makePlayback={makePlayback} {...opts.props} />
+      </FocusRoot>
+    </AppContext.Provider>
+  ));
+  await tick(0);
+  return { ...pb, ...f, makePlayback };
+}
+
+const chrome = () => document.querySelector(".player__chrome")!;
+const hidden = () => chrome().classList.contains("player__chrome--hidden");
+const focused = () => focusTree!.current();
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  localStorage.clear();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  focusTree = null;
+});
+
+describe("Player", () => {
+  it("starts the playback at the given position and fetches the item once", async () => {
+    const pb = fakePlayback();
+    // the real session loads the item itself in start(): the Player must share that request
+    pb.playback.start.mockImplementation(async (id: number) => {
+      await deps!.api.item(id);
+    });
+    let deps: { api: PlaybackApi } | null = null;
+    const f = fakeApp();
+    const makePlayback = vi.fn((d: { api: PlaybackApi; video: HTMLVideoElement; profileId: number }) => {
+      deps = d;
+      return pb.playback;
+    });
+    render(() => (
+      <AppContext.Provider value={f.app}>
+        <FocusRoot>
+          <Player itemId={7} startSeconds={100} makePlayback={makePlayback} />
+        </FocusRoot>
+      </AppContext.Provider>
+    ));
+    await tick(0);
+    expect(makePlayback.mock.calls[0][0].profileId).toBe(1);
+    expect(makePlayback.mock.calls[0][0].video).toBeInstanceOf(HTMLVideoElement);
+    expect(pb.playback.start).toHaveBeenCalledWith(7, 100);
+    expect(f.item).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the series title line and focuses play/pause", async () => {
+    await mount();
+    expect(screen.getByText("Severance · S1 · E3 · In Perpetuity")).toBeTruthy();
+    expect(focused()).toBe("player/playPause");
+  });
+
+  it("shows the controls on mount and hides them after 5 s while playing", async () => {
+    await mount();
+    expect(hidden()).toBe(false);
+    await tick(4900);
+    expect(hidden()).toBe(false);
+    await tick(200);
+    expect(hidden()).toBe(true);
+  });
+
+  it("a key shows the hidden controls and does nothing else", async () => {
+    const { playback } = await mount();
+    await tick(5000);
+    expect(hidden()).toBe(true);
+    press("Enter"); // focus is on play/pause
+    expect(hidden()).toBe(false);
+    expect(playback.togglePause).not.toHaveBeenCalled();
+    press("ArrowUp");
+    expect(focused()).toBe("player/timeline");
+  });
+
+  it("keeps the controls while paused", async () => {
+    await mount({ pb: fakePlayback({ kind: "paused" }) });
+    await tick(6000);
+    expect(hidden()).toBe(false);
+  });
+
+  it("playPause toggles, also when the controls are hidden", async () => {
+    const { playback } = await mount();
+    press(" ");
+    expect(playback.togglePause).toHaveBeenCalledTimes(1);
+    await tick(5000); // paused now: the controls stay
+    press(" ");
+    expect(playback.togglePause).toHaveBeenCalledTimes(2);
+    await tick(5000);
+    expect(hidden()).toBe(true);
+    press(" ");
+    expect(playback.togglePause).toHaveBeenCalledTimes(3);
+  });
+
+  it("OK on play/pause toggles", async () => {
+    const { playback } = await mount();
+    press("Enter");
+    expect(playback.togglePause).toHaveBeenCalledTimes(1);
+  });
+
+  it("right twice on the timeline, then 800 ms, seeks 20 s ahead", async () => {
+    const { playback } = await mount();
+    press("ArrowUp");
+    press("ArrowRight");
+    press("ArrowRight");
+    await tick(700);
+    expect(playback.seekTo).not.toHaveBeenCalled();
+    expect(screen.getByText("2:00")).toBeTruthy(); // preview at 100 + 20
+    await tick(100);
+    expect(playback.seekTo).toHaveBeenCalledTimes(1);
+    expect(playback.seekTo).toHaveBeenCalledWith(120);
+    expect(focused()).toBe("player/timeline");
+  });
+
+  it("OK on the timeline commits the preview at once; a held key grows the step", async () => {
+    const { playback } = await mount();
+    press("ArrowUp");
+    press("ArrowLeft"); // -10
+    press("Enter");
+    expect(playback.seekTo).toHaveBeenCalledWith(90);
+    press("ArrowRight"); // +10, held from here
+    vi.setSystemTime(Date.now() + 1500); // the clock only: the 800 ms commit does not fire
+    press("ArrowRight", true); // held 1.5 s: +30
+    press("Enter");
+    expect(playback.seekTo).toHaveBeenLastCalledWith(140);
+  });
+
+  it("does not seek before 0", async () => {
+    const pb = fakePlayback();
+    pb.clock.pos = 5;
+    const { playback } = await mount({ pb });
+    press("ArrowUp");
+    press("ArrowLeft");
+    press("Enter");
+    expect(playback.seekTo).toHaveBeenCalledWith(0);
+  });
+
+  it("Audio & subtitles: choosing the second audio track restarts with it and remembers the languages", async () => {
+    const { playback } = await mount();
+    press("ArrowRight");
+    expect(focused()).toBe("player/audio");
+    press("Enter");
+    await tick(0);
+    expect(screen.getByText("AUDIO")).toBeTruthy();
+    expect(screen.getByText(t("player.imageSubtitle"))).toBeTruthy();
+    expect(focused()).toBe("player/audioPanel/a1");
+    press("ArrowDown");
+    press("Enter");
+    expect(playback.changeTracks).toHaveBeenCalledWith(2, 3);
+    expect(JSON.parse(localStorage.getItem("yomi.tracks.1")!)).toEqual({ audioLang: "nld", subtitleLang: "nld" });
+    expect(screen.getByText("AUDIO")).toBeTruthy(); // stays open
+  });
+
+  it("Audio & subtitles: Off turns subtitles off and is remembered as off", async () => {
+    const { playback } = await mount();
+    press("ArrowRight");
+    press("Enter");
+    await tick(0);
+    press("ArrowDown");
+    press("ArrowDown"); // Off
+    press("Enter");
+    expect(playback.changeTracks).toHaveBeenCalledWith(1, null);
+    expect(JSON.parse(localStorage.getItem("yomi.tracks.1")!)).toEqual({ audioLang: "eng", subtitleLang: "off" });
+  });
+
+  it("Back closes a panel first, then stops before going back", async () => {
+    const { playback, app } = await mount();
+    press("ArrowRight");
+    press("Enter");
+    await tick(0);
+    press("Escape");
+    await tick(0);
+    expect(screen.queryByText("AUDIO")).toBeNull();
+    expect(playback.stop).not.toHaveBeenCalled();
+    expect(app.back).not.toHaveBeenCalled();
+    expect(focused()).toBe("player/audio");
+    press("Escape");
+    expect(playback.stop).toHaveBeenCalledTimes(1);
+    expect(app.back).toHaveBeenCalledTimes(1);
+    const back = app.back as unknown as ReturnType<typeof vi.fn>;
+    expect(playback.stop.mock.invocationCallOrder[0]).toBeLessThan(back.mock.invocationCallOrder[0]);
+  });
+
+  it("Settings: playback info, speed and autoplay", async () => {
+    await mount({ pb: fakePlayback({ kind: "playing" }, { ...remux, method: "video", videoCodec: "hevc", audioCodec: "eac3", audioChannels: 6 }) });
+    press("ArrowRight");
+    press("ArrowRight");
+    press("Enter");
+    await tick(0);
+    expect(screen.getByText("PLAYBACK INFO")).toBeTruthy();
+    expect(screen.getByText(t("player.method.video"))).toBeTruthy();
+    expect(screen.getByText(`HEVC · ${t("player.info.transcoded")}`)).toBeTruthy();
+    expect(screen.getByText("E-AC-3 · 5.1")).toBeTruthy();
+    expect(screen.getByText(t("player.info.subText"))).toBeTruthy();
+    expect(focused()).toBe("player/settings/quality");
+    const video = document.querySelector("video")!;
+    press("ArrowDown"); // subtitle size
+    press("Enter"); // Normal → Large
+    expect(video.classList.contains("player__video--sub-large")).toBe(true);
+    press("ArrowDown"); // speed
+    press("Enter"); // 1 → 1.25
+    expect(video.playbackRate).toBe(1.25);
+    expect(video.defaultPlaybackRate).toBe(1.25);
+    press("ArrowDown"); // autoplay
+    press("Enter");
+    expect(localStorage.getItem("yomi.autoplay")).toBe("off");
+  });
+
+  it("shows warnings in a toast for 6 s", async () => {
+    await mount({ pb: fakePlayback({ kind: "playing" }, { ...remux, warnings: [{ code: "dolby_vision_without_hdr10", message: "x" }] }) });
+    expect(screen.getByText(t("warnings.dolby_vision_without_hdr10"))).toBeTruthy();
+    await tick(6100);
+    expect(screen.queryByText(t("warnings.dolby_vision_without_hdr10"))).toBeNull();
+  });
+
+  it("retrying shows the retry text", async () => {
+    await mount({ pb: fakePlayback({ kind: "retrying", attempt: 2 }) });
+    expect(screen.getByText(t("player.retrying"))).toBeTruthy();
+  });
+
+  it("failed shows the error with Try again (restarts at the position) and Back", async () => {
+    const pb = fakePlayback({ kind: "failed", code: "transcoder_busy" });
+    pb.clock.pos = 321;
+    const { playback, app } = await mount({ pb });
+    expect(screen.getByText(errorText("transcoder_busy"))).toBeTruthy();
+    expect(focused()).toBe("player/error/retry");
+    press("Enter");
+    expect(playback.start).toHaveBeenLastCalledWith(7, 321);
+    press("ArrowRight");
+    press("Enter");
+    expect(app.back).toHaveBeenCalled();
+    expect(playback.stop).toHaveBeenCalled();
+  });
+
+  it("failed: unauthorized goes to the session-loss handling", async () => {
+    const { app } = await mount({ pb: fakePlayback({ kind: "failed", code: "unauthorized" }) });
+    const handleError = app.handleError as unknown as ReturnType<typeof vi.fn>;
+    expect(handleError).toHaveBeenCalledTimes(1);
+    const e = handleError.mock.calls[0][0] as ApiError;
+    expect(e).toBeInstanceOf(ApiError);
+    expect(e.status).toBe(401);
+    expect(screen.queryByText(t("common.tryAgain"))).toBeNull(); // no in-player error meanwhile
+  });
+
+  it("next episode: the card appears 30 s before the end and autoplay counts down to replace", async () => {
+    const pb = fakePlayback();
+    pb.clock.pos = 2960;
+    const { app, playback } = await mount({ pb });
+    await tick(1000);
+    expect(screen.queryByText(t("player.next.button"))).toBeNull();
+    pb.clock.pos = 2970;
+    await tick(1000);
+    expect(screen.getByText(t("player.next.button"))).toBeTruthy();
+    expect(screen.getByText("Half Loop")).toBeTruthy();
+    expect(focused()).toBe("player/next");
+    await tick(8000);
+    expect(app.replace).not.toHaveBeenCalled();
+    await tick(2500);
+    expect(playback.stop).toHaveBeenCalled();
+    expect(app.replace).toHaveBeenCalledWith({ name: "player", itemId: 8, startSeconds: 0 });
+  });
+
+  it("next episode: with a moving position the countdown still runs and focus can leave the card", async () => {
+    const pb = fakePlayback();
+    pb.clock.pos = 2971;
+    const { app } = await mount({ pb });
+    const timer = setInterval(() => (pb.clock.pos += 0.5), 500); // playing: the clock moves every tick
+    await tick(600);
+    expect(focused()).toBe("player/next");
+    press("ArrowUp"); // shows the controls (they may still be visible) or moves up
+    press("ArrowUp");
+    expect(focused()).not.toBe("player/next");
+    await tick(2000);
+    expect(focused()).not.toBe("player/next");
+    await tick(9000);
+    clearInterval(timer);
+    expect(app.replace).toHaveBeenCalledWith({ name: "player", itemId: 8, startSeconds: 0 });
+  });
+
+  it("next episode: with autoplay off only the card; OK plays it", async () => {
+    localStorage.setItem("yomi.autoplay", "off");
+    const pb = fakePlayback();
+    pb.clock.pos = 2980;
+    const { app } = await mount({ pb });
+    await tick(1000);
+    expect(screen.getByText(t("player.next.button"))).toBeTruthy();
+    await tick(20000);
+    expect(app.replace).not.toHaveBeenCalled();
+    press("Enter");
+    expect(app.replace).toHaveBeenCalledWith({ name: "player", itemId: 8, startSeconds: 0 });
+  });
+
+  it("a movie has no next-episode card and goes back when it ends", async () => {
+    const pb = fakePlayback();
+    pb.clock.pos = 2990;
+    const { app, playback } = await mount({ detail: movie, pb });
+    await tick(1000);
+    expect(screen.queryByText(t("player.next.button"))).toBeNull();
+    expect(screen.getByText("Arrival")).toBeTruthy();
+    pb.setState({ kind: "ended" });
+    await tick(0);
+    expect(playback.stop).toHaveBeenCalled();
+    expect(app.back).toHaveBeenCalled();
+  });
+});

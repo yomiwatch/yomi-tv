@@ -4,6 +4,7 @@ import { onKey } from "./platform";
 import { ErrorScreen } from "./screens/ErrorScreen";
 import { Pairing } from "./screens/Pairing";
 import { Pin } from "./screens/Pin";
+import { Player } from "./screens/Player";
 import { Profiles } from "./screens/Profiles";
 import { AppContext, createAppState, useApp, type AppDeps, type Screen } from "./state/app";
 import { Loading } from "./ui/Loading";
@@ -57,6 +58,8 @@ function ScreenView(props: { screen: Screen }): JSX.Element {
       return <Profiles />;
     case "pin":
       return <Pin profile={s.profile} />;
+    case "player":
+      return <Player itemId={s.itemId} startSeconds={s.startSeconds} />;
     default:
       return <Placeholder name={s.name} />;
   }
