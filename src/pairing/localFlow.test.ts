@@ -140,6 +140,19 @@ describe("localFlow", () => {
     expect(flow.state()).toEqual({ kind: "error", code: "internal_error" });
   });
 
+  it("treats an unreadable expiresAt as 10 minutes", async () => {
+    const { flow, tv } = setup();
+    tv.requestCode.mockResolvedValueOnce({ code: "ABC123", expiresAt: "garbage" });
+    flow.connect("https://media.example.nl");
+    await vi.advanceTimersByTimeAsync(7000);
+    const s = flow.state();
+    expect(s.kind === "waiting" && Number.isFinite(s.expiresAt)).toBe(true);
+    expect(tv.requestCode).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(tv.requestCode).toHaveBeenCalledTimes(2);
+    flow.stop();
+  });
+
   it("stop cancels polling", async () => {
     const { flow, tv } = setup();
     flow.connect("https://media.example.nl");

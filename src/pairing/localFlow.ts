@@ -31,6 +31,7 @@ export interface LocalFlow {
 const POLL_MS = 7000;
 const RATE_LIMIT_WAIT_MS = 60_000;
 const MAX_NETWORK_FAILURES = 5;
+const DEFAULT_TTL_MS = 600_000;
 
 /** The normalised base URL (lower-case host, no trailing slash), or null when `input` is not a usable server address. */
 export function validateAddress(input: string, allowHttp: boolean): string | null {
@@ -73,7 +74,9 @@ export function createLocalFlow(deps: LocalFlowDeps): LocalFlow {
     try {
       const r = await deps.makeTvApi(baseUrl).requestCode(deps.deviceName);
       if (my !== run) return;
-      const expiresAt = Date.parse(r.expiresAt);
+      const parsed = Date.parse(r.expiresAt);
+      // an unreadable expiry counts as the usual 10 minutes, then the code is renewed
+      const expiresAt = Number.isNaN(parsed) ? now() + DEFAULT_TTL_MS : parsed;
       set({ kind: "waiting", code: r.code, expiresAt });
       later(() => void exchange(my, baseUrl, r.code, expiresAt), POLL_MS);
     } catch (e) {

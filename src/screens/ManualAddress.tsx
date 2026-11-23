@@ -84,11 +84,13 @@ export function ManualAddress(props: ManualAddressProps): JSX.Element {
   });
 
   const onChar = (k: string) => {
+    if (state().kind === "connecting") return;
     setInvalid(false);
     setStale(true);
     setAddress((a) => (k === DELETE ? a.slice(0, -1) : a + k));
   };
   const connect = () => {
+    if (state().kind === "waiting") return;
     const url = validateAddress(address(), import.meta.env.DEV);
     if (!url) {
       flow.stop();
@@ -101,6 +103,11 @@ export function ManualAddress(props: ManualAddressProps): JSX.Element {
     setTarget(url);
     flow.connect(url);
   };
+
+  // the keyboard unmounts when the code appears: move focus to a button that stays
+  createEffect(() => {
+    if (state().kind === "waiting") tree.focus("manual/back");
+  });
 
   const code = () => {
     const s = state();
@@ -278,9 +285,11 @@ export function ManualAddress(props: ManualAddressProps): JSX.Element {
         <div style={{ position: "absolute", left: "1060px", bottom: "120px" }}>
           <FocusNode id="manual/actions" kind="row" index={1}>
             <div style={{ display: "flex", gap: "20px", "white-space": "nowrap" }}>
-              <Button id="manual/connect" index={0} onOk={connect}>
-                {t("manual.connect")}
-              </Button>
+              <Show when={!waiting()}>
+                <Button id="manual/connect" index={0} onOk={connect}>
+                  {t("manual.connect")}
+                </Button>
+              </Show>
               <Button id="manual/back" index={1} variant="secondary" onOk={() => app.back()}>
                 {t("common.back")}
               </Button>

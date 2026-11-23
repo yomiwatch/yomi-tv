@@ -126,3 +126,41 @@ describe("ManualAddress", () => {
     expect(focused()).toBe("key-k");
   });
 });
+
+describe("ManualAddress while waiting", () => {
+  const focusedBtn = () => document.querySelector(".btn--focused")?.textContent;
+  async function toWaiting() {
+    vi.useFakeTimers();
+    const m = mount();
+    press("https://", "m", "x", ".nl");
+    clickButton(t("manual.connect"));
+    await vi.advanceTimersByTimeAsync(10);
+    return m;
+  }
+
+  it("moves focus to Back, hides Connect, and arrows/ok work", async () => {
+    const { app, tv } = await toWaiting();
+    expect(screen.queryByText(t("manual.connect"))).toBeNull();
+    expect(focusedBtn()).toBe(t("common.back"));
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(focusedBtn()).toBe(t("common.back"));
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(app.back).toHaveBeenCalled();
+    expect(tv.requestCode).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores typing while connecting", async () => {
+    vi.useFakeTimers();
+    let resolve!: (v: { code: string; expiresAt: string }) => void;
+    mount({ requestCode: () => new Promise((r) => (resolve = r)) });
+    press("https://", "m", "x", ".nl");
+    clickButton(t("manual.connect"));
+    press("a");
+    expect(field()).toBe("https://mx.nl");
+    expect(status()).toBe(t("manual.connecting", { address: "https://mx.nl" }));
+    resolve({ code: "ABC123", expiresAt: new Date(Date.now() + 600_000).toISOString() });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(status()).toBe(t("manual.enterCode"));
+  });
+});
