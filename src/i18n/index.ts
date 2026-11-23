@@ -24,6 +24,11 @@ function lookup(key: string): string | undefined {
   return catalogs[current][key] ?? catalogs.en[key];
 }
 
+/** True when `key` has a text in the current language or in English. */
+export function hasKey(key: string): boolean {
+  return lookup(key) !== undefined;
+}
+
 /**
  * Translates `key`, filling `{name}` placeholders from `params`. With a
  * numeric `params.count` it uses `key.one` / `key.other` when they exist.

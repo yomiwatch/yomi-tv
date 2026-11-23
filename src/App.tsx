@@ -1,10 +1,13 @@
-import { Show, untrack, type JSX } from "solid-js";
+import { createSignal, onCleanup, Show, untrack, type Component, type JSX } from "solid-js";
+import { Dynamic } from "solid-js/web";
+import { NetworkError } from "./api/errors";
 import { FocusNode, FocusRoot, useFocusTree } from "./nav/solid";
+import { onKey } from "./platform";
 import { ErrorScreen } from "./screens/ErrorScreen";
 import { ManualAddress } from "./screens/ManualAddress";
 import { Pairing } from "./screens/Pairing";
 import { Pin } from "./screens/Pin";
-import { Player } from "./screens/Player";
+import type { PlayerProps } from "./screens/Player";
 import { Profiles } from "./screens/Profiles";
 import { Detail } from "./screens/Detail";
 import { Home } from "./screens/Home";
@@ -67,11 +70,57 @@ function ScreenView(props: { screen: Screen }): JSX.Element {
     case "pin":
       return <Pin profile={s.profile} />;
     case "player":
-      return <Player itemId={s.itemId} startSeconds={s.startSeconds} />;
+      return <PlayerScreen itemId={s.itemId} startSeconds={s.startSeconds} />;
     default: {
       const unknown: never = s;
       return unknown;
     }
   }
+}
+
+type PlayerModule = { Player: Component<PlayerProps> };
+let playerModule: Promise<PlayerModule> | null = null;
+
+/** The player screen and hls.js are a separate chunk, loaded when a title is first played. A failed load is retried next time. */
+export function loadPlayer(): Promise<PlayerModule> {
+  if (!playerModule) {
+    const p = import("./screens/Player");
+    playerModule = p;
+    p.catch(() => {
+      if (playerModule === p) playerModule = null;
+    });
+  }
+  return playerModule;
+}
+
+/**
+ * The player route: Loading while the chunk loads (Back goes back meanwhile), then the Player.
+ * A failed load (e.g. the connection dropped) is a network error whose retry reopens the player.
+ */
+export function PlayerScreen(props: { itemId: number; startSeconds: number; load?: () => Promise<PlayerModule> }): JSX.Element {
+  const app = useApp();
+  const [mod, setMod] = createSignal<PlayerModule | null>(null);
+  let live = true;
+  onCleanup(() => (live = false));
+  const unsubscribe = onKey((k) => {
+    if (k === "back") app.back();
+  });
+  onCleanup(unsubscribe);
+  const { itemId, startSeconds } = props;
+  (props.load ?? loadPlayer)().then(
+    (m) => {
+      if (!live) return;
+      unsubscribe(); // the Player handles Back itself
+      setMod(m);
+    },
+    () => {
+      if (live) app.handleError(new NetworkError("player chunk"), () => app.replace({ name: "player", itemId, startSeconds }));
+    },
+  );
+  return (
+    <Show when={mod()} fallback={<Loading />}>
+      {(m) => <Dynamic component={m().Player} itemId={itemId} startSeconds={startSeconds} />}
+    </Show>
+  );
 }
 

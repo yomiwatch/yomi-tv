@@ -26,7 +26,7 @@ export interface SettingsPanelProps {
   onAutoplay: (on: boolean) => void;
 }
 
-/** Right panel: Quality (read-only), Subtitle size, Playback speed, Autoplay; OK steps a value. Then PLAYBACK INFO. */
+/** Right panel: Quality (read-only, not focusable), Subtitle size, Playback speed, Autoplay; OK steps a value. Then PLAYBACK INFO. */
 export function SettingsPanel(props: SettingsPanelProps): JSX.Element {
   const info = () => (props.decision ? playbackInfo(props.decision) : null);
   return (
@@ -34,7 +34,11 @@ export function SettingsPanel(props: SettingsPanelProps): JSX.Element {
       <h2 class="player__panelTitle">{t("player.settings")}</h2>
       <FocusNode id={SETTINGS_PANEL} kind="column" index={0}>
         <div class="player__section">
-          <Row id="player/settings/quality" index={0} label={t("player.quality")} value={t("player.quality.original")} />
+          {/* read-only in plan 1 (the server has no bitrate choice): shown, not focusable */}
+          <div class="player__setting">
+            <span class="player__settingLabel">{t("player.quality")}</span>
+            <span class="player__settingValue">{t("player.quality.original")}</span>
+          </div>
           <Row
             id="player/settings/subtitleSize"
             index={1}

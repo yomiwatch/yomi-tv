@@ -303,9 +303,13 @@ describe("Player", () => {
     expect(screen.getByText(`HEVC · ${t("player.info.transcoded")}`)).toBeTruthy();
     expect(screen.getByText("E-AC-3 · 5.1")).toBeTruthy();
     expect(screen.getByText(t("player.info.subText"))).toBeTruthy();
-    expect(focused()).toBe("player/settings/quality");
+    // Quality is read-only: shown, without a chevron, and not focusable
+    const quality = screen.getByText(t("player.quality")).closest(".player__setting")!;
+    expect(quality.querySelector(".player__chevron")).toBeNull();
+    expect(focused()).toBe("player/settings/subtitleSize");
+    press("ArrowUp");
+    expect(focused()).toBe("player/settings/subtitleSize");
     const video = document.querySelector("video")!;
-    press("ArrowDown"); // subtitle size
     press("Enter"); // Normal → Large
     expect(video.classList.contains("player__video--sub-large")).toBe(true);
     press("ArrowDown"); // speed
@@ -322,6 +326,16 @@ describe("Player", () => {
     expect(screen.getByText(t("warnings.dolby_vision_without_hdr10"))).toBeTruthy();
     await tick(6100);
     expect(screen.queryByText(t("warnings.dolby_vision_without_hdr10"))).toBeNull();
+  });
+
+  it("skips an unknown warning code without a missing-key warning", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await mount({ pb: fakePlayback({ kind: "playing" }, { ...remux, warnings: [{ code: "brand_new_code", message: "server text" }] }) });
+    expect(screen.queryByText("server text")).toBeNull();
+    expect(screen.queryByText("warnings.brand_new_code")).toBeNull();
+    expect(document.querySelector(".toast")).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it("retrying shows the retry text", async () => {
@@ -351,6 +365,8 @@ describe("Player", () => {
     expect(e).toBeInstanceOf(ApiError);
     expect(e.status).toBe(401);
     expect(screen.queryByText(t("common.tryAgain"))).toBeNull(); // no in-player error meanwhile
+    await tick(400); // Loading shows its spinner after 300 ms
+    expect(document.querySelector(".loading__spinner")).not.toBeNull(); // not a black screen while the app re-checks
   });
 
   it("next episode: the card appears 30 s before the end and autoplay counts down to replace", async () => {
@@ -385,6 +401,27 @@ describe("Player", () => {
     expect(focused()).not.toBe("player/next");
     await tick(9000);
     clearInterval(timer);
+    expect(app.replace).toHaveBeenCalledWith({ name: "player", itemId: 8, startSeconds: 0 });
+  });
+
+  it("next episode: the countdown pauses while a panel is open and resumes when it closes", async () => {
+    const pb = fakePlayback();
+    pb.clock.pos = 2975;
+    const { app } = await mount({ pb });
+    await tick(600);
+    expect(focused()).toBe("player/next");
+    press("ArrowUp"); // to the controls (play/pause)
+    press("ArrowRight");
+    expect(focused()).toBe("player/audio");
+    press("Enter");
+    await tick(0);
+    expect(screen.getByText("AUDIO")).toBeTruthy();
+    await tick(15000);
+    expect(app.replace).not.toHaveBeenCalled();
+    press("Escape"); // close the panel
+    await tick(0);
+    expect(screen.queryByText("AUDIO")).toBeNull();
+    await tick(11000);
     expect(app.replace).toHaveBeenCalledWith({ name: "player", itemId: 8, startSeconds: 0 });
   });
 

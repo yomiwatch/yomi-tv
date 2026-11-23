@@ -5,7 +5,7 @@ import { createEffect, createMemo, createSignal, on, onCleanup, onMount, Show, t
 import { ApiError } from "../api/errors";
 import { imageUrl } from "../api/images";
 import type { Detail } from "../api/types";
-import { errorText, t } from "../i18n";
+import { errorText, hasKey, t } from "../i18n";
 import { FocusNode, useFocusTree } from "../nav/solid";
 import { platform, type Key } from "../platform";
 import { createHlsEngine } from "../player/hlsAdapter";
@@ -129,6 +129,10 @@ export function Player(props: PlayerProps): JSX.Element {
   const errorCode = () => {
     const s = playback.state();
     return s.kind === "failed" && s.code !== "unauthorized" ? s.code : null;
+  };
+  const sessionLost = () => {
+    const s = playback.state();
+    return s.kind === "failed" && s.code === "unauthorized";
   };
 
   let stopped = false;
@@ -258,7 +262,7 @@ export function Player(props: PlayerProps): JSX.Element {
       const a = currentAudio();
       tree.focus(a !== null && detail()?.audio?.some((x) => x.index === a) ? audioOptionId(a) : AUDIO_PANEL);
     } else {
-      tree.focus("player/settings/quality");
+      tree.focus("player/settings/subtitleSize");
     }
   }
   function closePanel(): void {
@@ -279,8 +283,7 @@ export function Player(props: PlayerProps): JSX.Element {
       if (warned.has(w.code)) continue;
       warned.add(w.code);
       const key = `warnings.${w.code}`;
-      const text = t(key);
-      if (text !== key) lines.push(text); // never the server's own message
+      if (hasKey(key)) lines.push(t(key)); // an unknown code is skipped: never the server's own message
     }
     if (lines.length > 0) toast.show(lines);
   });
@@ -330,17 +333,23 @@ export function Player(props: PlayerProps): JSX.Element {
     }),
   );
   createEffect(() => {
-    if (!showNext() || !autoplay() || kind() === "paused") return;
+    // Paused playback or an open panel (the card is hidden then) pauses the countdown; it resumes where it was.
+    if (!showNext() || !autoplay() || kind() === "paused" || panel()) return;
     const h = setInterval(() => {
       const n = countdown() - 1;
       setCountdown(n);
-      if (n <= 0) playNext();
+      if (n <= 0) {
+        clearInterval(h);
+        playNext();
+      }
     }, 1000);
     onCleanup(() => clearInterval(h));
   });
+  let leaving = false;
   function playNext(): void {
     const n = nextItem();
-    if (!n) return;
+    if (!n || leaving) return;
+    leaving = true;
     stopOnce();
     app.replace({ name: "player", itemId: n.id, startSeconds: 0 });
   }
@@ -390,7 +399,8 @@ export function Player(props: PlayerProps): JSX.Element {
     <div class="player" data-testid="screen-player">
       {video}
       <FocusNode id="player" kind="column" index={0}>
-        <Show when={kind() === "loading"}>
+        {/* also while the app re-checks a lost session (failed: unauthorized): never a black screen */}
+        <Show when={kind() === "loading" || sessionLost()}>
           <Loading />
         </Show>
         <Show when={kind() === "retrying"}>

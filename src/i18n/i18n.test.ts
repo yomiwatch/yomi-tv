@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import en from "./en.json";
 import nl from "./nl.json";
 import { codes } from "./codes.generated";
-import { errorText, t } from "./index";
+import { errorText, hasKey, t } from "./index";
 
 const enCat = en as Record<string, string>;
 const nlCat = nl as Record<string, string>;
@@ -31,6 +31,16 @@ describe("t", () => {
 
   it("fills placeholders", () => {
     expect(t("errors.unknown", { code: "x1" })).toBe("Something went wrong (x1)");
+  });
+});
+
+describe("hasKey", () => {
+  it("tells known keys from unknown ones without warning", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(hasKey("errors.wrong_pin")).toBe(true);
+    expect(hasKey("warnings.nope")).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
   });
 });
 
