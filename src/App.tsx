@@ -57,6 +57,11 @@ function ScreenView(props: { screen: Screen }): JSX.Element {
   switch (s.name) {
     case "home":
       return <Home />;
+    case "movies":
+    case "series":
+    case "favorites":
+    case "search":
+      return <Loading />; // placeholders until the grid and search screens land
     case "detail":
       return <Detail itemId={s.itemId} />;
     case "error":

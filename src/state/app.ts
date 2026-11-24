@@ -8,13 +8,21 @@ import type { Capabilities, Profile, ServerInfo } from "../api/types";
 import { t } from "../i18n";
 import type { Platform } from "../platform";
 
+/** A menu section; sections are siblings on the stack (home, or home plus one section). */
+export type Section = "search" | "home" | "movies" | "series" | "favorites";
+
 export type Screen =
   | { name: "pairing" }
   | { name: "manualAddress" }
   | { name: "profiles" }
   | { name: "pin"; profile: Profile }
   | { name: "home" }
-  | { name: "detail"; itemId: number }
+  | { name: "movies" }
+  | { name: "series" }
+  | { name: "favorites" }
+  | { name: "search" }
+  /** `from`: the section it was opened from, so choosing that section in the menu pops back to it. */
+  | { name: "detail"; itemId: number; from?: Section }
   | { name: "player"; itemId: number; startSeconds: number }
   /** No `retry` for an error a retry can never fix (see FINAL_CODES): the screen shows only Back. */
   | { name: "error"; code: string; retry?: () => void; detail?: string };
@@ -47,6 +55,11 @@ export interface AppState {
   replace(s: Screen): void;
   /** The focus id saved for the top entry (set when a screen above it was opened); returns it once, then null. */
   restoreFocus(): string | null;
+  /**
+   * Switch to a menu section: the stack becomes `[home]` or `[home, section]`. From a detail opened from that
+   * same section, it pops back to the section (its saved focus kept) instead of opening it fresh.
+   */
+  openSection(s: Section): void;
   api(): TvApi | null;
   server(): ServerInfo | null;
   profile(): Profile | null;
@@ -75,6 +88,12 @@ export interface AppState {
   cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T>;
   /** Drops `key` from the cache, so the next cached() loads it again (e.g. "home" after playback). */
   invalidate(key: string): void;
+  /** Browse memory: values that outlive screen changes (a grid's items and place); cleared by setSession and clearPairing. */
+  memory<T>(key: string): { get(): T | undefined; set(v: T): void };
+  /** Marks every memory entry stale (e.g. after playback changed what the grids show). */
+  markStale(): void;
+  isStale(key: string): boolean;
+  clearStale(key: string): void;
 }
 
 interface Entry {
@@ -118,6 +137,7 @@ export function createAppState(deps: AppDeps): AppState {
   let deviceToken: string | null = null;
   let sessionToken: string | null = null;
   let cache = new Map<string, { at: number; value: Promise<unknown> }>();
+  let mem = new Map<string, { value: unknown; stale: boolean }>();
   let startRun = 0;
   let recheck: Promise<void> | null = null;
 
@@ -139,12 +159,14 @@ export function createAppState(deps: AppDeps): AppState {
     sessionToken = null;
     setProfile(null);
     cache = new Map();
+    mem = new Map();
   }
 
   function setSession(p: Profile, token: string): void {
     sessionToken = token;
     setProfile(p);
     cache = new Map();
+    mem = new Map();
   }
 
   function clearPairing(reason?: "unpaired"): void {
@@ -299,6 +321,22 @@ export function createAppState(deps: AppDeps): AppState {
     setEntries(list);
   }
 
+  function openSection(section: Section): void {
+    const list = entries();
+    const home = list.find((en) => en.screen.name === "home") ?? { screen: { name: "home" } as Screen, focusId: null };
+    if (section === "home") {
+      setEntries([home]);
+      return;
+    }
+    const topEntry = list[list.length - 1];
+    const below = list[list.length - 2];
+    if (topEntry.screen.name === "detail" && topEntry.screen.from === section && below && below.screen.name === section) {
+      setEntries(list.slice(0, -1)); // the section entry keeps its saved focus
+      return;
+    }
+    setEntries([home, { screen: { name: section }, focusId: null }]);
+  }
+
   function replace(s: Screen): void {
     if (s.name === "home") {
       go(s);
@@ -344,6 +382,17 @@ export function createAppState(deps: AppDeps): AppState {
     cache.delete(key);
   }
 
+  function memory<T>(key: string): { get(): T | undefined; set(v: T): void } {
+    return {
+      get: () => mem.get(key)?.value as T | undefined,
+      set: (v) => void mem.set(key, { value: v, stale: mem.get(key)?.stale ?? false }),
+    };
+  }
+
+  function markStale(): void {
+    for (const m of mem.values()) m.stale = true;
+  }
+
   return {
     screen: () => top().screen,
     stack: () => entries().map((en) => en.screen),
@@ -364,6 +413,14 @@ export function createAppState(deps: AppDeps): AppState {
     notice,
     cached,
     invalidate,
+    memory,
+    markStale,
+    isStale: (key) => mem.get(key)?.stale ?? false,
+    clearStale: (key) => {
+      const m = mem.get(key);
+      if (m) m.stale = false;
+    },
+    openSection,
   };
 }
 

@@ -1,12 +1,13 @@
-import { Show, type JSX } from "solid-js";
+import { For, Show, type JSX } from "solid-js";
+import type { Section } from "../state/app";
 import { t } from "../i18n";
 import { FocusNode, useFocused } from "../nav/solid";
 import "./ui.css";
 
 export interface MenuRailProps {
-  active: "home";
+  active: Section;
+  onSelect: (s: Section) => void;
   onProfile: () => void;
-  onHome: () => void;
   /** Initial shown in the profile circle. */
   profileName?: string;
   /** CSS colour of the profile circle. */
@@ -30,18 +31,43 @@ function ProfileItem(props: MenuRailProps & { open: () => boolean }): JSX.Elemen
   );
 }
 
-function HomeItem(props: MenuRailProps & { open: () => boolean }): JSX.Element {
-  const focused = useFocused("menu/home");
+const ICONS: Record<Section, () => JSX.Element> = {
+  search: () => (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-4-4" />
+    </>
+  ),
+  home: () => <path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />,
+  movies: () => (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" />
+    </>
+  ),
+  series: () => (
+    <>
+      <rect x="3" y="6" width="18" height="13" rx="2" />
+      <path d="M8 2l4 4 4-4" />
+    </>
+  ),
+  favorites: () => <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />,
+};
+
+const SECTIONS: Section[] = ["search", "home", "movies", "series", "favorites"];
+
+function SectionItem(props: MenuRailProps & { section: Section; open: () => boolean }): JSX.Element {
+  const focused = useFocused(`menu/${props.section}`);
   return (
     <div
       class="menu__item"
-      classList={{ "menu__item--focused": focused(), "menu__item--active": props.active === "home" }}
+      classList={{ "menu__item--focused": focused(), "menu__item--active": props.active === props.section }}
     >
       <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true">
-        <path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />
+        {ICONS[props.section]()}
       </svg>
       <Show when={props.open()}>
-        <span>{t("menu.home")}</span>
+        <span>{t(`menu.${props.section}`)}</span>
       </Show>
     </div>
   );
@@ -58,9 +84,18 @@ export function MenuRail(props: MenuRailProps): JSX.Element {
           <ProfileItem {...props} open={open} />
         </FocusNode>
         <div class="menu__middle">
-          <FocusNode id="menu/home" kind="leaf" index={1} onOk={() => props.onHome()}>
-            <HomeItem {...props} open={open} />
-          </FocusNode>
+          <For each={SECTIONS}>
+            {(section, i) => (
+              <FocusNode id={`menu/${section}`} kind="leaf" index={i() + 1} onOk={() => props.onSelect(section)}>
+                <SectionItem {...props} section={section} open={open} />
+              </FocusNode>
+            )}
+          </For>
+        </div>
+        <div class="menu__app" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24">
+            <path d="M8 5v14l11-7z" fill="#0b0d10" />
+          </svg>
         </div>
       </nav>
     </FocusNode>

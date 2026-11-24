@@ -91,6 +91,7 @@ function fakeApp(detail: Detail = episode) {
     replace: vi.fn<(s: Screen) => void>(),
     handleError: vi.fn(),
     invalidate: vi.fn(),
+    markStale: vi.fn(),
   } as unknown as AppState;
   return { app, item };
 }
@@ -305,11 +306,14 @@ describe("Player", () => {
     expect(invalidate).toHaveBeenCalledWith("home");
     expect(invalidate.mock.invocationCallOrder[0]).toBeLessThan((app.back as unknown as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]);
     expect(invalidate).toHaveBeenCalledTimes(1);
+    const markStale = app.markStale as unknown as ReturnType<typeof vi.fn>;
+    expect(markStale).toHaveBeenCalledTimes(1);
     // and after the final progress PUT, so a Home loaded during it is not kept
     saved();
     await tick(0);
     expect(invalidate).toHaveBeenCalledTimes(2);
     expect(invalidate).toHaveBeenLastCalledWith("home");
+    expect(markStale).toHaveBeenCalledTimes(2);
   });
 
   it("Settings: playback info, speed and autoplay", async () => {

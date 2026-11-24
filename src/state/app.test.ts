@@ -476,3 +476,68 @@ describe("cached", () => {
     expect(app.screen().name).toBe("pairing");
   });
 });
+
+describe("sections and browse memory", () => {
+  async function onHome() {
+    const ctx = setup({ profiles: [anna] });
+    await ctx.app.start();
+    return ctx;
+  }
+
+  it("sections are siblings: [home, section] or [home]", async () => {
+    const { app } = await onHome();
+    app.openSection("movies");
+    expect(names(app.stack())).toEqual(["home", "movies"]);
+    app.openSection("series");
+    expect(names(app.stack())).toEqual(["home", "series"]);
+    app.openSection("home");
+    expect(names(app.stack())).toEqual(["home"]);
+  });
+
+  it("pops from a detail back to its own section, keeping the section's focus", async () => {
+    const { app, setFocus } = await onHome();
+    app.openSection("movies");
+    setFocus("grid/12");
+    app.go({ name: "detail", itemId: 7, from: "movies" });
+    setFocus("detail/play");
+    app.openSection("movies");
+    expect(names(app.stack())).toEqual(["home", "movies"]);
+    expect(app.restoreFocus()).toBe("grid/12");
+  });
+
+  it("opens another section fresh from a detail", async () => {
+    const { app } = await onHome();
+    app.openSection("movies");
+    app.go({ name: "detail", itemId: 7, from: "movies" });
+    app.openSection("favorites");
+    expect(names(app.stack())).toEqual(["home", "favorites"]);
+  });
+
+  it("memory survives go/back and is cleared by setSession and clearPairing", async () => {
+    const { app } = await onHome();
+    const m = app.memory<number>("x");
+    expect(m.get()).toBeUndefined();
+    m.set(1);
+    app.go({ name: "detail", itemId: 7 });
+    app.back();
+    expect(app.memory<number>("x").get()).toBe(1);
+    app.setSession(anna, "s2");
+    expect(app.memory<number>("x").get()).toBeUndefined();
+    app.memory<number>("x").set(2);
+    app.clearPairing();
+    expect(app.memory<number>("x").get()).toBeUndefined();
+  });
+
+  it("markStale flags every entry until clearStale", async () => {
+    const { app } = await onHome();
+    app.memory("x").set(1);
+    app.memory("y").set(1);
+    expect(app.isStale("x")).toBe(false);
+    app.markStale();
+    expect(app.isStale("x")).toBe(true);
+    expect(app.isStale("y")).toBe(true);
+    app.clearStale("x");
+    expect(app.isStale("x")).toBe(false);
+    expect(app.isStale("y")).toBe(true);
+  });
+});

@@ -207,7 +207,7 @@ describe("MenuRail", () => {
     const { container } = render(() => (
       <FocusRoot>
         <FocusNode id="root" kind="row" index={0}>
-          <MenuRail active="home" onProfile={() => {}} onHome={() => {}} />
+          <MenuRail active="home" onProfile={() => {}} onSelect={() => {}} />
           <FocusNode id="content" kind="column" index={1}>
             <FocusNode id="content/a" kind="leaf" index={0} />
           </FocusNode>
@@ -222,5 +222,53 @@ describe("MenuRail", () => {
     expect(rail().classList.contains("menu--open")).toBe(false);
     press("ArrowLeft");
     expect(rail().classList.contains("menu--open")).toBe(true);
+  });
+
+  function mountMenu(active: "home" | "series" = "home", onSelect: (s: string) => void = () => {}) {
+    return render(() => (
+      <FocusRoot>
+        <FocusNode id="root" kind="row" index={0}>
+          <MenuRail active={active} onProfile={() => {}} onSelect={onSelect} />
+          <FocusNode id="content" kind="column" index={1}>
+            <FocusNode id="content/a" kind="leaf" index={0} />
+          </FocusNode>
+        </FocusNode>
+      </FocusRoot>
+    ));
+  }
+
+  it("lists search, home, movies, series, favorites; the active one is marked", async () => {
+    const { container } = mountMenu("series");
+    await flush();
+    const items = [...container.querySelectorAll(".menu__middle .menu__item")];
+    expect(items.map((el) => el.textContent)).toEqual(["Search", "Home", "Movies", "Series", "Favorites"]);
+    expect(items.map((el) => el.classList.contains("menu__item--active"))).toEqual([false, false, false, true, false]);
+  });
+
+  it("goes down from the profile to search and selects with OK", async () => {
+    const onSelect = vi.fn();
+    const { container } = mountMenu("home", onSelect);
+    await flush();
+    await flush();
+    press("ArrowLeft"); // into the menu, on its first leaf
+    press("ArrowUp");
+    expect(container.querySelector(".menu__item--focused")!.classList.contains("menu__profile")).toBe(true);
+    press("ArrowDown");
+    expect(container.querySelector(".menu__item--focused")!.textContent).toBe("Search");
+    press("ArrowDown");
+    press("ArrowDown");
+    press("ArrowDown");
+    expect(container.querySelector(".menu__item--focused")!.textContent).toBe("Series");
+    press("Enter");
+    expect(onSelect).toHaveBeenCalledWith("series");
+  });
+
+  it("shows labels only while the menu has focus", async () => {
+    const { container } = mountMenu();
+    await flush();
+    await flush();
+    expect(container.querySelectorAll(".menu__middle .menu__item span").length).toBe(5);
+    press("ArrowRight");
+    expect(container.querySelectorAll(".menu__middle .menu__item span").length).toBe(0);
   });
 });

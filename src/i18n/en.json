@@ -1,5 +1,9 @@
 {
   "menu.home": "Home",
+  "menu.search": "Search",
+  "menu.movies": "Movies",
+  "menu.series": "Series",
+  "menu.favorites": "Favorites",
   "menu.switchProfile": "Switch profile",
   "menu.label": "Main menu",
   "errors.not_found": "Not found",

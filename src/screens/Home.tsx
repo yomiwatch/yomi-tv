@@ -238,8 +238,9 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
             profileName={profile?.name}
             profileColor={profile ? `var(--profile-${profile.color})` : undefined}
             onProfile={() => app.go({ name: "profiles" })}
-            onHome={() => {
-              tree.focus(heroItem ? HERO_FOCUS : EMPTY_FOCUS);
+            onSelect={(section) => {
+              if (section === "home") tree.focus(heroItem ? HERO_FOCUS : EMPTY_FOCUS);
+              else app.openSection(section);
             }}
           />
         </div>

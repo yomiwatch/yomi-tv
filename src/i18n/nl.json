@@ -1,5 +1,9 @@
 {
   "menu.home": "Start",
+  "menu.search": "Zoeken",
+  "menu.movies": "Films",
+  "menu.series": "Series",
+  "menu.favorites": "Favorieten",
   "menu.switchProfile": "Profiel wisselen",
   "menu.label": "Hoofdmenu",
   "errors.not_found": "Niet gevonden",

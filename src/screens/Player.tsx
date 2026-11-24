@@ -141,7 +141,11 @@ export function Player(props: PlayerProps): JSX.Element {
     stopped = true;
     // Home's rows (Continue watching) change with this playback: not from the cache. Once more after the
     // final progress PUT, so a Home loaded while it was still on its way is not kept either.
-    const done = () => app.invalidate("home");
+    // The browse grids (memory) are marked stale at the same two points.
+    const done = () => {
+      app.invalidate("home");
+      app.markStale();
+    };
     done();
     void playback.stop().then(done, done);
   }
