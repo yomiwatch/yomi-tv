@@ -27,6 +27,8 @@ Checklist for the TV browser now and for DevView later. Items marked (DevView) n
 ## Open checks from the reviews
 
 - [ ] hls.js `startPosition: 0` works on the server's EVENT playlists (playback starts at the beginning, not at the live edge).
+- [ ] Resume a remuxed MKV/MP4 halfway: the timeline, the remaining time and subtitle timing match the picture. The server's `actualStartSeconds` is the title time of fMP4 pts 0; the app assumes hls.js `currentTime` 0 is that same point. If they are off by a few seconds, hls.js rebases to the first sample and the offset must come from the first fragment's start.
+- [ ] Right after a title is added, images come as originals (the WebP variants are made by a background worker); they switch to WebP later without errors.
 - [ ] CORS works on `/api/v1/subtitles/...` (subtitle files load from the app's origin).
 - [x] The server treats `subtitleIndex: null` as "none" when subtitles are remembered as off. Resolved: the server maps a null (or missing) `subtitleIndex` to -1, which means no subtitle, so a remembered "off" is respected (yomi-server `internal/httpapi/tv_play.go`). The app also ignores any subtitle in the answer while subtitles are remembered as off.
 
