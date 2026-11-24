@@ -151,5 +151,19 @@
   "poster.seasons.one": "{count} season",
   "poster.seasons.other": "{count} seasons",
   "poster.movieKind": "Movie",
-  "poster.seriesKind": "Series"
+  "poster.seriesKind": "Series",
+  "browse.movies": "Movies",
+  "browse.series": "Series",
+  "browse.count.movies.one": "{count} movie",
+  "browse.count.movies.other": "{count} movies",
+  "browse.count.series.one": "{count} series",
+  "browse.count.series.other": "{count} series",
+  "browse.allMovies": "All movies",
+  "browse.allSeries": "All series",
+  "browse.unwatched": "Unwatched",
+  "browse.sortRecent": "Sort: recently added",
+  "browse.sortTitle": "Sort: title",
+  "browse.emptyMovies": "No movies yet. Titles appear here after the server has scanned your library.",
+  "browse.emptySeries": "No series yet. Titles appear here after the server has scanned your library.",
+  "browse.emptyUnwatched": "You've watched everything here."
 }

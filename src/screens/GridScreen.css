@@ -1,0 +1,101 @@
+.grid-screen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+/* Clip box from y 46 (the focus ring of a row at y 56 is not cut); x 150 leaves room for the ring at 152. */
+.grid-screen__clip {
+  position: absolute;
+  top: 46px;
+  left: 150px;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+}
+
+/* Heading, pills and grid: one layer, one transform (positions are screen y minus 46, x minus 150). */
+.grid-screen__track {
+  position: absolute;
+  inset: 0;
+  transition: transform var(--dur) var(--ease);
+}
+
+.grid-screen__head {
+  position: absolute;
+  top: 10px; /* y 56 */
+  left: 12px; /* x 162 */
+  right: 96px;
+  display: flex;
+  align-items: baseline;
+  gap: 24px;
+}
+.grid-screen__heading {
+  margin: 0;
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.grid-screen__count {
+  font-size: 24px;
+  color: var(--text-3);
+}
+
+.grid-screen__pills {
+  position: absolute;
+  top: 104px; /* y 150 */
+  left: 12px;
+  display: flex;
+  gap: 16px;
+  white-space: nowrap;
+}
+/* Active pill and focus ring change instantly: no transitions here. */
+.grid-screen__pill {
+  font: inherit;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  border: 0;
+  border-radius: 999px;
+  padding: 12px 26px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+  outline: 5px solid transparent;
+  outline-offset: 5px;
+  cursor: pointer;
+}
+.grid-screen__pill--active {
+  background: #fff;
+  color: var(--bg);
+}
+.grid-screen__pill--focused {
+  outline-color: #fff;
+}
+
+.grid-screen__grid {
+  position: absolute;
+  top: 204px; /* y 250 */
+  left: 12px;
+}
+
+.grid-screen__empty {
+  position: absolute;
+  top: 204px;
+  left: 12px;
+  max-width: 1100px;
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+
+.grid-screen__menu {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.grid-screen__menu > .menu {
+  pointer-events: auto;
+}

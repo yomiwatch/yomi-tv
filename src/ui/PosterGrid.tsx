@@ -11,7 +11,7 @@ export interface PosterGridProps {
   total: number;
   /** Poster data for item `i`; undefined while its page is not loaded (an empty frame, still focusable). */
   data: (i: number) => PosterData | undefined;
-  /** Item the grid is entered at the first time. */
+  /** Item the grid is entered at the first time; afterwards it is entered at the last focused item. */
   startIndex: number;
   onFocusIndex: (i: number) => void;
   onOk: (i: number) => void;
@@ -49,9 +49,9 @@ export function PosterGrid(props: PosterGridProps): JSX.Element {
     return list;
   });
 
-  // The engine counts only mounted leaves, so translate startIndex to a window position; afterwards memory decides.
-  let entered = false;
-  const entry = () => (entered ? NaN : clamp(props.startIndex) - win()[0]);
+  // The engine counts only mounted leaves, so translate the focused index to a window position. Always, not only
+  // the first time: the engine's memory is lost when the remembered poster unmounts (e.g. the list shrank).
+  const entry = () => focusedIndex() - win()[0];
 
   return (
     <FocusNode id={props.id} kind="grid" columns={props.columns} index={props.index} entry={entry}>
@@ -66,7 +66,6 @@ export function PosterGrid(props: PosterGridProps): JSX.Element {
                 kind="leaf"
                 index={cell.i}
                 onFocus={() => {
-                  entered = true;
                   setRawIndex(cell.i);
                   props.onFocusIndex(cell.i);
                 }}

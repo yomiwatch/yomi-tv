@@ -151,5 +151,19 @@
   "poster.seasons.one": "{count} seizoen",
   "poster.seasons.other": "{count} seizoenen",
   "poster.movieKind": "Film",
-  "poster.seriesKind": "Serie"
+  "poster.seriesKind": "Serie",
+  "browse.movies": "Films",
+  "browse.series": "Series",
+  "browse.count.movies.one": "{count} film",
+  "browse.count.movies.other": "{count} films",
+  "browse.count.series.one": "{count} serie",
+  "browse.count.series.other": "{count} series",
+  "browse.allMovies": "Alle films",
+  "browse.allSeries": "Alle series",
+  "browse.unwatched": "Niet gezien",
+  "browse.sortRecent": "Sorteer: laatst toegevoegd",
+  "browse.sortTitle": "Sorteer: titel",
+  "browse.emptyMovies": "Nog geen films. Titels verschijnen hier zodra de server je bibliotheek heeft doorzocht.",
+  "browse.emptySeries": "Nog geen series. Titels verschijnen hier zodra de server je bibliotheek heeft doorzocht.",
+  "browse.emptyUnwatched": "Je hebt hier alles al gezien."
 }

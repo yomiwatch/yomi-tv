@@ -1,4 +1,5 @@
 import { cleanup, render } from "@solidjs/testing-library";
+import { createSignal } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FocusNode, FocusRoot, useFocusTree } from "../nav/solid";
 import type { PosterData } from "./Poster";
@@ -11,9 +12,11 @@ afterEach(cleanup);
 const poster = (i: number): PosterData => ({ key: String(i), title: `Title ${i}`, sub: "2026", poster: `http://x/p${i}.jpg?w=248`, watched: false });
 
 let current: () => string | null = () => null;
+let focusId: (id: string) => void = () => {};
 function Probe() {
   const tree = useFocusTree();
   current = tree.current;
+  focusId = (id) => tree.focus(id);
   return null;
 }
 
@@ -127,6 +130,25 @@ describe("PosterGrid", () => {
     const idx = posters(container).map((p) => Number(p.dataset.index));
     expect(Math.min(...idx)).toBe(492);
     expect(Math.max(...idx)).toBe(515);
+  });
+
+  it("re-enters at the focused index after the list shrank and the engine's memory was cleared", async () => {
+    const [total, setTotal] = createSignal(1000);
+    render(() => (
+      <FocusRoot>
+        <Probe />
+        <FocusNode id="root" kind="column" index={0} entry={() => 1}>
+          <FocusNode id="top" kind="leaf" index={0} />
+          <PosterGrid id="grid" index={1} columns={6} total={total()} data={poster} startIndex={13} onFocusIndex={() => {}} onOk={() => {}} />
+        </FocusNode>
+      </FocusRoot>
+    ));
+    await flush();
+    expect(current()).toBe("grid/13");
+    focusId("top");
+    setTotal(10); // grid/13 unmounts: the grid's memory of it is gone
+    press("ArrowDown");
+    expect(current()).toBe("grid/9");
   });
 
   it("renders an empty, focusable frame for missing data", async () => {
