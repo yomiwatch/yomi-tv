@@ -35,7 +35,7 @@
   position: absolute;
   inset: 0;
   opacity: 1;
-  transition: opacity 250ms ease;
+  transition: opacity var(--dur-long) var(--ease);
 }
 .player__chrome--hidden {
   opacity: 0;
@@ -146,7 +146,7 @@
   margin: -12px 0 0 -12px;
   border-radius: 50%;
   background: #fff;
-  transition: transform 120ms ease;
+  transition: transform var(--dur-short) var(--ease);
 }
 .player__timeline--focused .player__knob {
   transform: scale(1.4);
@@ -375,7 +375,7 @@
   height: 26px;
   border-radius: 50%;
   background: var(--text);
-  transition: transform 150ms ease;
+  transition: transform var(--dur-short) var(--ease);
 }
 .player__switch--on {
   background: var(--amber);

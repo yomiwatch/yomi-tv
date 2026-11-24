@@ -17,4 +17,10 @@
   --profile-coral: #f29b7e;
   --profile-lime: #b9d77e;
   --profile-sand: #d8c8a4;
+
+  --motion-scale: 1;
+  --dur-short: calc(120ms * var(--motion-scale));
+  --dur: calc(180ms * var(--motion-scale));
+  --dur-long: calc(300ms * var(--motion-scale));
+  --ease: ease-out;
 }

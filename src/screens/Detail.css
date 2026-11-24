@@ -34,7 +34,7 @@
   inset: 0;
   background: rgba(11, 13, 16, 0.8);
   opacity: 0;
-  transition: opacity 180ms;
+  transition: opacity var(--dur);
 }
 .detail--rows .detail__dim {
   opacity: 1;
@@ -49,7 +49,7 @@
   display: flex;
   flex-direction: column;
   gap: 22px;
-  transition: opacity 180ms;
+  transition: opacity var(--dur);
 }
 .detail__hero--series {
   top: 280px;
@@ -143,7 +143,7 @@
   left: 162px;
   right: 0;
   opacity: 0.45;
-  transition: transform 180ms ease-out, opacity 180ms;
+  transition: transform var(--dur) var(--ease), opacity var(--dur);
   will-change: transform;
 }
 .detail--rows .detail__rows {
@@ -155,7 +155,7 @@
   gap: 96px;
 }
 .detail__row {
-  transition: opacity 180ms;
+  transition: opacity var(--dur);
 }
 /* Watched episodes: the still at 0.6. */
 .detail__row .block__image:has(> .block__watched) > .block__backdrop {

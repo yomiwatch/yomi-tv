@@ -9,11 +9,14 @@ import { createTvApi } from "./api/tv";
 import { App } from "./App";
 import { browserCapsEnv, detectCapabilities } from "./caps/detect";
 import { platform } from "./platform";
+import { applyMotion } from "./theme/motion";
 
 const deps = {
   platform,
   makeApi: createTvApi,
   detectCaps: () => detectCapabilities(browserCapsEnv()),
 };
+
+applyMotion(platform.storage, location.search, document.documentElement);
 
 render(() => <App deps={deps} />, document.getElementById("root")!);

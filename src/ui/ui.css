@@ -5,7 +5,7 @@
   background: rgba(0, 0, 0, 0.7);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 180ms;
+  transition: opacity var(--dur);
 }
 .menu__dim--on {
   opacity: 1;
@@ -108,7 +108,7 @@
   margin: -12px;
 }
 .row__track {
-  transition: transform 180ms ease-out;
+  transition: transform var(--dur) var(--ease);
   will-change: transform;
 }
 .row__blocks {
@@ -125,7 +125,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  transition: transform 180ms ease-out, opacity 180ms;
+  transition: transform var(--dur) var(--ease), opacity var(--dur);
 }
 .block--wide {
   width: 960px;
