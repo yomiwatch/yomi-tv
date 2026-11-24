@@ -1,5 +1,6 @@
-import { createSignal } from "solid-js";
+import { createSignal, untrack } from "solid-js";
 import { NetworkError } from "../api/errors";
+import { gridWindow } from "../ui/gridLayout";
 import type { Item, ListResult } from "../api/types";
 
 export interface PagedSnapshot {
@@ -35,16 +36,30 @@ export function createPagedList(opts: PagedListOptions): PagedList {
   const [pages, setPages] = createSignal<Record<number, Item[]>>({ ...(opts.initial?.pages ?? {}) });
   let ctrl: AbortController | null = null;
 
-  /** Pages load in order, so the loaded items are the contiguous pages from 0. */
-  const loadedPages = () => {
-    const p = pages();
-    let n = 0;
-    while (p[n]) n++;
-    return n;
-  };
+  let generation = 0;
+  let lastFocus = 0;
+  let disposed = false;
+
+  /** First page missing from the range the grid window plus lookahead needs, or null when all is loaded. */
+  function nextMissing(focusIndex: number): number | null {
+    const t = total();
+    const p = untrack(pages);
+    if (t === null) {
+      const first = Math.floor(focusIndex / pageSize);
+      return p[first] ? null : first;
+    }
+    if (t === 0) return null;
+    const [ws, we] = gridWindow(t, focusIndex, opts.columns);
+    const end = Math.min(t, Math.max(we, focusIndex + 3 * opts.columns));
+    for (let pg = Math.floor(ws / pageSize); pg <= Math.floor((end - 1) / pageSize); pg++) {
+      if (!p[pg]) return pg;
+    }
+    return null;
+  }
 
   function load(page: number): void {
     const c = new AbortController();
+    const gen = generation;
     ctrl = c;
     opts
       .fetch(page * pageSize, pageSize, c.signal)
@@ -53,35 +68,39 @@ export function createPagedList(opts: PagedListOptions): PagedList {
         ctrl = null;
         setTotal(res.total);
         setPages((p) => ({ ...p, [page]: res.items }));
+        ensure(lastFocus);
       })
       .catch((e) => {
         if (c.signal.aborted || isAbort(e)) return;
         ctrl = null;
         opts.onError(e, () => {
-          if (!ctrl) load(page);
+          if (gen === generation && !ctrl && !disposed) load(page);
         });
       });
+  }
+
+  function ensure(focusIndex: number): void {
+    lastFocus = focusIndex;
+    if (ctrl || disposed) return;
+    const next = nextMissing(focusIndex);
+    if (next !== null) load(next);
   }
 
   return {
     total,
     item: (i) => pages()[Math.floor(i / pageSize)]?.[i % pageSize],
-    ensure(focusIndex) {
-      if (ctrl) return;
-      const n = loadedPages();
-      const t = total();
-      const loadedEnd = n * pageSize;
-      if (n > 0 && t !== null && loadedEnd >= t) return;
-      if (n === 0 || focusIndex + 3 * opts.columns - 1 >= loadedEnd) load(n);
-    },
+    ensure,
     reset() {
+      generation++;
       ctrl?.abort();
       ctrl = null;
       setTotal(null);
       setPages({});
     },
-    snapshot: () => ({ total: total(), pages: { ...pages() } }),
+    snapshot: () => untrack(() => ({ total: total(), pages: { ...pages() } })),
     dispose() {
+      disposed = true;
+      generation++;
       ctrl?.abort();
       ctrl = null;
     },

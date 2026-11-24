@@ -105,6 +105,55 @@ describe("createPagedList", () => {
     vi.useRealTimers();
   });
 
+  it("restoring at index 300 loads the pages around focus, not page 0", async () => {
+    vi.useFakeTimers();
+    const { calls, list } = setup();
+    list.ensure(300);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.offset).toBe(300); // page 5
+    calls[0]!.resolve({ total: 1000, items: mk(300, 60) });
+    await vi.advanceTimersByTimeAsync(0);
+    // window rows 49..52 -> items 294..318, lookahead to 318: page 4 (240..299) is missing
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.offset).toBe(240);
+    calls[1]!.resolve({ total: 1000, items: mk(240, 60) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toHaveLength(2);
+    expect(list.item(295)?.id).toBe("i295");
+    expect(list.item(310)?.id).toBe("i310");
+    expect(calls.map((c) => c.offset).every((o) => o >= 240)).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it("covers the grid window range at row 6 (rows 5..8 plus lookahead)", async () => {
+    vi.useFakeTimers();
+    const { calls, list } = setup({ total: 1000, pages: {} });
+    list.ensure(40); // gridWindow -> [30, 54), lookahead 58 -> page 0 only
+    calls[0]!.resolve({ total: 1000, items: mk(0, 60) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toHaveLength(1);
+    expect(list.item(30)?.id).toBe("i30");
+    list.ensure(55); // 55 + 18 = 73 -> needs page 1
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.offset).toBe(60);
+    vi.useRealTimers();
+  });
+
+  it("a stale retry after reset is a no-op", async () => {
+    vi.useFakeTimers();
+    const { calls, onError, list } = setup();
+    list.ensure(0);
+    calls[0]!.reject(new Error("boom"));
+    await vi.advanceTimersByTimeAsync(0);
+    const retry = onError.mock.calls[0]![1] as () => void;
+    list.reset();
+    retry();
+    expect(calls).toHaveLength(1);
+    expect(list.total()).toBeNull();
+    expect(list.item(0)).toBeUndefined();
+    vi.useRealTimers();
+  });
+
   it("restores an initial snapshot without fetching", () => {
     const { fetch, list } = setup({ total: 90, pages: { 0: mk(0, 60) } });
     expect(list.total()).toBe(90);
