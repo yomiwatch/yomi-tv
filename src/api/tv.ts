@@ -1,5 +1,15 @@
 import { joinUrl, request } from "./http";
-import type { Capabilities, Detail, Home, PlayRequest, PlayResponse, ServerInfo } from "./types";
+import type {
+  Capabilities,
+  Detail,
+  Home,
+  Item,
+  ListQuery,
+  ListResult,
+  PlayRequest,
+  PlayResponse,
+  ServerInfo,
+} from "./types";
 
 export interface TokenSource {
   device: () => string | null;
@@ -33,6 +43,27 @@ export function createTvApi(baseUrl: string, tokens: TokenSource) {
       request<void>(base, "/api/v1/capabilities", { method: "PUT", body: caps, token: asDevice() }),
     home: () => request<Home>(base, "/api/v1/home", { token: asSession() }),
     item: (id: number) => request<Detail>(base, `/api/v1/items/${id}`, { token: asSession() }),
+    items: (q: ListQuery, signal?: AbortSignal) => {
+      const params = new URLSearchParams({
+        kind: q.kind,
+        filter: q.filter,
+        sort: q.sort,
+        offset: String(q.offset),
+        limit: String(q.limit),
+      });
+      return request<ListResult>(base, `/api/v1/items?${params}`, { token: asSession(), signal });
+    },
+    // encodeURIComponent, not URLSearchParams: a space must be %20, not "+"
+    search: (q: string, signal?: AbortSignal) =>
+      request<{ items: Item[] }>(base, `/api/v1/search?q=${encodeURIComponent(q)}`, {
+        token: asSession(),
+        signal,
+      }),
+    favorites: () => request<{ items: Item[] }>(base, "/api/v1/favorites", { token: asSession() }),
+    addFavorite: (id: number) =>
+      request<void>(base, `/api/v1/favorites/${id}`, { method: "PUT", token: asSession() }),
+    removeFavorite: (id: number) =>
+      request<void>(base, `/api/v1/favorites/${id}`, { method: "DELETE", token: asSession() }),
     putProgress: (itemId: number, positionS: number, durationS: number, sessionId?: string) =>
       request<void>(base, `/api/v1/progress/${itemId}`, {
         method: "PUT",

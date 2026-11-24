@@ -128,6 +128,51 @@ describe("tv api", () => {
     expect(header(calls[0], "Authorization")).toBe("Bearer SES");
   });
 
+  it("items builds the list query with the session token", async () => {
+    respond = async () => json({ total: 0, items: [] });
+    const api = createTvApi(BASE, tokens);
+    await api.items({ kind: "movie", filter: "unwatched", sort: "title", offset: 60, limit: 60 });
+    expect(calls[0].url).toBe(`${BASE}/api/v1/items?kind=movie&filter=unwatched&sort=title&offset=60&limit=60`);
+    expect(header(calls[0], "Authorization")).toBe("Bearer SES");
+  });
+
+  it("items rejects with an aborted NetworkError when the signal fires", async () => {
+    respond = (_u, init) =>
+      new Promise((_res, rej) => {
+        init.signal!.addEventListener("abort", () => rej(new DOMException("aborted", "AbortError")));
+      });
+    const api = createTvApi(BASE, tokens);
+    const ctrl = new AbortController();
+    const p = rejected(api.items({ kind: "series", filter: "all", sort: "recent", offset: 0, limit: 60 }, ctrl.signal));
+    ctrl.abort();
+    const e = (await p) as unknown as NetworkError;
+    expect(e).toBeInstanceOf(NetworkError);
+    expect(e.aborted).toBe(true);
+  });
+
+  it("search encodes the query", async () => {
+    respond = async () => json({ items: [] });
+    const api = createTvApi(BASE, tokens);
+    await api.search("the odyssey");
+    expect(calls[0].url).toBe(`${BASE}/api/v1/search?q=the%20odyssey`);
+    expect(header(calls[0], "Authorization")).toBe("Bearer SES");
+  });
+
+  it("favorites lists, adds and removes", async () => {
+    const api = createTvApi(BASE, tokens);
+    respond = async () => json({ items: [] });
+    expect(await api.favorites()).toEqual({ items: [] });
+    expect(calls[0].url).toBe(`${BASE}/api/v1/favorites`);
+    respond = async () => new Response(null, { status: 204 });
+    await expect(api.addFavorite(7)).resolves.toBeUndefined();
+    await expect(api.removeFavorite(7)).resolves.toBeUndefined();
+    expect(calls[1].url).toBe(`${BASE}/api/v1/favorites/7`);
+    expect(calls[1].init.method).toBe("PUT");
+    expect(calls[2].url).toBe(`${BASE}/api/v1/favorites/7`);
+    expect(calls[2].init.method).toBe("DELETE");
+    expect(header(calls[2], "Authorization")).toBe("Bearer SES");
+  });
+
   it("play sends null for automatic audio", async () => {
     const api = createTvApi(BASE, tokens);
     await api.play({ itemId: 7, startSeconds: 0, audioIndex: null, subtitleIndex: null });

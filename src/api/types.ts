@@ -64,6 +64,19 @@ export interface Detail extends Item {
   nextEpisode?: Item;
 }
 
+export interface ListQuery {
+  kind: "movie" | "series";
+  filter: "all" | "unwatched";
+  sort: "recent" | "title";
+  offset: number;
+  limit: number;
+}
+
+export interface ListResult {
+  total: number;
+  items: Item[];
+}
+
 export interface Home {
   continueWatching: Item[];
   recentlyAdded: Item[];
