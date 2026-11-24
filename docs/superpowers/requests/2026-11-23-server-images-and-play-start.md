@@ -1,7 +1,7 @@
 # Request for yomi-server: resized WebP images and the real start time of a stream
 
-From: the TV app (yomi-app), plan 1 — see
-[yomi-app/docs/superpowers/specs/2026-11-23-tv-app-core-design.md](../specs/2026-11-23-tv-app-core-design.md),
+From: the TV app (yomi-tv, formerly yomi-app), plan 1 — see
+[yomi-tv/docs/superpowers/specs/2026-11-23-tv-app-core-design.md](../specs/2026-11-23-tv-app-core-design.md),
 section "Server changes this plan needs". Only the TV API is affected.
 
 ## 1. Resized images, stored as WebP
