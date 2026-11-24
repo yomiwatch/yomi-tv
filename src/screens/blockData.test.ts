@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Item } from "../api/types";
 import { minutesLeft, toBlock } from "./blockData";
+import { posterData } from "./posterData";
 
 const api = { absolute: (p: string) => `http://s${p}` };
 
@@ -80,5 +81,49 @@ describe("toBlock", () => {
   it("recent series: Series · year, or just the kind without a year", () => {
     expect(toBlock(item({ kind: "series", title: "MobLand", year: 2025 }), "recent", api).line2).toBe("Series · 2025");
     expect(toBlock(item({ kind: "series", title: "MobLand" }), "recent", api).line2).toBe("Series");
+  });
+});
+
+describe("posterData", () => {
+  const images = { poster: "/img/p", backdrop: "", logo: "", still: "" };
+
+  it("movie: the year as sub, Movie · year with the kind", () => {
+    const m = item({ id: 3, title: "Dune", year: 2026, images });
+    expect(posterData(m, api, false).sub).toBe("2026");
+    expect(posterData(m, api, true).sub).toBe("Movie · 2026");
+    const d = posterData(m, api, false);
+    expect(d.key).toBe("3");
+    expect(d.title).toBe("Dune");
+    expect(d.poster).toBe("http://s/img/p?w=248");
+  });
+
+  it("series: the season count as sub, Series · N seasons with the kind", () => {
+    expect(posterData(item({ kind: "series", seasonCount: 1 }), api, false).sub).toBe("1 season");
+    expect(posterData(item({ kind: "series", seasonCount: 2 }), api, false).sub).toBe("2 seasons");
+    expect(posterData(item({ kind: "series", seasonCount: 2 }), api, true).sub).toBe("Series · 2 seasons");
+  });
+
+  it("no poster path: null", () => {
+    expect(posterData(item({}), api, false).poster).toBeNull();
+  });
+
+  it("movie: watched from progress; progress only while not watched", () => {
+    const part = posterData(item({ progress: { positionS: 300, durationS: 1200, watched: false } }), api, false);
+    expect(part.watched).toBe(false);
+    expect(part.progress).toBeCloseTo(0.25);
+    const done = posterData(item({ progress: { positionS: 1190, durationS: 1200, watched: true } }), api, false);
+    expect(done.watched).toBe(true);
+    expect(done.progress).toBeUndefined();
+    expect(posterData(item({}), api, false).watched).toBe(false);
+    expect(posterData(item({}), api, false).progress).toBeUndefined();
+  });
+
+  it("series: watched when every episode is watched, never with zero episodes", () => {
+    const s = (watchedCount: number, episodeCount: number) =>
+      posterData(item({ kind: "series", seasonCount: 1, watchedCount, episodeCount }), api, false);
+    expect(s(10, 10).watched).toBe(true);
+    expect(s(9, 10).watched).toBe(false);
+    expect(s(0, 0).watched).toBe(false);
+    expect(s(10, 10).progress).toBeUndefined();
   });
 });

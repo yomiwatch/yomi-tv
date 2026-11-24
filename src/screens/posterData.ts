@@ -1,0 +1,31 @@
+// Item → PosterData for the poster grids (Movies, Series, Favorites, Search).
+import { imageUrl } from "../api/images";
+import type { TvApi } from "../api/tv";
+import type { Item } from "../api/types";
+import { t } from "../i18n";
+import type { PosterData } from "../ui/Poster";
+
+/** `withKind` prefixes the sub line with Movie / Series (lists that mix both). */
+export function posterData(item: Item, api: Pick<TvApi, "absolute">, withKind: boolean): PosterData {
+  const movie = item.kind === "movie";
+  const detail = movie
+    ? item.year
+      ? String(item.year)
+      : ""
+    : item.seasonCount
+      ? t("poster.seasons", { count: item.seasonCount })
+      : "";
+  const kind = withKind ? t(movie ? "poster.movieKind" : "poster.seriesKind") : "";
+  const sub = kind && detail ? `${kind} · ${detail}` : kind || detail;
+  const p = item.progress;
+  const episodes = item.episodeCount ?? 0;
+  const watched = movie ? !!p?.watched : episodes > 0 && item.watchedCount === episodes;
+  return {
+    key: String(item.id),
+    title: item.title,
+    sub,
+    poster: imageUrl(api, item.images.poster, 248),
+    watched,
+    progress: movie && p && !p.watched && p.durationS > 0 ? p.positionS / p.durationS : undefined,
+  };
+}

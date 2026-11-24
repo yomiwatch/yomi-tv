@@ -147,5 +147,9 @@
   "player.next.countdown": "Begint over {n} s",
   "warnings.subtitle_track_missing": "Deze ondertitels zijn niet beschikbaar. Je kijkt zonder ondertitels",
   "warnings.dolby_vision_without_hdr10": "Deze video gebruikt Dolby Vision, dat deze tv niet ondersteunt. De kleuren kunnen afwijken",
-  "detail.seasonFailed": "Dit seizoen kon niet worden geladen. Kies het om het opnieuw te proberen"
+  "detail.seasonFailed": "Dit seizoen kon niet worden geladen. Kies het om het opnieuw te proberen",
+  "poster.seasons.one": "{count} seizoen",
+  "poster.seasons.other": "{count} seizoenen",
+  "poster.movieKind": "Film",
+  "poster.seriesKind": "Serie"
 }
