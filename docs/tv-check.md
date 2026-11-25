@@ -5,6 +5,7 @@ Checklist for the TV browser now and for DevView later. Items marked (DevView) n
 ## Basics
 
 - [ ] The app loads from the test URL.
+- [ ] The whole screen is visible, nothing cut off, at any viewport. Note per TV what the browser reports (`innerWidth` × `innerHeight`, `devicePixelRatio`): the app is laid out at 1920×1080 and scaled to fit (`src/theme/stage.ts`), with black bars when the aspect ratio is not 16:9.
 - [ ] Capabilities are sent: `GET /admin/api/v1/devices` shows them for this device.
 - [ ] Pairing via code works.
 - [ ] Profile selection and PIN entry with the digit keys work.

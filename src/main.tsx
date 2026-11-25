@@ -10,6 +10,7 @@ import { App } from "./App";
 import { browserCapsEnv, detectCapabilities } from "./caps/detect";
 import { platform } from "./platform";
 import { applyMotion } from "./theme/motion";
+import { applyStage } from "./theme/stage";
 
 const deps = {
   platform,
@@ -19,4 +20,6 @@ const deps = {
 
 applyMotion(platform.storage, location.search, document.documentElement);
 
-render(() => <App deps={deps} />, document.getElementById("root")!);
+const root = document.getElementById("root")!;
+applyStage(root, window);
+render(() => <App deps={deps} />, root);
