@@ -126,6 +126,27 @@ describe("Favorites", () => {
     expect(f.favorites).toHaveBeenCalledTimes(1);
   });
 
+  it("filters and sorts once per change, not on every poster read or key press", async () => {
+    const many = Array.from({ length: 40 }, (_, i) => item(i + 1, `T${(i * 7) % 40}`, i % 2 ? "series" : "movie"));
+    const f = fakeApp(many);
+    f.mem.set("favorites", { kind: "all", sort: "title", items: many, index: 0 } satisfies FavoritesMemory);
+    const compare = vi.spyOn(String.prototype, "localeCompare");
+    try {
+      mount(f);
+      await flush();
+      const afterMount = compare.mock.calls.length;
+      expect(afterMount).toBeGreaterThan(0);
+      expect(afterMount).toBeLessThan(400); // one sort of 40 titles
+      press("ArrowRight");
+      press("ArrowDown");
+      press("ArrowDown");
+      press("ArrowLeft");
+      expect(compare.mock.calls.length).toBe(afterMount);
+    } finally {
+      compare.mockRestore();
+    }
+  });
+
   it("OK on a poster opens the detail page", async () => {
     const f = fakeApp();
     mount(f);

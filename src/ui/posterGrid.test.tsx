@@ -67,6 +67,20 @@ describe("PosterGrid", () => {
     expect(Math.max(...idx)).toBe(77);
   });
 
+  it("reads a cell's data once per mount, not once per binding or key press", async () => {
+    const data = vi.fn((i: number) => poster(i));
+    const { container } = mount(1000, { data });
+    await flush();
+    expect(posters(container)).toHaveLength(18);
+    expect(data).toHaveBeenCalledTimes(18);
+    press("ArrowRight"); // same window: nothing read again
+    press("ArrowRight");
+    expect(data).toHaveBeenCalledTimes(18);
+    press("ArrowDown"); // the window grows by one row: only those cells are read
+    expect(posters(container)).toHaveLength(24);
+    expect(data).toHaveBeenCalledTimes(24);
+  });
+
   it("places poster i with a transform from posterXY", async () => {
     const { container } = mount(1000);
     await flush();

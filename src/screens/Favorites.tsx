@@ -1,6 +1,6 @@
 // Favorites: all favorites are fetched at once; the kind filter and sort are applied in the app.
 // Same layout as Movies/Series (GridScreen); the screen state lives in browse memory.
-import { createEffect, createSignal, on, onCleanup, onMount, Show, untrack, type JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, on, onCleanup, onMount, Show, untrack, type JSX } from "solid-js";
 import type { Item } from "../api/types";
 import { lang, t } from "../i18n";
 import { useFocusTree } from "../nav/solid";
@@ -46,7 +46,7 @@ export function Favorites(): JSX.Element {
   // Bumped on a pill change: remounts the grid so it is entered at index 0 of the new list.
   const [generation, setGeneration] = createSignal(0);
 
-  const shown = () => filterFavorites(all() ?? [], kind(), sort());
+  const shown = createMemo(() => filterFavorites(all() ?? [], kind(), sort()));
   const lastOf = (n: number, i: number) => Math.max(0, Math.min(i, n - 1));
 
   const save = () =>

@@ -60,6 +60,8 @@ export function PosterGrid(props: PosterGridProps): JSX.Element {
           {(cell) => {
             const leafId = `${props.id}/${cell.i}`;
             const xy = posterXY(cell.i, props.columns);
+            // Once per cell and change: Poster reads its data in several bindings.
+            const data = createMemo(() => props.data(cell.i));
             return (
               <FocusNode
                 id={leafId}
@@ -72,7 +74,7 @@ export function PosterGrid(props: PosterGridProps): JSX.Element {
                 onOk={() => props.onOk(cell.i)}
               >
                 <div class="poster-grid__cell" data-index={cell.i} style={{ transform: `translate(${xy.x}px, ${xy.y}px)` }}>
-                  <GridPoster leafId={leafId} i={cell.i} columns={props.columns} focusRow={focusRow} data={props.data(cell.i)} />
+                  <GridPoster leafId={leafId} i={cell.i} columns={props.columns} focusRow={focusRow} data={data()} />
                 </div>
               </FocusNode>
             );
