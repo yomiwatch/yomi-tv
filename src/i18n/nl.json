@@ -165,5 +165,13 @@
   "browse.sortTitle": "Sorteer: titel",
   "browse.emptyMovies": "Nog geen films. Titels verschijnen hier zodra de server je bibliotheek heeft doorzocht.",
   "browse.emptySeries": "Nog geen series. Titels verschijnen hier zodra de server je bibliotheek heeft doorzocht.",
-  "browse.emptyUnwatched": "Je hebt hier alles al gezien."
+  "browse.emptyUnwatched": "Je hebt hier alles al gezien.",
+  "favorites.title": "Favorieten",
+  "favorites.count.one": "{count} titel",
+  "favorites.count.other": "{count} titels",
+  "favorites.all": "Alles",
+  "favorites.movies": "Films",
+  "favorites.series": "Series",
+  "favorites.empty": "Nog geen favorieten",
+  "favorites.emptyHint": "Voeg titels toe met het hartje op de pagina van een titel."
 }

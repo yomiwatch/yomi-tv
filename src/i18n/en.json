@@ -165,5 +165,13 @@
   "browse.sortTitle": "Sort: title",
   "browse.emptyMovies": "No movies yet. Titles appear here after the server has scanned your library.",
   "browse.emptySeries": "No series yet. Titles appear here after the server has scanned your library.",
-  "browse.emptyUnwatched": "You've watched everything here."
+  "browse.emptyUnwatched": "You've watched everything here.",
+  "favorites.title": "Favorites",
+  "favorites.count.one": "{count} title",
+  "favorites.count.other": "{count} titles",
+  "favorites.all": "All",
+  "favorites.movies": "Movies",
+  "favorites.series": "Series",
+  "favorites.empty": "No favorites yet",
+  "favorites.emptyHint": "Add titles with the heart on a title's page."
 }

@@ -25,7 +25,7 @@ export interface GridScreenProps {
   /** Row of the focused poster: the content moves up so it sits at y 56. */
   focusRow: () => number;
   /** Shown in place of the grid when set (an empty list). */
-  empty?: string;
+  empty?: JSX.Element;
 }
 
 /** Grid top and focused-row top on screen (canvas: Overzicht). */

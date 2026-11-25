@@ -10,6 +10,7 @@ import { Pin } from "./screens/Pin";
 import type { PlayerProps } from "./screens/Player";
 import { Profiles } from "./screens/Profiles";
 import { Browse } from "./screens/Browse";
+import { Favorites } from "./screens/Favorites";
 import { Detail } from "./screens/Detail";
 import { Home } from "./screens/Home";
 import { AppContext, createAppState, useApp, type AppDeps, type Screen } from "./state/app";
@@ -63,8 +64,9 @@ function ScreenView(props: { screen: Screen }): JSX.Element {
     case "series":
       return <Browse kind="series" />;
     case "favorites":
+      return <Favorites />;
     case "search":
-      return <Loading />; // placeholders until the grid and search screens land
+      return <Loading />; // placeholder until the search screen lands
     case "detail":
       return <Detail itemId={s.itemId} />;
     case "error":
