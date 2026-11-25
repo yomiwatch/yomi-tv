@@ -176,6 +176,8 @@
   "favorites.series": "Series",
   "favorites.empty": "Nog geen favorieten",
   "favorites.emptyHint": "Voeg titels toe met het hartje op de pagina van een titel.",
+  "favorites.emptyKind.movie": "Je hebt geen films bij je favorieten.",
+  "favorites.emptyKind.series": "Je hebt geen series bij je favorieten.",
   "search.placeholder": "Zoek films en series",
   "search.recent": "Recent toegevoegd",
   "search.results.one": "{count} resultaat",

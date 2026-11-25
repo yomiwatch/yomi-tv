@@ -176,6 +176,8 @@
   "favorites.series": "Series",
   "favorites.empty": "No favorites yet",
   "favorites.emptyHint": "Add titles with the heart on a title's page.",
+  "favorites.emptyKind.movie": "No movies in your favorites.",
+  "favorites.emptyKind.series": "No series in your favorites.",
   "search.placeholder": "Search movies and series",
   "search.recent": "Recently added",
   "search.results.one": "{count} result",

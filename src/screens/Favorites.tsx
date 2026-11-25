@@ -118,14 +118,20 @@ export function Favorites(): JSX.Element {
   ];
 
   const count = () => (all() === null ? "" : t("favorites.count", { count: shown().length }));
-  const empty = (): JSX.Element =>
-    all() !== null && shown().length === 0 ? (
+  const empty = (): JSX.Element => {
+    const items = all();
+    if (items === null || shown().length > 0) return undefined;
+    const k = kind();
+    // Favorites of the other kind exist: say this kind has none (the heart hint is for no favorites at all).
+    if (items.length > 0 && k !== "all") return t(`favorites.emptyKind.${k}`);
+    return (
       <>
         <span>{t("favorites.empty")}</span>
         <br />
         <span>{t("favorites.emptyHint")}</span>
       </>
-    ) : undefined;
+    );
+  };
 
   return (
     <GridScreen

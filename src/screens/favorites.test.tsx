@@ -224,6 +224,28 @@ describe("Favorites", () => {
     expect(current()).toBe("pills/all");
   });
 
+  it("a kind with no favorites says so; the add-with-the-heart text is only for no favorites at all", async () => {
+    const f = fakeApp([item(1, "Zulu"), item(3, "Mike")]);
+    const { container } = mount(f);
+    await flush();
+    press("ArrowUp");
+    press("ArrowRight");
+    press("ArrowRight"); // Series
+    press("Enter");
+    expect(screen.getByText(t("favorites.emptyKind.series"))).toBeTruthy();
+    expect(screen.queryByText(t("favorites.empty"))).toBeNull();
+    expect(screen.queryByText(t("favorites.emptyHint"))).toBeNull();
+    expect(container.querySelector(".poster-grid__cell")).toBeNull();
+    cleanup();
+    const g = fakeApp([item(2, "Alpha", "series")]);
+    g.mem.set("favorites", { kind: "movie", sort: "recent", items: [item(2, "Alpha", "series")], index: 0 } satisfies FavoritesMemory);
+    mount(g);
+    await flush();
+    expect(screen.getByText(t("favorites.emptyKind.movie"))).toBeTruthy();
+    expect(t("favorites.emptyKind.movie")).toBe("No movies in your favorites.");
+    expect(t("favorites.emptyKind.series")).toBe("No series in your favorites.");
+  });
+
   it("a failed load goes to handleLoadError with a retry that reopens Favorites", async () => {
     const f = fakeApp();
     const err = new Error("x");
