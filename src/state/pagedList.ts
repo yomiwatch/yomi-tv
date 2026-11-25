@@ -1,4 +1,4 @@
-import { createSignal, untrack } from "solid-js";
+import { batch, createSignal, untrack } from "solid-js";
 import { NetworkError } from "../api/errors";
 import { gridWindow } from "../ui/gridLayout";
 import type { Item, ListResult } from "../api/types";
@@ -12,6 +12,8 @@ export interface PagedSnapshot {
 export interface PagedList {
   total(): number | null;
   item(i: number): Item | undefined;
+  /** False while a stale snapshot is shown and no fresh page has landed yet. */
+  fresh(): boolean;
   ensure(focusIndex: number): void;
   reset(): void;
   snapshot(): PagedSnapshot;
@@ -24,6 +26,11 @@ export interface PagedListOptions {
   columns: number;
   onError: (e: unknown, retry: () => void) => void;
   initial?: PagedSnapshot;
+  /**
+   * The initial snapshot is out of date: its pages are shown at once but fetched again around the focus, and
+   * replaced as they land. Old pages the focus no longer needs are dropped once the window is fresh.
+   */
+  stale?: boolean;
 }
 
 function isAbort(e: unknown): boolean {
@@ -35,6 +42,9 @@ export function createPagedList(opts: PagedListOptions): PagedList {
   const [total, setTotal] = createSignal<number | null>(opts.initial?.total ?? null);
   const [pages, setPages] = createSignal<Record<number, Item[]>>({ ...(opts.initial?.pages ?? {}) });
   let ctrl: AbortController | null = null;
+  // Pages from a stale snapshot that have not been fetched again.
+  const old = new Set<number>(opts.stale ? Object.keys(opts.initial?.pages ?? {}).map(Number) : []);
+  const [fresh, setFresh] = createSignal(old.size === 0);
 
   let generation = 0;
   let lastFocus = 0;
@@ -46,13 +56,13 @@ export function createPagedList(opts: PagedListOptions): PagedList {
     const p = untrack(pages);
     if (t === null) {
       const first = Math.floor(focusIndex / pageSize);
-      return p[first] ? null : first;
+      return p[first] && !old.has(first) ? null : first;
     }
     if (t === 0) return null;
     const [ws, we] = gridWindow(t, focusIndex, opts.columns);
     const end = Math.min(t, Math.max(we, focusIndex + 3 * opts.columns));
     for (let pg = Math.floor(ws / pageSize); pg <= Math.floor((end - 1) / pageSize); pg++) {
-      if (!p[pg]) return pg;
+      if (!p[pg] || old.has(pg)) return pg;
     }
     return null;
   }
@@ -66,8 +76,12 @@ export function createPagedList(opts: PagedListOptions): PagedList {
       .then((res) => {
         if (c.signal.aborted) return;
         ctrl = null;
-        setTotal(res.total);
-        setPages((p) => ({ ...p, [page]: res.items }));
+        old.delete(page);
+        batch(() => {
+          setTotal(res.total);
+          setPages((p) => ({ ...p, [page]: res.items }));
+          setFresh(true);
+        });
         ensure(lastFocus);
       })
       .catch((e) => {
@@ -84,20 +98,41 @@ export function createPagedList(opts: PagedListOptions): PagedList {
     if (ctrl || disposed) return;
     const next = nextMissing(focusIndex);
     if (next !== null) load(next);
+    else if (old.size > 0 && untrack(fresh)) dropOld();
+  }
+
+  /** The window is fresh: stale pages outside it go, so they are neither shown nor saved. */
+  function dropOld(): void {
+    const drop = [...old];
+    old.clear();
+    setPages((p) => {
+      const next = { ...p };
+      for (const pg of drop) delete next[pg];
+      return next;
+    });
   }
 
   return {
     total,
     item: (i) => pages()[Math.floor(i / pageSize)]?.[i % pageSize],
+    fresh,
     ensure,
     reset() {
       generation++;
       ctrl?.abort();
       ctrl = null;
+      old.clear();
       setTotal(null);
       setPages({});
+      setFresh(true);
     },
-    snapshot: () => untrack(() => ({ total: total(), pages: { ...pages() } })),
+    // Once fresh pages are in, stale ones still on screen are left out: the next visit fetches them again.
+    snapshot: () =>
+      untrack(() => {
+        const p = { ...pages() };
+        if (fresh()) for (const pg of old) delete p[pg];
+        return { total: total(), pages: p };
+      }),
     dispose() {
       disposed = true;
       generation++;

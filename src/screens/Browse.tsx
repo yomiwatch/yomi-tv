@@ -32,11 +32,12 @@ export function Browse(props: { kind: "movie" | "series" }): JSX.Element {
   const api = app.api()!;
 
   const saved = mem.get();
-  // Stale (after playback or a favorite change): keep filter, sort and index, but fetch the pages again.
+  // Stale (after playback or a favorite change): the saved posters, filter, sort and index come back at once,
+  // and the pages around the index are fetched again and replace the old ones as they land.
   let restoring = !!saved && app.isStale(key);
   const [filter, setFilter] = createSignal<Filter>(saved?.filter ?? "all");
   const [sort, setSort] = createSignal<Sort>(saved?.sort ?? "recent");
-  const initial = saved && !restoring ? saved.snapshot : undefined;
+  const initial = saved?.snapshot;
   const lastOf = (total: number | null | undefined, i: number) => (total == null ? i : Math.max(0, Math.min(i, total - 1)));
   const [index, setIndex] = createSignal(lastOf(initial?.total, saved?.index ?? 0));
   // Bumped on a filter/sort change: remounts the grid so it is entered at index 0 of the new list.
@@ -47,6 +48,7 @@ export function Browse(props: { kind: "movie" | "series" }): JSX.Element {
   const list: PagedList = createPagedList({
     columns: COLUMNS,
     initial,
+    stale: restoring,
     fetch: (offset, limit, signal) => api.items({ kind, filter: untrack(filter), sort: untrack(sort), offset, limit }, signal),
     onError: (e) => {
       // Nothing to show yet: the screen's own load failed.
@@ -69,11 +71,12 @@ export function Browse(props: { kind: "movie" | "series" }): JSX.Element {
 
   // The first answer after a stale restore: the list may have shrunk past the saved index.
   createEffect(
-    on(list.total, (total) => {
-      if (!restoring || total === null) return;
+    on(list.fresh, (fresh) => {
+      if (!restoring || !fresh) return;
       restoring = false;
+      const total = untrack(list.total) ?? 0;
       const i = lastOf(total, index());
-      if (i !== index()) {
+      if (i !== index() || total === 0) {
         setIndex(i);
         save();
         if (!tree.current()?.startsWith("menu")) tree.focus(total > 0 ? `grid/${i}` : "pills");

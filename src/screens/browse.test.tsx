@@ -7,6 +7,7 @@ import { t } from "../i18n";
 import { FocusRoot, useFocusTree } from "../nav/solid";
 import { AppContext, type AppState } from "../state/app";
 import type { PagedSnapshot } from "../state/pagedList";
+import { gridOffset } from "../ui/gridLayout";
 import { Browse } from "./Browse";
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -83,6 +84,12 @@ function mount(f: ReturnType<typeof fakeApp>, kind: "movie" | "series" = "movie"
 
 const query = (q: Partial<ListQuery>): ListQuery => ({ kind: "movie", filter: "all", sort: "recent", offset: 0, limit: 60, ...q });
 const lastQuery = (f: ReturnType<typeof fakeApp>) => f.items.mock.calls[f.items.mock.calls.length - 1][0];
+const focusedTitle = (c: HTMLElement) => c.querySelector(".poster--focused .poster__title")?.textContent;
+/** A server with `total` titles minus the one with `id` (ids 1000 + original index). */
+function withoutId(id: number, total: number, q: ListQuery): ListResult {
+  const all = page(total, query({ ...q, offset: 0, limit: total })).items.filter((it) => it.id !== id);
+  return { total: all.length, items: all.slice(q.offset, q.offset + q.limit) };
+}
 const pill = (c: HTMLElement, id: string) => c.querySelector<HTMLElement>(`.grid-screen__pill[data-pill="${id}"]`)!;
 
 function snapshotOf(total: number, upTo: number): PagedSnapshot {
@@ -204,19 +211,59 @@ describe("Browse", () => {
     expect(f.items.mock.calls[0][0]).toEqual(query({ filter: "unwatched", offset: 60 }));
     await flush();
     expect(current()).toBe("grid/64");
+    expect(focusedTitle(container)).toBe("Title 1064");
     expect(f.app.clearStale).toHaveBeenCalledWith("browse:movie");
     expect(container.querySelector(".grid-screen__count")!.textContent).toBe("65 movies");
   });
 
   it("stale memory: the finished title is gone and focus stays on the same index (its successor)", async () => {
-    const f = fakeApp({ total: () => 99 });
+    // Under Unwatched the server no longer returns 1020 (just finished).
+    const f = fakeApp({ items: async (q) => withoutId(1020, 100, q) });
     f.mem.set("browse:movie", { filter: "unwatched", sort: "recent", snapshot: snapshotOf(100, 100), index: 20 } satisfies Memory);
     f.stale.add("browse:movie");
-    mount(f);
+    const { container } = mount(f);
     expect(f.items.mock.calls[0][0]).toEqual(query({ filter: "unwatched", offset: 0 }));
     await flush();
     expect(current()).toBe("grid/20");
+    expect(focusedTitle(container)).toBe("Title 1021");
+    expect(container.querySelector(".grid-screen__count")!.textContent).toBe("99 movies");
     expect(f.app.clearStale).toHaveBeenCalledWith("browse:movie");
+  });
+
+  it("stale memory: shows the saved posters and focuses the saved poster before the server answers", async () => {
+    let answer: (r: ListResult) => void = () => {};
+    const f = fakeApp({ items: () => new Promise<ListResult>((r) => (answer = r)) });
+    f.mem.set("browse:movie", { filter: "unwatched", sort: "recent", snapshot: snapshotOf(100, 100), index: 20 } satisfies Memory);
+    f.stale.add("browse:movie");
+    const { container } = mount(f);
+    await flush();
+    expect(current()).toBe("grid/20");
+    expect(focusedTitle(container)).toBe("Title 1020");
+    expect(container.querySelector(".grid-screen__count")!.textContent).toBe("100 movies");
+    expect(container.querySelector<HTMLElement>(".grid-screen__track")!.style.transform).toBe(`translateY(${gridOffset(3, 250, 56)}px)`); // row 3 at y 56
+    // a key press before the answer moves within the grid, not on a pill
+    press("ArrowRight");
+    expect(current()).toBe("grid/21");
+    expect(f.app.clearStale).not.toHaveBeenCalled();
+    answer(withoutId(1020, 100, query({ filter: "unwatched", offset: 0 })));
+    await flush();
+    expect(current()).toBe("grid/21");
+    expect(focusedTitle(container)).toBe("Title 1022");
+    expect(container.querySelector(".grid-screen__count")!.textContent).toBe("99 movies");
+    expect(f.app.clearStale).toHaveBeenCalledWith("browse:movie");
+    // the stale page 1 is not saved as current
+    expect(Object.keys((f.mem.get("browse:movie") as Memory).snapshot.pages)).toEqual(["0"]);
+  });
+
+  it("stale memory: an empty answer shows the empty text and moves focus to the pills", async () => {
+    const f = fakeApp({ total: () => 0 });
+    f.mem.set("browse:movie", { filter: "unwatched", sort: "recent", snapshot: snapshotOf(100, 100), index: 0 } satisfies Memory);
+    f.stale.add("browse:movie");
+    const { container } = mount(f);
+    await flush();
+    expect(container.querySelector(".poster-grid__cell")).toBeNull();
+    expect(screen.getByText(t("browse.emptyUnwatched"))).toBeTruthy();
+    expect(current()).toBe("pills/all");
   });
 
   it("empty library and empty Unwatched show their messages", async () => {

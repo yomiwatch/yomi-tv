@@ -9,14 +9,14 @@ const mk = (offset: number, n: number): Item[] =>
 
 interface Call { offset: number; limit: number; signal: AbortSignal; resolve: (r: ListResult) => void; reject: (e: unknown) => void }
 
-function setup(initial?: Parameters<typeof createPagedList>[0]["initial"]) {
+function setup(initial?: Parameters<typeof createPagedList>[0]["initial"], stale?: boolean) {
   const calls: Call[] = [];
   const onError = vi.fn();
   const fetch = vi.fn(
     (offset: number, limit: number, signal: AbortSignal) =>
       new Promise<ListResult>((resolve, reject) => calls.push({ offset, limit, signal, resolve, reject })),
   );
-  const list = createRoot(() => createPagedList({ fetch, columns: 6, onError, initial }));
+  const list = createRoot(() => createPagedList({ fetch, columns: 6, onError, initial, stale }));
   return { calls, onError, fetch, list };
 }
 
@@ -160,5 +160,48 @@ describe("createPagedList", () => {
     expect(list.item(3)?.id).toBe("i3");
     expect(fetch).not.toHaveBeenCalled();
     expect(list.snapshot().pages[0]).toHaveLength(60);
+  });
+
+  it("stale snapshot: shows the old pages at once, re-fetches the pages around focus and replaces them", async () => {
+    vi.useFakeTimers();
+    const { calls, list } = setup({ total: 100, pages: { 0: mk(0, 60), 1: mk(60, 40) } }, true);
+    expect(list.total()).toBe(100);
+    expect(list.item(20)?.id).toBe("i20");
+    expect(list.fresh()).toBe(false);
+    list.ensure(20);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.offset).toBe(0); // page 0 is present but stale
+    // before the answer the old snapshot is still what is saved
+    expect(Object.keys(list.snapshot().pages)).toEqual(["0", "1"]);
+    calls[0]!.resolve({ total: 99, items: mk(1000, 60) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(list.fresh()).toBe(true);
+    expect(list.total()).toBe(99);
+    expect(list.item(20)?.id).toBe("i1020");
+    // the window around 20 needs only page 0: the stale page 1 is dropped, not shown or saved
+    expect(calls).toHaveLength(1);
+    expect(list.item(70)).toBeUndefined();
+    expect(Object.keys(list.snapshot().pages)).toEqual(["0"]);
+    list.ensure(55);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.offset).toBe(60);
+    vi.useRealTimers();
+  });
+
+  it("stale snapshot: keeps a stale neighbour on screen until its fresh page lands", async () => {
+    vi.useFakeTimers();
+    const { calls, list } = setup({ total: 100, pages: { 0: mk(0, 60), 1: mk(60, 40) } }, true);
+    list.ensure(58); // window rows 8..11 -> pages 0 and 1
+    expect(calls[0]!.offset).toBe(0);
+    calls[0]!.resolve({ total: 100, items: mk(1000, 60) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(list.item(62)?.id).toBe("i62"); // old, still shown
+    expect(Object.keys(list.snapshot().pages)).toEqual(["0"]); // but not saved as fresh
+    expect(calls[1]!.offset).toBe(60);
+    calls[1]!.resolve({ total: 100, items: mk(1060, 40) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(list.item(62)?.id).toBe("i1062");
+    expect(Object.keys(list.snapshot().pages)).toEqual(["0", "1"]);
+    vi.useRealTimers();
   });
 });

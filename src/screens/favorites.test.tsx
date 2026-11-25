@@ -82,6 +82,7 @@ function mount(f: ReturnType<typeof fakeApp>) {
   ));
 }
 const pill = (c: HTMLElement, id: string) => c.querySelector<HTMLElement>(`.grid-screen__pill[data-pill="${id}"]`)!;
+const focusedTitle = (c: HTMLElement) => c.querySelector(".poster--focused .poster__title")?.textContent;
 const titles = (c: HTMLElement) => [...c.querySelectorAll(".poster-grid__cell")].map((e) => e.textContent);
 
 describe("Favorites", () => {
@@ -169,6 +170,30 @@ describe("Favorites", () => {
     expect(f.app.clearStale).toHaveBeenCalledWith("favorites");
   });
 
+  it("stale memory: shows the saved posters and focuses the saved index before the answer, then swaps and clamps", async () => {
+    const f = fakeApp();
+    let answer: (items: Item[]) => void = () => {};
+    f.favorites.mockImplementationOnce(() => new Promise((r) => (answer = (items) => r({ items }))));
+    f.mem.set("favorites", { kind: "all", sort: "recent", items: ITEMS, index: 2 } satisfies FavoritesMemory);
+    f.stale.add("favorites");
+    const { container } = mount(f);
+    await flush();
+    expect(current()).toBe("grid/2");
+    expect(focusedTitle(container)).toBe("Mike");
+    expect(container.querySelector(".grid-screen__count")!.textContent).toBe("4 titles");
+    // a key press before the answer moves within the grid
+    press("ArrowRight");
+    expect(current()).toBe("grid/3");
+    expect(f.app.clearStale).not.toHaveBeenCalled();
+    answer([item(1, "Zulu"), item(3, "Mike")]); // Alpha and Bravo were removed
+    await flush();
+    expect(current()).toBe("grid/1");
+    expect(focusedTitle(container)).toBe("Mike");
+    expect(container.querySelector(".grid-screen__count")!.textContent).toBe("2 titles");
+    expect(f.app.clearStale).toHaveBeenCalledWith("favorites");
+    expect((f.mem.get("favorites") as FavoritesMemory).items.map((i) => i.id)).toEqual([1, 3]);
+  });
+
   it("empty → message and hint, focus on the pills", async () => {
     const f = fakeApp([]);
     mount(f);
@@ -188,6 +213,18 @@ describe("Favorites", () => {
     expect(f.app.handleLoadError.mock.calls[0][0]).toBe(err);
     (f.app.handleLoadError.mock.calls[0] as unknown as [unknown, () => void])[1]();
     expect(f.app.replace).toHaveBeenCalledWith({ name: "favorites" });
+  });
+
+  it("a failed refresh of a stale list keeps the saved list and goes through handleError", async () => {
+    const f = fakeApp();
+    f.favorites.mockRejectedValueOnce(new Error("x"));
+    f.mem.set("favorites", { kind: "all", sort: "recent", items: ITEMS, index: 1 } satisfies FavoritesMemory);
+    f.stale.add("favorites");
+    const { container } = mount(f);
+    await flush();
+    expect(f.app.handleError).toHaveBeenCalledTimes(1);
+    expect(f.app.handleLoadError).not.toHaveBeenCalled();
+    expect(focusedTitle(container)).toBe("Alpha");
   });
 
   it("menu: the open section only closes the menu", async () => {

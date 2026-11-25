@@ -36,11 +36,12 @@ export function Favorites(): JSX.Element {
   const mem = app.memory<FavoritesMemory>(KEY);
 
   const saved = mem.get();
-  // Stale (a heart was toggled or something was played): keep kind, sort and index, but fetch again.
+  // Stale (a heart was toggled or something was played): the saved list, kind, sort and index show at once
+  // while the list is fetched again; the answer replaces it and the index is clamped.
   let restoring = !!saved && app.isStale(KEY);
   const [kind, setKind] = createSignal<Kind>(saved?.kind ?? "all");
   const [sort, setSort] = createSignal<Sort>(saved?.sort ?? "recent");
-  const [all, setAll] = createSignal<Item[] | null>(saved && !restoring ? saved.items : null);
+  const [all, setAll] = createSignal<Item[] | null>(saved?.items ?? null);
   const [index, setIndex] = createSignal(saved?.index ?? 0);
   // Bumped on a pill change: remounts the grid so it is entered at index 0 of the new list.
   const [generation, setGeneration] = createSignal(0);
@@ -59,25 +60,33 @@ export function Favorites(): JSX.Element {
     if (!tree.current()?.startsWith("menu")) tree.focus(n > 0 ? `grid/${i}` : "pills");
   };
 
-  if (all() === null) {
+  if (all() === null || restoring) {
     const ctl = new AbortController();
     onCleanup(() => ctl.abort());
+    const shownBefore = all() !== null;
     api
       .favorites()
       .then(({ items }) => {
         if (ctl.signal.aborted) return;
         setAll(items);
         const n = shown().length;
-        setIndex(lastOf(n, index()));
+        const i = lastOf(n, index());
+        const moved = i !== index();
+        setIndex(i);
         if (restoring) {
           restoring = false;
           app.clearStale(KEY);
         }
         save();
-        focusContent(n, index());
+        // Focus is already in the grid when the saved list was shown; move it only if its poster is gone.
+        if (!shownBefore || moved || n === 0) focusContent(n, i);
       })
       .catch((e) => {
-        if (!ctl.signal.aborted) app.handleLoadError(e, () => app.replace({ name: "favorites" }));
+        if (ctl.signal.aborted) return;
+        const reopen = () => app.replace({ name: "favorites" });
+        // With the saved list on screen the failure is not the screen's own load: it stays, with the error shown.
+        if (shownBefore) app.handleError(e, reopen);
+        else app.handleLoadError(e, reopen);
       });
   }
 
