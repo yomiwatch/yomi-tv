@@ -10,6 +10,10 @@ export interface ButtonProps {
   variant?: "primary" | "secondary";
   /** Focus ring (white 5 px, 5 px offset). Off for the primary button in heroes. Default true. */
   ring?: boolean;
+  /** Round icon button (72 px); give it a `label`. */
+  round?: boolean;
+  /** Accessible name, for a button without text. */
+  label?: string;
   onOk?: () => void;
   onFocus?: () => void;
   children?: JSX.Element;
@@ -31,7 +35,8 @@ function ButtonView(props: ButtonProps): JSX.Element {
       type="button"
       tabIndex={-1}
       class={`btn btn--${props.variant ?? "primary"}`}
-      classList={{ "btn--focused": focused(), "btn--ring": props.ring !== false }}
+      classList={{ "btn--focused": focused(), "btn--ring": props.ring !== false, "btn--round": !!props.round }}
+      aria-label={props.label}
       onClick={() => props.onOk?.()}
     >
       {props.children}

@@ -68,7 +68,7 @@ function ScreenView(props: { screen: Screen }): JSX.Element {
     case "search":
       return <Loading />; // placeholder until the search screen lands
     case "detail":
-      return <Detail itemId={s.itemId} />;
+      return <Detail itemId={s.itemId} from={s.from} />;
     case "error":
       return <ErrorScreen code={s.code} detail={s.detail} onRetry={s.retry} onBack={() => app.back()} />;
     case "manualAddress":

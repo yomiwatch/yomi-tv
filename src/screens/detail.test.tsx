@@ -4,10 +4,11 @@ import { ApiError, NetworkError } from "../api/errors";
 import type { TvApi } from "../api/tv";
 import type { Detail as DetailData, Home as HomeData } from "../api/types";
 import { App } from "../App";
-import { t } from "../i18n";
+import { errorText, t } from "../i18n";
 import { FocusRoot } from "../nav/solid";
 import type { KeyValueStore, Platform } from "../platform";
-import { AppContext, type AppState } from "../state/app";
+import { AppContext, type AppState, type Section } from "../state/app";
+import { TOAST_MS } from "../ui/Toast";
 import { Detail } from "./Detail";
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -93,6 +94,8 @@ function fakeApp(items: Record<number, DetailData>, opts: { restore?: string | n
       return d;
     }),
     home: vi.fn(async () => opts.home ?? homeData),
+    addFavorite: vi.fn(async (_id: number) => undefined as void),
+    removeFavorite: vi.fn(async (_id: number) => undefined as void),
     absolute: (p: string) => `http://s${p}`,
   };
   const app = {
@@ -104,6 +107,8 @@ function fakeApp(items: Record<number, DetailData>, opts: { restore?: string | n
     handleError: vi.fn(),
     restoreFocus: vi.fn(() => opts.restore ?? null),
     cached: (_k: string, _ttl: number, load: () => Promise<unknown>) => load(),
+    openSection: vi.fn(),
+    markStale: vi.fn(),
   };
   return { app, api };
 }
@@ -111,13 +116,13 @@ function fakeApp(items: Record<number, DetailData>, opts: { restore?: string | n
 function mount(
   itemId: number,
   items: Record<number, DetailData>,
-  opts: { restore?: string | null; home?: HomeData } = {},
+  opts: { restore?: string | null; home?: HomeData; from?: Section } = {},
 ) {
   const { app, api } = fakeApp(items, opts);
   const r = render(() => (
     <FocusRoot>
       <AppContext.Provider value={app as unknown as AppState}>
-        <Detail itemId={itemId} />
+        <Detail itemId={itemId} from={opts.from} />
       </AppContext.Provider>
     </FocusRoot>
   ));
@@ -126,7 +131,7 @@ function mount(
 
 const wide = (c: HTMLElement) => c.querySelector(".block--wide")?.getAttribute("data-key");
 const buttons = (c: HTMLElement) =>
-  Array.from(c.querySelectorAll(".detail__hero button")).map((b) => b.textContent?.trim());
+  Array.from(c.querySelectorAll(".detail__hero button:not(.btn--round)")).map((b) => b.textContent?.trim());
 const focusedButton = (c: HTMLElement) => c.querySelector(".detail__hero .btn--focused")?.textContent?.trim();
 
 describe("Detail · movie", () => {
@@ -592,5 +597,203 @@ describe("Detail · errors", () => {
     press("Enter");
     await flush();
     expect(container.querySelector(".home")).not.toBeNull();
+  });
+});
+
+const menuOpen = (c: HTMLElement) => c.querySelector(".menu")!.classList.contains("menu--open");
+const focusedMenu = (c: HTMLElement) => c.querySelector(".menu__item--focused");
+const heart = (c: HTMLElement) => c.querySelector<HTMLButtonElement>(".detail__hero button.btn--round")!;
+const heartOn = (c: HTMLElement) => heart(c).querySelector(".detail__heart--on") !== null;
+/** Opens the menu from the hero and moves to `label` (from the top: the menu remembers its place). */
+function menuTo(c: HTMLElement, label: string): void {
+  press("ArrowLeft");
+  for (let i = 0; i < 8; i++) press("ArrowUp");
+  for (let i = 0; i < 8 && focusedMenu(c)?.textContent !== label; i++) press("ArrowDown");
+  expect(focusedMenu(c)?.textContent).toBe(label);
+}
+
+describe("Detail · menu bar", () => {
+  it("left from the hero's first button opens the menu; right goes back to the hero", async () => {
+    const { container } = mount(1, { 1: base(1) });
+    await flush();
+    expect(menuOpen(container)).toBe(false);
+    press("ArrowLeft");
+    expect(menuOpen(container)).toBe(true);
+    expect(focusedMenu(container)).not.toBeNull();
+    expect(focusedButton(container)).toBeUndefined();
+    press("ArrowRight");
+    expect(menuOpen(container)).toBe(false);
+    expect(focusedButton(container)).toBe("Play");
+  });
+
+  it("left from a row's first block opens the menu", async () => {
+    const { container } = mount(1, { 1: base(1) });
+    await flush();
+    press("ArrowDown");
+    press("ArrowLeft");
+    expect(menuOpen(container)).toBe(true);
+  });
+
+  it("the section it was opened from is active (Home when unknown)", async () => {
+    const { container } = mount(1, { 1: base(1) }, { from: "movies" });
+    await flush();
+    press("ArrowLeft");
+    expect(container.querySelector(".menu__item--active")!.textContent).toBe(t("menu.movies"));
+    cleanup();
+    const r = mount(1, { 1: base(1) });
+    await flush();
+    press("ArrowLeft");
+    expect(r.container.querySelector(".menu__item--active")!.textContent).toBe(t("menu.home"));
+  });
+
+  it("OK on a section opens it; Home opens Home", async () => {
+    const { container, app } = mount(1, { 1: base(1) }, { from: "movies" });
+    await flush();
+    menuTo(container, t("menu.movies"));
+    press("Enter");
+    expect(app.openSection).toHaveBeenLastCalledWith("movies");
+    press("Escape");
+    menuTo(container, t("menu.home"));
+    press("Enter");
+    expect(app.openSection).toHaveBeenLastCalledWith("home");
+    expect(app.go).not.toHaveBeenCalled();
+  });
+
+  it("Back with focus in the menu returns focus to the hero, not leaving the page", async () => {
+    const { container, app } = mount(1, { 1: base(1, { progress: movieProgress }) });
+    await flush();
+    press("ArrowRight"); // Play from start
+    press("ArrowLeft");
+    press("ArrowLeft");
+    expect(menuOpen(container)).toBe(true);
+    press("Escape");
+    expect(menuOpen(container)).toBe(false);
+    expect(focusedButton(container)).toBe("Continue watching");
+    expect(app.back).not.toHaveBeenCalled();
+    press("Escape");
+    expect(app.back).toHaveBeenCalledTimes(1);
+  });
+
+  it("Back from the menu entered from the rows step returns to the hero", async () => {
+    const { container, app } = mount(1, { 1: base(1) });
+    await flush();
+    press("ArrowDown");
+    press("ArrowLeft");
+    press("Escape");
+    expect(container.querySelector(".detail--rows")).toBeNull();
+    expect(focusedButton(container)).toBe("Play");
+    expect(app.back).not.toHaveBeenCalled();
+  });
+});
+
+describe("Detail · favorite heart", () => {
+  it("after the play buttons; outline when off, filled when on, with an aria label", async () => {
+    const { container } = mount(1, { 1: base(1, { progress: movieProgress }) });
+    await flush();
+    const all = Array.from(container.querySelectorAll(".detail__hero button"));
+    expect(all.length).toBe(3);
+    expect(all[2]).toBe(heart(container));
+    expect(heartOn(container)).toBe(false);
+    expect(heart(container).getAttribute("aria-label")).toBe(t("detail.favoriteAdd"));
+    cleanup();
+    const r = mount(1, { 1: base(1, { favorite: true }) });
+    await flush();
+    expect(heartOn(r.container)).toBe(true);
+    expect(heart(r.container).getAttribute("aria-label")).toBe(t("detail.favoriteRemove"));
+  });
+
+  it("OK flips it at once, calls removeFavorite, then markStale", async () => {
+    const { container, api, app } = mount(1, { 1: base(1, { favorite: true }) });
+    await flush();
+    press("ArrowRight");
+    expect(heart(container).classList.contains("btn--focused")).toBe(true);
+    press("Enter");
+    expect(heartOn(container)).toBe(false);
+    expect(api.removeFavorite).toHaveBeenCalledWith(1);
+    expect(api.addFavorite).not.toHaveBeenCalled();
+    expect(app.markStale).not.toHaveBeenCalled();
+    await flush();
+    expect(app.markStale).toHaveBeenCalledTimes(1);
+    press("Enter");
+    expect(heartOn(container)).toBe(true);
+    expect(api.addFavorite).toHaveBeenCalledWith(1);
+    await flush();
+    expect(app.markStale).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores OK while a toggle is in flight", async () => {
+    const { container, api } = mount(1, { 1: base(1) });
+    await flush();
+    let release: () => void = () => {};
+    api.addFavorite.mockImplementation(() => new Promise<void>((r) => (release = r)));
+    press("ArrowRight");
+    press("Enter");
+    press("Enter");
+    expect(api.addFavorite).toHaveBeenCalledTimes(1);
+    expect(api.removeFavorite).not.toHaveBeenCalled();
+    expect(heartOn(container)).toBe(true);
+    release();
+    await flush();
+    press("Enter");
+    expect(api.removeFavorite).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed toggle flips back and shows the error in a toast for TOAST_MS", async () => {
+    const { container, api, app } = mount(1, { 1: base(1) });
+    await flush();
+    api.addFavorite.mockRejectedValue(new ApiError(500, "internal_error"));
+    vi.useFakeTimers();
+    try {
+      press("ArrowRight");
+      press("Enter");
+      expect(heartOn(container)).toBe(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(heartOn(container)).toBe(false);
+      expect(container.querySelector(".toast")!.textContent).toBe(errorText("internal_error"));
+      expect(app.markStale).not.toHaveBeenCalled();
+      expect(app.handleError).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(TOAST_MS - 1);
+      expect(container.querySelector(".toast")).not.toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(container.querySelector(".toast")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a network failure shows the network error", async () => {
+    const { container, api } = mount(1, { 1: base(1, { favorite: true }) });
+    await flush();
+    api.removeFavorite.mockRejectedValue(new NetworkError());
+    press("ArrowRight");
+    press("Enter");
+    await flush();
+    expect(heartOn(container)).toBe(true);
+    expect(container.querySelector(".toast")!.textContent).toBe(t("errors.network"));
+  });
+
+  it("a 401 goes to the app's error handling, no toast", async () => {
+    const { container, api, app } = mount(1, { 1: base(1) });
+    await flush();
+    const err = new ApiError(401, "unauthorized");
+    api.addFavorite.mockRejectedValue(err);
+    press("ArrowRight");
+    press("Enter");
+    await flush();
+    expect(app.handleError).toHaveBeenCalledWith(err, expect.any(Function));
+    expect(container.querySelector(".toast")).toBeNull();
+    expect(heartOn(container)).toBe(false);
+  });
+
+  it("an opened episode toggles its series", async () => {
+    const data = seriesData({ favorite: true });
+    const { container, api } = mount(402, data);
+    await flush();
+    await flush();
+    expect(heartOn(container)).toBe(true);
+    press("ArrowRight");
+    press("ArrowRight");
+    press("Enter");
+    expect(api.removeFavorite).toHaveBeenCalledWith(100);
   });
 });

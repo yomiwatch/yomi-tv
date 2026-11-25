@@ -12,23 +12,26 @@ import {
   type JSX,
   type Setter,
 } from "solid-js";
-import { ApiError } from "../api/errors";
+import { ApiError, isUnauthorized } from "../api/errors";
 import { imageUrl } from "../api/images";
 import type { TvApi } from "../api/tv";
 import type { Detail as DetailData, Item, Progress } from "../api/types";
-import { t } from "../i18n";
+import { errorText, t } from "../i18n";
 import { FocusNode, useFocused, useFocusTree } from "../nav/solid";
 import { onKey } from "../platform";
-import { useApp } from "../state/app";
+import { useApp, type Section } from "../state/app";
 import { Button } from "../ui/Button";
 import type { BlockData } from "../ui/Block";
 import { Loading } from "../ui/Loading";
+import { MenuRail } from "../ui/MenuRail";
 import { Row } from "../ui/Row";
+import { createToast, Toast } from "../ui/Toast";
 import { backdropPath, displayTitle, episodeTitle, minutesLeft, toBlock } from "./blockData";
 import "./Detail.css";
 
 const HOME_TTL_MS = 60000; // same cache entry as the Home screen
 const PRIMARY = "hero/primary";
+const FAVORITE = "hero/favorite";
 /** Rows column top in the hero step (a dimmed sliver under the hero) and the rows step. */
 const ROWS_TOP_HERO_MOVIE = 960;
 const ROWS_TOP_HERO_SERIES = 930;
@@ -127,7 +130,7 @@ export function episodeBlock(ep: Item, api: Pick<TvApi, "absolute">): BlockData 
  * Movie or series detail. An episode or season id shows its series (loaded in place, the stack entry keeps the
  * opened id); an episode id also makes its season row enter at that episode.
  */
-export function Detail(props: { itemId: number }): JSX.Element {
+export function Detail(props: { itemId: number; from?: Section }): JSX.Element {
   const app = useApp();
   const [data, setData] = createSignal<Loaded | null>(null);
   let alive = true;
@@ -174,7 +177,9 @@ export function Detail(props: { itemId: number }): JSX.Element {
   return (
     <div class="detail-screen">
       <Show when={data()} fallback={<Loading />}>
-        {(d) => <DetailView data={d()} api={tv!} retry={retry} setBack={(fn) => (onBack = fn)} />}
+        {(d) => (
+          <DetailView data={d()} api={tv!} from={props.from} retry={retry} setBack={(fn) => (onBack = fn)} />
+        )}
       </Show>
     </div>
   );
@@ -183,6 +188,8 @@ export function Detail(props: { itemId: number }): JSX.Element {
 function DetailView(props: {
   data: Loaded;
   api: TvApi;
+  /** The menu section the page was opened from (active in the menu). */
+  from?: Section;
   retry: () => void;
   setBack: (fn: () => void) => void;
 }): JSX.Element {
@@ -371,8 +378,32 @@ function DetailView(props: {
     }
   }
 
+  // Favorite heart (the series' own flag when an episode or season was opened): optimistic, one toggle at a time.
+  const [favorite, setFavorite] = createSignal(item.favorite);
+  const toast = createToast();
+  let toggling = false;
+  async function toggleFavorite(): Promise<void> {
+    if (toggling) return;
+    toggling = true;
+    const on = !favorite();
+    setFavorite(on);
+    try {
+      await (on ? api.addFavorite(item.id) : api.removeFavorite(item.id));
+      app.markStale(); // the grids (Favorites first) show it changed
+    } catch (e) {
+      if (!alive) return;
+      setFavorite(!on);
+      if (isUnauthorized(e)) app.handleError(e, props.retry);
+      else toast.show([e instanceof ApiError ? errorText(e.code) : t("errors.network")]);
+    } finally {
+      toggling = false;
+    }
+  }
+
   props.setBack(() => {
-    if (step() === "rows") tree.focus(PRIMARY);
+    const cur = tree.current();
+    if (cur !== null && cur.startsWith("menu")) tree.focus(PRIMARY); // close the menu: back to the hero
+    else if (step() === "rows") tree.focus(PRIMARY);
     else app.back();
   });
 
@@ -389,6 +420,7 @@ function DetailView(props: {
     setRowPos(ri);
     setStep("rows");
   };
+  const profile = app.profile();
 
   return (
     <div class="detail" classList={{ "detail--rows": step() === "rows" }}>
@@ -396,37 +428,50 @@ function DetailView(props: {
       <div class="detail__shade-left" />
       <div class="detail__shade-bottom" />
       <div class="detail__dim" />
-      <FocusNode id="detail" kind="column" index={0} entry={() => (step() === "rows" ? 1 : 0)}>
-        <FocusNode
-          id="hero"
-          kind="row"
-          index={0}
-          onFocus={() => {
-            cancelBg();
-            setStep("hero");
-          }}
-        >
-          <Hero item={item} api={api} buttons={buttons} />
-        </FocusNode>
-        <div class="detail__rows" style={{ transform: rowsTransform() }}>
-          <div class="detail__rowlist">
-            <FocusNode id="rows" kind="column" index={1} entry={rowPos}>
-              <For each={rows()}>
-                {(m, ri) => (
-                  <div class="detail__row" style={{ opacity: rowOpacity(ri()) }}>
-                    <RowView
-                      model={m}
-                      index={ri()}
-                      onFocusRow={() => enterRows(ri())}
-                      onFocusItem={(it) => showBg(m.bg?.(it) ?? null)}
-                    />
-                  </div>
-                )}
-              </For>
-            </FocusNode>
+      <FocusNode id="detail-root" kind="row" index={0}>
+        <FocusNode id="detail" kind="column" index={1} entry={() => (step() === "rows" ? 1 : 0)}>
+          <FocusNode
+            id="hero"
+            kind="row"
+            index={0}
+            onFocus={() => {
+              cancelBg();
+              setStep("hero");
+            }}
+          >
+            <Hero item={item} api={api} buttons={buttons} favorite={favorite()} onFavorite={toggleFavorite} />
+          </FocusNode>
+          <div class="detail__rows" style={{ transform: rowsTransform() }}>
+            <div class="detail__rowlist">
+              <FocusNode id="rows" kind="column" index={1} entry={rowPos}>
+                <For each={rows()}>
+                  {(m, ri) => (
+                    <div class="detail__row" style={{ opacity: rowOpacity(ri()) }}>
+                      <RowView
+                        model={m}
+                        index={ri()}
+                        onFocusRow={() => enterRows(ri())}
+                        onFocusItem={(it) => showBg(m.bg?.(it) ?? null)}
+                      />
+                    </div>
+                  )}
+                </For>
+              </FocusNode>
+            </div>
           </div>
+        </FocusNode>
+        {/* Last in the DOM and lifted: the rail and its dim cover the rows and the hero. */}
+        <div class="detail__menu">
+          <MenuRail
+            active={props.from ?? "home"}
+            profileName={profile?.name}
+            profileColor={profile ? `var(--profile-${profile.color})` : undefined}
+            onProfile={() => app.go({ name: "profiles" })}
+            onSelect={(section) => app.openSection(section)}
+          />
         </div>
       </FocusNode>
+      <Toast lines={toast.lines()} />
     </div>
   );
 }
@@ -585,7 +630,13 @@ function PlaceholderRow(props: {
   );
 }
 
-function Hero(props: { item: DetailData; api: TvApi; buttons: HeroButton[] }): JSX.Element {
+function Hero(props: {
+  item: DetailData;
+  api: TvApi;
+  buttons: HeroButton[];
+  favorite: boolean;
+  onFavorite: () => void;
+}): JSX.Element {
   const item = props.item;
   const isSeries = item.kind === "series";
   const logo = imageUrl(props.api, item.images.logo, 640);
@@ -648,6 +699,27 @@ function Hero(props: { item: DetailData; api: TvApi; buttons: HeroButton[] }): J
             </Button>
           )}
         </For>
+        <Button
+          id={FAVORITE}
+          index={props.buttons.length}
+          variant="secondary"
+          round
+          label={t(props.favorite ? "detail.favoriteRemove" : "detail.favoriteAdd")}
+          onOk={props.onFavorite}
+        >
+          <svg
+            class="detail__heart"
+            classList={{ "detail__heart--on": props.favorite }}
+            width="32"
+            height="32"
+            viewBox="0 0 24 24"
+            stroke-width="2"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
+          </svg>
+        </Button>
       </div>
     </div>
   );
