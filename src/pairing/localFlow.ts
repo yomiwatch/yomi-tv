@@ -3,6 +3,7 @@
 // through `onState`.
 import { ApiError, NetworkError } from "../api/errors";
 import type { TvApi } from "../api/tv";
+import { newPairingSecret, type PairingSecret } from "./secret";
 
 export type LocalState =
   | { kind: "idle" }
@@ -19,6 +20,8 @@ export interface LocalFlowDeps {
   now?: () => number;
   /** Called after every state change. */
   onState?: (s: LocalState) => void;
+  /** Makes the per-code pairing secret; defaults to `newPairingSecret`. */
+  newSecret?: () => Promise<PairingSecret>;
 }
 
 export interface LocalFlow {
@@ -52,6 +55,7 @@ export function validateAddress(input: string, allowHttp: boolean): string | nul
 
 export function createLocalFlow(deps: LocalFlowDeps): LocalFlow {
   const now = deps.now ?? Date.now;
+  const newSecret = deps.newSecret ?? newPairingSecret;
   let state: LocalState = { kind: "idle" };
   let cancel: (() => void) | null = null;
   /** Bumped by every connect/stop; results of older runs are dropped. */
@@ -72,24 +76,27 @@ export function createLocalFlow(deps: LocalFlowDeps): LocalFlow {
 
   async function requestCode(my: number, baseUrl: string) {
     try {
-      const r = await deps.makeTvApi(baseUrl).requestCode(deps.deviceName);
+      // a new secret for every code; it stays in this closure and is sent only to exchange it
+      const { secret, secretHash } = await newSecret();
+      if (my !== run) return;
+      const r = await deps.makeTvApi(baseUrl).requestCode(deps.deviceName, secretHash);
       if (my !== run) return;
       const parsed = Date.parse(r.expiresAt);
       // an unreadable expiry counts as the usual 10 minutes, then the code is renewed
       const expiresAt = Number.isNaN(parsed) ? now() + DEFAULT_TTL_MS : parsed;
       set({ kind: "waiting", code: r.code, expiresAt });
-      later(() => void exchange(my, baseUrl, r.code, expiresAt), POLL_MS);
+      later(() => void exchange(my, baseUrl, r.code, secret, expiresAt), POLL_MS);
     } catch (e) {
       if (my !== run) return;
       set({ kind: "error", code: errorCode(e) });
     }
   }
 
-  async function exchange(my: number, baseUrl: string, code: string, expiresAt: number, failures = 0) {
+  async function exchange(my: number, baseUrl: string, code: string, secret: string, expiresAt: number, failures = 0) {
     if (now() > expiresAt) return void requestCode(my, baseUrl);
-    const again = (ms: number, f = 0) => later(() => void exchange(my, baseUrl, code, expiresAt, f), ms);
+    const again = (ms: number, f = 0) => later(() => void exchange(my, baseUrl, code, secret, expiresAt, f), ms);
     try {
-      const r = await deps.makeTvApi(baseUrl).exchange(code, deps.deviceName);
+      const r = await deps.makeTvApi(baseUrl).exchange(code, deps.deviceName, secret);
       if (my !== run) return;
       set({ kind: "paired", serverUrl: baseUrl, deviceToken: r.deviceToken });
     } catch (e) {

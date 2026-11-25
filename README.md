@@ -25,8 +25,9 @@ Checks: `npm test`, `npm run typecheck`, `npm run build`.
 ## Hosting
 
 - The app is a static site (`npm run build` → `dist/`); the TV loads it from an https URL.
-- The repository is private, so GitHub Pages is not used. Planned: a host that builds from a private repo (e.g. Cloudflare Pages: build command `npm run build`, output `dist`) on an own domain such as `app.yomi.watch`, so the URL registered with Titan survives a change of host.
-- The production URL is decided before the store release.
+- The repository is private, so GitHub Pages is not used. The built `dist/` is served from an own VPS over https.
+- **Production URL: `https://tv-app.yomi.watch`** (decided 2026-11-25). This is the URL registered with Titan; because it is an own domain, it survives a change of host. Keep it stable: pairing is stored per origin.
+- Titan also asks for a test URL; it is not chosen yet (a separate subdomain keeps test pairings apart from production).
 - Pairing is stored in `localStorage`, which is per origin: moving to another URL means pairing once more.
 - The pairing service URL defaults to `https://connect.yomi.watch`; override it at build time with `VITE_CONNECT_URL`.
 - `src/i18n/codes.generated.ts` is committed, so the build does not need the server repository.

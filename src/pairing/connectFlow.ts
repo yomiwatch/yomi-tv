@@ -3,6 +3,7 @@
 import { ApiError, NetworkError } from "../api/errors";
 import type { ConnectApi } from "../api/connect";
 import type { TvApi } from "../api/tv";
+import { newPairingSecret, type PairingSecret } from "./secret";
 
 export type ConnectState =
   | { kind: "loading" }
@@ -21,6 +22,8 @@ export interface ConnectFlowDeps {
   setTimer: (fn: () => void, ms: number) => () => void;
   /** Called after every state change. */
   onState?: (s: ConnectState) => void;
+  /** Makes the per-code pairing secret; defaults to `newPairingSecret`. */
+  newSecret?: () => Promise<PairingSecret>;
 }
 
 export interface ConnectFlow {
@@ -37,13 +40,14 @@ const DEFAULT_RETRY_S = 30;
 const MAX_NETWORK_FAILURES = 5;
 
 export function createConnectFlow(deps: ConnectFlowDeps): ConnectFlow {
+  const newSecret = deps.newSecret ?? newPairingSecret;
   let state: ConnectState = { kind: "loading" };
   let cancel: (() => void) | null = null;
   /** Bumped by every start/newCode/stop; results of older runs are dropped. */
   let run = 0;
   let failures = 0;
-  /** The code a server claimed, kept for retryExchange. */
-  let claimed: { serverUrl: string; code: string } | null = null;
+  /** The code a server claimed and its secret, kept in memory for retryExchange. */
+  let claimed: { serverUrl: string; code: string; secret: string } | null = null;
 
   const set = (s: ConnectState) => {
     state = s;
@@ -70,11 +74,14 @@ export function createConnectFlow(deps: ConnectFlowDeps): ConnectFlow {
 
   async function requestCode(my: number) {
     try {
-      const r = await deps.connect.startPairing();
+      // a new secret for every code; it stays in this closure and is sent only to the server
+      const { secret, secretHash } = await newSecret();
+      if (my !== run) return;
+      const r = await deps.connect.startPairing(secretHash);
       if (my !== run) return;
       const expiresAt = Date.parse(r.expiresAt);
       set({ kind: "waiting", code: r.code, expiresAt });
-      later(() => void poll(my, r.pollToken, r.code, expiresAt), POLL_MS);
+      later(() => void poll(my, r.pollToken, r.code, secret, expiresAt), POLL_MS);
     } catch (e) {
       if (my !== run) return;
       if (isRetryable(e)) later(() => void requestCode(my), retryMs(e));
@@ -82,14 +89,14 @@ export function createConnectFlow(deps: ConnectFlowDeps): ConnectFlow {
     }
   }
 
-  async function poll(my: number, token: string, code: string, expiresAt: number) {
+  async function poll(my: number, token: string, code: string, secret: string, expiresAt: number) {
     if (deps.now() > expiresAt) return begin();
-    const again = (ms: number) => later(() => void poll(my, token, code, expiresAt), ms);
+    const again = (ms: number) => later(() => void poll(my, token, code, secret, expiresAt), ms);
     try {
       const r = await deps.connect.pollPairing(token);
       if (my !== run) return;
       failures = 0;
-      if (r.serverURL) return void exchange(my, r.serverURL, code);
+      if (r.serverURL) return void exchange(my, r.serverURL, code, secret);
       again(POLL_MS);
     } catch (e) {
       if (my !== run) return;
@@ -106,11 +113,11 @@ export function createConnectFlow(deps: ConnectFlowDeps): ConnectFlow {
     }
   }
 
-  async function exchange(my: number, serverUrl: string, code: string) {
-    claimed = { serverUrl, code };
+  async function exchange(my: number, serverUrl: string, code: string, secret: string) {
+    claimed = { serverUrl, code, secret };
     set({ kind: "exchanging", serverUrl });
     try {
-      const r = await deps.makeTvApi(serverUrl).exchange(code, deps.deviceName);
+      const r = await deps.makeTvApi(serverUrl).exchange(code, deps.deviceName, secret);
       if (my !== run) return;
       set({ kind: "paired", serverUrl, deviceToken: r.deviceToken });
     } catch (e) {
@@ -128,7 +135,7 @@ export function createConnectFlow(deps: ConnectFlowDeps): ConnectFlow {
       if (state.kind !== "routerBlocked" || !claimed) return;
       cancel?.();
       cancel = null;
-      void exchange(++run, claimed.serverUrl, claimed.code);
+      void exchange(++run, claimed.serverUrl, claimed.code, claimed.secret);
     },
     stop() {
       run++;

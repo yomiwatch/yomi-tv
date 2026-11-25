@@ -22,15 +22,17 @@ export function createTvApi(baseUrl: string, tokens: TokenSource) {
   const asSession = () => tokens.session();
 
   return {
-    requestCode: (deviceName: string) =>
+    /** `secretHash` binds the code to this TV; see pairing/secret.ts. */
+    requestCode: (deviceName: string, secretHash: string) =>
       request<{ code: string; expiresAt: string }>(base, "/api/v1/devices/request", {
         method: "POST",
-        body: { deviceName },
+        body: { deviceName, secretHash },
       }),
-    exchange: (code: string, deviceName: string) =>
+    /** `secret` is the value whose hash was sent with the code request. */
+    exchange: (code: string, deviceName: string, secret: string) =>
       request<{ deviceToken: string }>(base, "/api/v1/devices/exchange", {
         method: "POST",
-        body: { code, deviceName },
+        body: { code, deviceName, secret },
       }),
     server: () => request<ServerInfo>(base, "/api/v1/server", { token: asDevice() }),
     selectProfile: (id: number, pin?: string) =>

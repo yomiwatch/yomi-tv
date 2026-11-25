@@ -6,6 +6,20 @@ import { FocusNode, FocusRoot } from "../nav/solid";
 import { AppContext, type AppState } from "../state/app";
 import { ManualAddress } from "./ManualAddress";
 
+// crypto.subtle resolves outside the microtask queue, which fake timers do not wait for; hash in plain TS here.
+vi.mock("../pairing/secret", async (importOriginal) => {
+  const m = await importOriginal<typeof import("../pairing/secret")>();
+  return {
+    ...m,
+    newPairingSecret: async () => {
+      const bytes = new Uint8Array(32);
+      crypto.getRandomValues(bytes);
+      const secret = m.base64url(bytes);
+      return { secret, secretHash: m.base64url(m.sha256(new TextEncoder().encode(secret))) };
+    },
+  };
+});
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -159,6 +173,7 @@ describe("ManualAddress while waiting", () => {
     press("a");
     expect(field()).toBe("https://mx.nl");
     expect(status()).toBe(t("manual.connecting", { address: "https://mx.nl" }));
+    await vi.advanceTimersByTimeAsync(0); // the pairing secret is made before the code is requested
     resolve({ code: "ABC123", expiresAt: new Date(Date.now() + 600_000).toISOString() });
     await vi.advanceTimersByTimeAsync(10);
     expect(status()).toBe(t("manual.enterCode"));

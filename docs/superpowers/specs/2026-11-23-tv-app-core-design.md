@@ -136,27 +136,35 @@ The main open "how" was focus navigation (the product design says "own spatial n
 
 ### Pairing (Yomi Connect)
 
-- `POST {connect}/v1/pair` → `{code, pollToken, expiresAt}`. Show the code in two groups of
+- **Pairing secret** (both flows): for every code it asks for, the app makes a new secret, 32
+  random bytes as base64url without padding (43 characters), and sends only its `secretHash`
+  (base64url without padding of SHA-256 over the UTF-8 bytes of the secret) with the code
+  request; the exchange sends the `secret` itself. So someone who saw the code on screen cannot
+  exchange it before the TV. The secret lives only in the flow's memory (never in storage, logs
+  or the screen state); `crypto.subtle` is used where it exists, with a plain TS SHA-256 for
+  non-secure contexts (plain http). Older servers ignore the extra fields.
+- `POST {connect}/v1/pair {secretHash}` → `{code, pollToken, expiresAt}`. Show the code in two groups of
   three amber boxes, the validity time counting down, "Waiting for your server…".
 - Poll `GET {connect}/v1/pair/{pollToken}` every 2 s until `serverURL` is set; then
-  `POST {serverURL}/api/v1/devices/exchange {code, deviceName}` → `deviceToken`; store both and
+  `POST {serverURL}/api/v1/devices/exchange {code, deviceName, secret}` → `deviceToken`; store both and
   continue with profile selection.
 - Expired (`410`) or "New code" → request a new code. `429`/`503` → honour `Retry-After`.
 - Connect address: `https://connect.yomi.watch`, overridable at build time for development.
 - **Router warning** (DNS rebinding protection, e.g. FRITZ!Box): if the exchange call to the
   `s.yomi.watch` address fails at the network level, show an explanation that the router may
-  be blocking the address, with what to allow, plus "Try again" and "Enter address manually".
+  be blocking the address, with what to allow, plus "Try again" (the same code and secret again)
+  and "Enter address manually".
 
 ### Enter address manually
 
 - Screen as designed (input field, 10-column on-screen keyboard, shortcut keys, explanation
   block, "Connect" / "Back"). Only `https://` addresses are accepted (validated before
   connecting; red status line otherwise).
-- "Connect": `POST {address}/api/v1/devices/request {deviceName}` → `{code, expiresAt}`. Show
+- "Connect": `POST {address}/api/v1/devices/request {deviceName, secretHash}` → `{code, expiresAt}`. Show
   that code the same way as on the pairing screen, with the text to enter it in the admin
   screen.
 - The server has no poll endpoint for local codes, so the app polls
-  `POST /devices/exchange` until it succeeds. The server allows 10 exchange attempts per IP per
+  `POST /devices/exchange {code, deviceName, secret}` until it succeeds. The server allows 10 exchange attempts per IP per
   minute, so the app polls **every 7 s** (`invalid_pairing_code` = not approved yet, keep
   polling; `429` = wait a minute). *Builder's call;* a dedicated status endpoint on the server
   would be nicer and can be asked for later.

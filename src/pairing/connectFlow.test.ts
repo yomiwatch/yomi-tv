@@ -1,6 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, NetworkError } from "../api/errors";
+import { createHash } from "node:crypto";
 import { createConnectFlow } from "./connectFlow";
+import { base64url, sha256 } from "./secret";
+
+// Without crypto.subtle the secret resolves in microtasks, which suits fake timers.
+const testSecret = async () => {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  const secret = base64url(bytes);
+  return { secret, secretHash: base64url(sha256(new TextEncoder().encode(secret))) };
+};
+/** The secretHash for `secret`, computed independently with node's crypto. */
+const hashOf = (secret: string) => createHash("sha256").update(secret, "utf8").digest("base64url");
+const B64URL43 = /^[A-Za-z0-9_-]{43}$/;
 
 const flush = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
@@ -9,15 +22,16 @@ const flush = async () => {
 function setup() {
   let t = 1_000_000;
   const connect = {
-    startPairing: vi.fn(async () => ({ code: "K7P4QX", pollToken: "p1", expiresAt: new Date(t + 600_000).toISOString() })),
+    startPairing: vi.fn(async (_h: string) => ({ code: "K7P4QX", pollToken: "p1", expiresAt: new Date(t + 600_000).toISOString() })),
     pollPairing: vi.fn(async (_: string) => ({ serverURL: "" })),
   };
-  const tv = { exchange: vi.fn(async (_c: string, _n: string) => ({ deviceToken: "dev-1" })) };
+  const tv = { exchange: vi.fn(async (_c: string, _n: string, _s: string) => ({ deviceToken: "dev-1" })) };
   const makeTvApi = vi.fn((_url: string) => tv);
   const flow = createConnectFlow({
     connect,
     makeTvApi,
     deviceName: "Living room",
+    newSecret: testSecret,
     now: () => t,
     setTimer: (fn, ms) => {
       const id = setTimeout(fn, ms);
@@ -61,7 +75,9 @@ describe("connectFlow", () => {
     flow.start();
     await vi.advanceTimersByTimeAsync(2000);
     expect(makeTvApi).toHaveBeenCalledWith("http://192.168.1.5:8080");
-    expect(tv.exchange).toHaveBeenCalledWith("K7P4QX", "Living room");
+    expect(tv.exchange).toHaveBeenCalledWith("K7P4QX", "Living room", expect.stringMatching(B64URL43));
+    expect(connect.startPairing).toHaveBeenCalledWith(expect.stringMatching(B64URL43));
+    expect(hashOf(tv.exchange.mock.calls[0][2])).toBe(connect.startPairing.mock.calls[0][0]);
     expect(flow.state()).toEqual({ kind: "paired", serverUrl: "http://192.168.1.5:8080", deviceToken: "dev-1" });
     await vi.advanceTimersByTimeAsync(10_000);
     expect(connect.pollPairing).toHaveBeenCalledTimes(1);
@@ -86,13 +102,53 @@ describe("connectFlow", () => {
     expect(flow.state().kind).toBe("waiting");
   });
 
-  it("newCode starts a fresh pairing", async () => {
-    const { flow, connect } = setup();
+  it("newCode starts a fresh pairing with a new secret", async () => {
+    const { flow, connect, tv } = setup();
     flow.start();
     await flush();
     flow.newCode();
     await flush();
     expect(connect.startPairing).toHaveBeenCalledTimes(2);
+    const [h1, h2] = connect.startPairing.mock.calls.map((c) => c[0]);
+    expect(h1).toMatch(B64URL43);
+    expect(h2).toMatch(B64URL43);
+    expect(h1).not.toBe(h2);
+    connect.pollPairing.mockResolvedValueOnce({ serverURL: "https://s.yomi.watch" });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(hashOf(tv.exchange.mock.calls[0][2])).toBe(h2);
+  });
+
+  it("an expired code is renewed with a new secret", async () => {
+    const { flow, connect, advance } = setup();
+    flow.start();
+    await flush();
+    advance(600_001);
+    await vi.advanceTimersByTimeAsync(2000);
+    const [h1, h2] = connect.startPairing.mock.calls.map((c) => c[0]);
+    expect(h1).not.toBe(h2);
+  });
+
+  it("keeps the secret out of the visible state", async () => {
+    const states: unknown[] = [];
+    const { connect, tv } = setup();
+    connect.pollPairing.mockResolvedValueOnce({ serverURL: "https://s.yomi.watch" });
+    tv.exchange.mockRejectedValueOnce(new NetworkError());
+    const flow = createConnectFlow({
+      connect,
+      makeTvApi: () => tv,
+      deviceName: "Living room",
+      newSecret: testSecret,
+      now: () => 1_000_000,
+      setTimer: (fn, ms) => {
+        const id = setTimeout(fn, ms);
+        return () => clearTimeout(id);
+      },
+      onState: (s) => states.push(s),
+    });
+    flow.start();
+    await vi.advanceTimersByTimeAsync(2000);
+    const secret = tv.exchange.mock.calls[0][2];
+    expect(JSON.stringify(states)).not.toContain(secret);
   });
 
   it("waits retryAfterS on 503 before the next request", async () => {
@@ -139,7 +195,8 @@ describe("connectFlow", () => {
     expect(flow.state()).toEqual({ kind: "exchanging", serverUrl: "https://s.yomi.watch" });
     await flush();
     expect(tv.exchange).toHaveBeenCalledTimes(2);
-    expect(tv.exchange).toHaveBeenLastCalledWith("K7P4QX", "Living room");
+    expect(tv.exchange).toHaveBeenLastCalledWith("K7P4QX", "Living room", tv.exchange.mock.calls[0][2]);
+    expect(hashOf(tv.exchange.mock.calls[1][2])).toBe(connect.startPairing.mock.calls[0][0]);
     expect(makeTvApi).toHaveBeenLastCalledWith("https://s.yomi.watch");
     expect(connect.startPairing).toHaveBeenCalledTimes(1);
     expect(flow.state()).toEqual({ kind: "paired", serverUrl: "https://s.yomi.watch", deviceToken: "dev-1" });
@@ -195,6 +252,8 @@ describe("connectFlow", () => {
     const d = deferred<ReturnType<typeof started>>();
     connect.startPairing.mockReturnValueOnce(d.promise);
     flow.start();
+    await flush();
+    expect(connect.startPairing).toHaveBeenCalledTimes(1);
     flow.stop();
     d.resolve(started(1_000_000));
     await vi.advanceTimersByTimeAsync(10_000);
@@ -207,6 +266,8 @@ describe("connectFlow", () => {
     const d = deferred<ReturnType<typeof started>>();
     connect.startPairing.mockReturnValueOnce(d.promise);
     flow.start();
+    await flush();
+    expect(connect.startPairing).toHaveBeenCalledTimes(1);
     flow.newCode();
     await flush();
     d.resolve(started(1_000_000));

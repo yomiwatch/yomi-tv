@@ -7,6 +7,20 @@ import { AppContext, type AppState } from "../state/app";
 import { CodeBoxes } from "../ui/CodeBoxes";
 import { Pairing } from "./Pairing";
 
+// crypto.subtle resolves outside the microtask queue, which fake timers do not wait for; hash in plain TS here.
+vi.mock("../pairing/secret", async (importOriginal) => {
+  const m = await importOriginal<typeof import("../pairing/secret")>();
+  return {
+    ...m,
+    newPairingSecret: async () => {
+      const bytes = new Uint8Array(32);
+      crypto.getRandomValues(bytes);
+      const secret = m.base64url(bytes);
+      return { secret, secretHash: m.base64url(m.sha256(new TextEncoder().encode(secret))) };
+    },
+  };
+});
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -97,7 +111,7 @@ describe("Pairing screen", () => {
     await vi.advanceTimersByTimeAsync(10);
     expect(connect.startPairing).toHaveBeenCalledTimes(1);
     expect(exchange).toHaveBeenCalledTimes(2);
-    expect(exchange).toHaveBeenLastCalledWith("K7P4QX", expect.any(String));
+    expect(exchange).toHaveBeenLastCalledWith("K7P4QX", expect.any(String), (exchange.mock.calls[0] as unknown[])[2]);
     expect(app.savePairing).toHaveBeenCalledWith("http://nas:8080", "tok");
   });
 });
