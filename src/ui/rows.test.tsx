@@ -263,12 +263,17 @@ describe("MenuRail", () => {
     expect(onSelect).toHaveBeenCalledWith("series");
   });
 
-  it("shows labels only while the menu has focus", async () => {
+  it("keeps the labels mounted; they are shown only while the menu has focus", async () => {
     const { container } = mountMenu();
     await flush();
     await flush();
-    expect(container.querySelectorAll(".menu__middle .menu__item span").length).toBe(5);
+    const labels = () => [...container.querySelectorAll(".menu__label")];
+    expect(labels().length).toBe(6); // profile + 5 sections
+    expect(labels().every((l) => l.getAttribute("aria-hidden") === null)).toBe(true);
+    const before = labels();
     press("ArrowRight");
-    expect(container.querySelectorAll(".menu__middle .menu__item span").length).toBe(0);
+    expect(labels()).toEqual(before); // nothing mounts or unmounts on open/close
+    expect(container.querySelector(".menu")!.classList.contains("menu--open")).toBe(false);
+    expect(labels().every((l) => l.getAttribute("aria-hidden") === "true")).toBe(true);
   });
 });

@@ -13,6 +13,7 @@ Checklist for the TV browser now and for DevView later. Items marked (DevView) n
 
 - [ ] Home scrolls smoothly: no visible lag on held arrow keys.
 - [ ] WebP images decode quickly.
+- [ ] Motion runs smoothly with `?motion=1`: menu slide-out, the focused row block growing to wide, the background cross-fade, hero to rows, screen fade-in. The block growth animates `clip-path`; if that stutters on the TV, `?motion=0` turns all motion off (then check nothing is left half-way: menu fully open or closed, block fully wide).
 
 ## Playback
 

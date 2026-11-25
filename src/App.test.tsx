@@ -44,6 +44,14 @@ describe("App", () => {
     expect(screen.getByTestId("screen-pairing")).toBeTruthy();
   });
 
+  it("a new screen fades in: its wrapper has the fade-in class", async () => {
+    vi.stubGlobal("fetch", () => new Promise(() => undefined));
+    const d = deps({}, async () => ({}));
+    render(() => <App deps={d} />);
+    await flush();
+    expect(screen.getByTestId("screen-pairing").closest(".screen")!.classList.contains("screen--fade")).toBe(true);
+  });
+
   it("unmounts the old screen before mounting the next one (same focus ids do not collide)", () => {
     const [s, setS] = createSignal({ n: 1 });
     render(() => (

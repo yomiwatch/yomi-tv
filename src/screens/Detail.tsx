@@ -26,6 +26,7 @@ import { Loading } from "../ui/Loading";
 import { MenuRail } from "../ui/MenuRail";
 import { Row } from "../ui/Row";
 import { createToast, Toast } from "../ui/Toast";
+import { Backdrop } from "../ui/Backdrop";
 import { backdropPath, displayTitle, episodeTitle, minutesLeft, toBlock } from "./blockData";
 import "./Detail.css";
 
@@ -424,7 +425,7 @@ function DetailView(props: {
 
   return (
     <div class="detail" classList={{ "detail--rows": step() === "rows" }}>
-      <Show when={bgUrl()}>{(src) => <img class="detail__bg" src={src()} alt="" decoding="async" />}</Show>
+      <Backdrop src={bgUrl()} class="detail__bg" />
       <div class="detail__shade-left" />
       <div class="detail__shade-bottom" />
       <div class="detail__dim" />

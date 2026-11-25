@@ -1,4 +1,4 @@
-import { For, Show, type JSX } from "solid-js";
+import { For, type JSX } from "solid-js";
 import type { Section } from "../state/app";
 import { t } from "../i18n";
 import { FocusNode, useFocused } from "../nav/solid";
@@ -21,12 +21,10 @@ function ProfileItem(props: MenuRailProps & { open: () => boolean }): JSX.Elemen
       <span class="menu__avatar" style={{ background: props.profileColor ?? "var(--amber)" }}>
         {(props.profileName ?? "").charAt(0).toUpperCase()}
       </span>
-      <Show when={props.open()}>
-        <span class="menu__profile-text">
-          <span class="menu__profile-name">{props.profileName ?? ""}</span>
-          <span class="menu__profile-sub">{t("menu.switchProfile")}</span>
-        </span>
-      </Show>
+      <span class="menu__profile-text menu__label" aria-hidden={props.open() ? undefined : "true"}>
+        <span class="menu__profile-name">{props.profileName ?? ""}</span>
+        <span class="menu__profile-sub">{t("menu.switchProfile")}</span>
+      </span>
     </div>
   );
 }
@@ -66,20 +64,26 @@ function SectionItem(props: MenuRailProps & { section: Section; open: () => bool
       <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true">
         {ICONS[props.section]()}
       </svg>
-      <Show when={props.open()}>
-        <span>{t(`menu.${props.section}`)}</span>
-      </Show>
+      <span class="menu__label" aria-hidden={props.open() ? undefined : "true"}>
+        {t(`menu.${props.section}`)}
+      </span>
     </div>
   );
 }
 
-/** Left rail: collapsed (140 px) until it holds focus, then 420 px with labels and the rest of the screen dimmed. */
+/**
+ * Left rail: collapsed (a 140 px translucent strip) until it holds focus, then a 420 px panel with labels and
+ * the rest of the screen dimmed. The rail is always 420 px wide; opening slides the panel layer in and fades
+ * the labels in (transform/opacity only), so nothing mounts or changes size. The icons stay put.
+ */
 export function MenuRail(props: MenuRailProps): JSX.Element {
   const open = useFocused("menu");
   return (
     <FocusNode id="menu" kind="column" index={0}>
       <div class="menu__dim" classList={{ "menu__dim--on": open() }} />
       <nav class="menu" classList={{ "menu--open": open() }} aria-label={t("menu.label")}>
+        <div class="menu__rail" aria-hidden="true" />
+        <div class="menu__panel" aria-hidden="true" />
         <FocusNode id="menu/profile" kind="leaf" index={0} onOk={() => props.onProfile()}>
           <ProfileItem {...props} open={open} />
         </FocusNode>

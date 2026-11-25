@@ -6,6 +6,7 @@ import { t } from "../i18n";
 import { FocusNode, useFocusTree } from "../nav/solid";
 import { onKey } from "../platform";
 import { useApp } from "../state/app";
+import { Backdrop } from "../ui/Backdrop";
 import { Button } from "../ui/Button";
 import { Loading } from "../ui/Loading";
 import { MenuRail } from "../ui/MenuRail";
@@ -184,7 +185,7 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
         >
           {(hero) => (
             <>
-              <Show when={bgUrl()}>{(src) => <img class="home__bg" src={src()} alt="" decoding="async" />}</Show>
+              <Backdrop src={bgUrl()} class="home__bg" />
               <div class="home__shade-left" />
               <div class="home__shade-bottom" />
               <div class="home__dim" />

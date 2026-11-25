@@ -45,7 +45,12 @@ function Shell(props: AppProps): JSX.Element {
           <Show when={!app.starting()} fallback={<Loading />}>
             {/* keyed: every stack change mounts the new top screen fresh; only the top is mounted */}
             <Show when={app.screen()} keyed>
-              {(s) => <ScreenView screen={s} />}
+              {(s) => (
+                // A new screen fades in (short); the old one is already gone. Not the player: it starts black.
+                <div class="screen" classList={{ "screen--fade": s.name !== "player" }}>
+                  <ScreenView screen={s} />
+                </div>
+              )}
             </Show>
           </Show>
         </FocusNode>

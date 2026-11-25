@@ -99,6 +99,3 @@
   z-index: 2;
   pointer-events: none;
 }
-.search__menu > .menu {
-  pointer-events: auto;
-}

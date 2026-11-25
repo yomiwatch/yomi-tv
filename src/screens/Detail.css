@@ -49,7 +49,7 @@
   display: flex;
   flex-direction: column;
   gap: 22px;
-  transition: opacity var(--dur);
+  transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
 }
 .detail__hero--series {
   top: 280px;
@@ -57,6 +57,7 @@
 }
 .detail--rows .detail__hero {
   opacity: 0;
+  transform: translateY(-40px);
 }
 .detail__logo {
   width: 720px;
@@ -152,8 +153,9 @@
   z-index: 2;
   pointer-events: none;
 }
-.detail__menu > .menu {
-  pointer-events: auto;
+/* The favorite toast sits above the menu layer. */
+.detail > .toast {
+  z-index: 3;
 }
 
 /* Rows: one transform for the step switch and the vertical scroll. */
@@ -163,7 +165,7 @@
   left: 162px;
   right: 0;
   opacity: 0.45;
-  transition: transform var(--dur) var(--ease), opacity var(--dur);
+  transition: transform var(--dur-long) var(--ease), opacity var(--dur);
   will-change: transform;
 }
 .detail--rows .detail__rows {
@@ -178,7 +180,7 @@
   transition: opacity var(--dur);
 }
 /* Watched episodes: the still at 0.6. */
-.detail__row .block__image:has(> .block__watched) > .block__backdrop {
+.detail__row .block__clip:has(> .block__watched) > .block__backdrop {
   opacity: 0.6;
 }
 

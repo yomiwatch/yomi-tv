@@ -96,6 +96,3 @@
   z-index: 2;
   pointer-events: none;
 }
-.grid-screen__menu > .menu {
-  pointer-events: auto;
-}

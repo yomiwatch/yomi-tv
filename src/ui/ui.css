@@ -10,22 +10,63 @@
 .menu__dim--on {
   opacity: 1;
 }
+/*
+ * Always 420 px wide (nothing changes size on open). Closed, only the 140 px translucent strip shows and takes
+ * pointer hits; open, the solid panel slides in behind the icons and the labels fade in.
+ * z-index 0 makes the rail a stacking context, so its two background layers (z-index -1) stay inside it.
+ */
 .menu {
   position: absolute;
   top: 0;
   left: 0;
   bottom: 0;
-  width: 140px;
+  z-index: 0;
+  width: 420px;
   padding: 56px 24px 48px 36px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: linear-gradient(90deg, rgba(11, 13, 16, 0.75) 0%, rgba(11, 13, 16, 0.35) 100%);
+  pointer-events: none;
 }
-.menu--open {
+.menu__rail,
+.menu__panel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: -1;
+}
+.menu__rail {
+  width: 140px;
+  background: linear-gradient(90deg, rgba(11, 13, 16, 0.75) 0%, rgba(11, 13, 16, 0.35) 100%);
+  pointer-events: auto;
+  transition: opacity var(--dur) var(--ease);
+}
+.menu--open .menu__rail {
+  opacity: 0;
+}
+/* Closed it also has opacity 0: its visible 140 px under the rail would otherwise turn the strip solid. */
+.menu__panel {
   width: 420px;
   background: #0b0d10;
   box-shadow: 20px 0 60px rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  transform: translateX(-280px);
+  transition: transform var(--dur) var(--ease), opacity var(--dur) var(--ease);
+}
+.menu--open .menu__panel {
+  opacity: 1;
+  transform: translateX(0);
+  pointer-events: auto;
+}
+.menu__label {
+  opacity: 0;
+  transform: translateX(-8px);
+  transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.menu--open .menu__label {
+  opacity: 1;
+  transform: translateX(0);
 }
 .menu__middle {
   margin: auto 0;
@@ -127,34 +168,44 @@
   height: 610px;
 }
 
-/* Blocks */
+/*
+ * Blocks: always 960 px wide. The narrow look (360) is the clip's right 600 px hidden by clip-path; focus
+ * opens the clip to the full width, transitioned, so the block grows without animating `width`.
+ * The focus ring sits on the unclipped .block__image and changes instantly.
+ */
 .block {
   position: absolute;
   top: 0;
   left: 0;
-  width: 360px;
+  width: 960px;
   display: flex;
   flex-direction: column;
   gap: 14px;
   transition: transform var(--dur) var(--ease), opacity var(--dur);
-}
-.block--wide {
-  width: 960px;
 }
 .block--past {
   opacity: 0.35;
 }
 .block__image {
   position: relative;
-  width: 100%;
+  width: 960px;
   height: 540px;
   border-radius: 12px;
-  overflow: hidden;
-  background: #15181e;
 }
 .block--wide .block__image {
   outline: 5px solid #fff;
   outline-offset: 5px;
+}
+.block__clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #15181e;
+  clip-path: inset(0 600px 0 0 round 12px);
+  transition: clip-path var(--dur) var(--ease);
+}
+.block--wide .block__clip {
+  clip-path: inset(0 0 0 0 round 12px);
 }
 .block__backdrop {
   width: 100%;
@@ -177,10 +228,11 @@
   object-position: left bottom;
   display: block;
 }
+/* Fixed to the narrow block's inner width (360 - 2 x 28), so it never re-wraps when the block widens. */
 .block__title {
   position: absolute;
   left: 28px;
-  right: 28px;
+  width: 304px;
   bottom: 36px;
   font-size: 40px;
   font-weight: 700;
@@ -200,6 +252,7 @@
   line-height: 1;
   color: #fff;
 }
+/* Full width when wide; scaled to the visible 360 px when narrow (the fill scales with it). */
 .block__progress {
   position: absolute;
   left: 0;
@@ -207,6 +260,12 @@
   bottom: 0;
   height: 6px;
   background: rgba(255, 255, 255, 0.25);
+  transform-origin: left center;
+  transform: scaleX(0.375);
+  transition: transform var(--dur) var(--ease);
+}
+.block--wide .block__progress {
+  transform: none;
 }
 .block__progress > div {
   height: 100%;
@@ -223,8 +282,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  /* At the visible right edge: 600 px in while narrow. */
+  transform: translateX(-600px);
+  transition: transform var(--dur) var(--ease);
+}
+.block--wide .block__watched {
+  transform: none;
 }
 .block__text {
+  width: 360px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -247,4 +313,13 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Backdrop: two stacked layers that cross-fade; sizing comes from the caller's class. */
+.backdrop__layer {
+  opacity: 0;
+  transition: opacity var(--dur-long) var(--ease);
+}
+.backdrop__layer--shown {
+  opacity: 1;
 }

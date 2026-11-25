@@ -52,10 +52,11 @@
   display: flex;
   flex-direction: column;
   gap: 22px;
-  transition: opacity var(--dur);
+  transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
 }
 .home--rows .home__hero {
   opacity: 0;
+  transform: translateY(-40px);
 }
 .home__logo {
   width: 640px;
@@ -107,7 +108,7 @@
   left: 162px;
   right: 0;
   opacity: 0.45;
-  transition: transform var(--dur) var(--ease), opacity var(--dur);
+  transition: transform var(--dur-long) var(--ease), opacity var(--dur);
   will-change: transform;
 }
 .home--rows .home__rows {
@@ -143,7 +144,4 @@
   inset: 0;
   z-index: 2;
   pointer-events: none;
-}
-.home__menu > .menu {
-  pointer-events: auto;
 }
