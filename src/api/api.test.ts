@@ -205,12 +205,17 @@ describe("tv api", () => {
 
   it("pairing routes need no token", async () => {
     const api = createTvApi(BASE, tokens);
-    await api.requestCode("Living room");
-    await api.exchange("ABCDEF", "Living room");
+    await api.requestCode("Living room", "h".repeat(43));
+    await api.exchange("ABCDEF", "Living room", "s".repeat(43));
     expect(calls[0].url).toBe(`${BASE}/api/v1/devices/request`);
     expect(calls[1].url).toBe(`${BASE}/api/v1/devices/exchange`);
     expect(header(calls[0], "Authorization")).toBeNull();
-    expect(JSON.parse(calls[1].init.body as string)).toEqual({ code: "ABCDEF", deviceName: "Living room" });
+    expect(JSON.parse(calls[0].init.body as string)).toEqual({ deviceName: "Living room", secretHash: "h".repeat(43) });
+    expect(JSON.parse(calls[1].init.body as string)).toEqual({
+      code: "ABCDEF",
+      deviceName: "Living room",
+      secret: "s".repeat(43),
+    });
   });
 
   it("absolute prefixes the base once", () => {
@@ -237,9 +242,11 @@ describe("connect api", () => {
         ? json({ code: "ABC123", pollToken: "pt", expiresAt: "2026-01-01T00:00:00Z" })
         : json({ serverURL: "" });
     const api = createConnectApi("https://connect.yomi.watch/");
-    expect((await api.startPairing()).pollToken).toBe("pt");
+    expect((await api.startPairing("h".repeat(43))).pollToken).toBe("pt");
     expect(calls[0].url).toBe("https://connect.yomi.watch/v1/pair");
     expect(calls[0].init.method).toBe("POST");
+    expect(header(calls[0], "Content-Type")).toBe("application/json");
+    expect(JSON.parse(calls[0].init.body as string)).toEqual({ secretHash: "h".repeat(43) });
     expect(await api.pollPairing("a b")).toEqual({ serverURL: "" });
     expect(calls[1].url).toBe("https://connect.yomi.watch/v1/pair/a%20b");
   });

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, NetworkError } from "../api/errors";
+import { createHash } from "node:crypto";
 import { createLocalFlow, validateAddress } from "./localFlow";
+import { base64url, sha256 } from "./secret";
 
 describe("validateAddress", () => {
   it("normalises host case and the trailing slash", () => {
@@ -32,14 +34,25 @@ describe("validateAddress", () => {
   });
 });
 
+// Without crypto.subtle the secret resolves in microtasks, which suits fake timers.
+const testSecret = async () => {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  const secret = base64url(bytes);
+  return { secret, secretHash: base64url(sha256(new TextEncoder().encode(secret))) };
+};
+/** The secretHash for `secret`, computed independently with node's crypto. */
+const hashOf = (secret: string) => createHash("sha256").update(secret, "utf8").digest("base64url");
+const B64URL43 = /^[A-Za-z0-9_-]{43}$/;
+
 const flush = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
 };
 
 function setup() {
   const tv = {
-    requestCode: vi.fn(async (_n: string) => ({ code: "ABC123", expiresAt: new Date(Date.now() + 600_000).toISOString() })),
-    exchange: vi.fn(async (_c: string, _n: string): Promise<{ deviceToken: string }> => {
+    requestCode: vi.fn(async (_n: string, _h: string) => ({ code: "ABC123", expiresAt: new Date(Date.now() + 600_000).toISOString() })),
+    exchange: vi.fn(async (_c: string, _n: string, _s: string): Promise<{ deviceToken: string }> => {
       throw new ApiError(400, "invalid_pairing_code", "x");
     }),
   };
@@ -47,6 +60,7 @@ function setup() {
   const flow = createLocalFlow({
     makeTvApi,
     deviceName: "Living room",
+    newSecret: testSecret,
     setTimer: (fn, ms) => {
       const id = setTimeout(fn, ms);
       return () => clearTimeout(id);
@@ -66,7 +80,7 @@ describe("localFlow", () => {
     expect(flow.state().kind).toBe("connecting");
     await flush();
     expect(makeTvApi).toHaveBeenCalledWith("https://media.example.nl");
-    expect(tv.requestCode).toHaveBeenCalledWith("Living room");
+    expect(tv.requestCode).toHaveBeenCalledWith("Living room", expect.stringMatching(B64URL43));
     const s = flow.state();
     expect(s.kind).toBe("waiting");
     if (s.kind === "waiting") expect(s.code).toBe("ABC123");
@@ -80,7 +94,7 @@ describe("localFlow", () => {
     expect(tv.exchange).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(tv.exchange).toHaveBeenCalledTimes(1);
-    expect(tv.exchange).toHaveBeenCalledWith("ABC123", "Living room");
+    expect(tv.exchange).toHaveBeenCalledWith("ABC123", "Living room", expect.stringMatching(B64URL43));
     await vi.advanceTimersByTimeAsync(53_000);
     expect(tv.exchange.mock.calls.length).toBeLessThanOrEqual(9);
     expect(tv.exchange.mock.calls.length).toBe(8);
@@ -150,6 +164,48 @@ describe("localFlow", () => {
     expect(tv.requestCode).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(600_000);
     expect(tv.requestCode).toHaveBeenCalledTimes(2);
+    flow.stop();
+  });
+
+  it("exchanges with the secret whose hash went with the code request, the same on every attempt", async () => {
+    const { flow, tv } = setup();
+    flow.connect("https://media.example.nl");
+    await vi.advanceTimersByTimeAsync(7000 * 3);
+    expect(tv.exchange).toHaveBeenCalledTimes(3);
+    const hash = tv.requestCode.mock.calls[0][1];
+    const secrets = tv.exchange.mock.calls.map((c) => c[2]);
+    expect(secrets[0]).toMatch(B64URL43);
+    expect(hashOf(secrets[0])).toBe(hash);
+    expect(new Set(secrets).size).toBe(1);
+    expect(JSON.stringify(flow.state())).not.toContain(secrets[0]);
+    flow.stop();
+  });
+
+  it("uses a new secret for a renewed code", async () => {
+    const { flow, tv } = setup();
+    tv.requestCode.mockResolvedValueOnce({ code: "OLD111", expiresAt: new Date(Date.now() + 10_000).toISOString() });
+    flow.connect("https://media.example.nl");
+    await vi.advanceTimersByTimeAsync(7000 * 3);
+    expect(tv.requestCode).toHaveBeenCalledTimes(2);
+    const [h1, h2] = tv.requestCode.mock.calls.map((c) => c[1]);
+    expect(h1).not.toBe(h2);
+    const old = tv.exchange.mock.calls.filter((c) => c[0] === "OLD111");
+    const renewed = tv.exchange.mock.calls.filter((c) => c[0] === "ABC123");
+    expect(old.length).toBeGreaterThan(0);
+    expect(renewed.length).toBeGreaterThan(0);
+    expect(hashOf(old[0][2])).toBe(h1);
+    expect(hashOf(renewed[0][2])).toBe(h2);
+    flow.stop();
+  });
+
+  it("uses a new secret when connecting again", async () => {
+    const { flow, tv } = setup();
+    flow.connect("https://media.example.nl");
+    await flush();
+    flow.connect("https://media.example.nl");
+    await flush();
+    const [h1, h2] = tv.requestCode.mock.calls.map((c) => c[1]);
+    expect(h1).not.toBe(h2);
     flow.stop();
   });
 
