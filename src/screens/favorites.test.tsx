@@ -274,9 +274,7 @@ describe("Favorites", () => {
     const f = fakeApp();
     mount(f);
     await flush();
-    press("ArrowLeft");
-    expect(current()!.startsWith("menu/")).toBe(true);
-    for (let i = 0; i < 5; i++) press("ArrowDown");
+    press("ArrowLeft"); // entered at the active section
     expect(current()).toBe("menu/favorites");
     press("Enter");
     expect(f.app.openSection).not.toHaveBeenCalled();

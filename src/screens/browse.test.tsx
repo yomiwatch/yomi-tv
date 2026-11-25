@@ -299,9 +299,7 @@ describe("Browse", () => {
     const f = fakeApp();
     mount(f);
     await flush();
-    press("ArrowLeft");
-    expect(current()).toBe("menu/profile");
-    for (let i = 0; i < 3; i++) press("ArrowDown");
+    press("ArrowLeft"); // entered at the active section
     expect(current()).toBe("menu/movies");
     press("Enter");
     expect(f.app.openSection).not.toHaveBeenCalled();

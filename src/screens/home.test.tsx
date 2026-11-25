@@ -205,7 +205,9 @@ describe("Home", () => {
   it("left opens the menu; profile goes to the profile picker", async () => {
     const { app } = mount(full);
     await flush();
-    press("ArrowLeft");
+    press("ArrowLeft"); // on Home, the active section
+    press("ArrowUp");
+    press("ArrowUp"); // past Search to the profile
     press("Enter");
     expect(app.go).toHaveBeenCalledWith({ name: "profiles" });
   });

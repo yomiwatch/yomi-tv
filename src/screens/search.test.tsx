@@ -216,8 +216,7 @@ describe("Search", () => {
     const f = fakeApp();
     mount(f);
     await tick();
-    press("ArrowLeft");
-    press("ArrowDown"); // the rail is entered at the profile
+    press("ArrowLeft"); // the rail is entered at the active section
     expect(current()).toBe("menu/search");
     press("Enter");
     expect(f.app.openSection).not.toHaveBeenCalled();

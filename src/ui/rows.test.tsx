@@ -271,12 +271,28 @@ describe("MenuRail", () => {
     expect(items.map((el) => el.classList.contains("menu__item--active"))).toEqual([false, false, false, true, false]);
   });
 
+  it("is entered at the active section, every time; the profile is above the sections", async () => {
+    const { container } = mountMenu("series");
+    await flush();
+    await flush();
+    press("ArrowRight");
+    press("ArrowLeft");
+    expect(container.querySelector(".menu__item--focused")!.textContent).toBe("Series");
+    press("ArrowUp");
+    press("ArrowRight");
+    press("ArrowLeft"); // not where it was left: back on the active section
+    expect(container.querySelector(".menu__item--focused")!.textContent).toBe("Series");
+    for (let i = 0; i < 4; i++) press("ArrowUp");
+    expect(container.querySelector(".menu__item--focused")!.classList.contains("menu__profile")).toBe(true);
+  });
+
   it("goes down from the profile to search and selects with OK", async () => {
     const onSelect = vi.fn();
     const { container } = mountMenu("home", onSelect);
     await flush();
     await flush();
-    press("ArrowLeft"); // into the menu, on its first leaf
+    press("ArrowLeft"); // into the menu, on the active section (Home)
+    press("ArrowUp");
     press("ArrowUp");
     expect(container.querySelector(".menu__item--focused")!.classList.contains("menu__profile")).toBe(true);
     press("ArrowDown");

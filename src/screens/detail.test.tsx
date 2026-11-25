@@ -205,6 +205,14 @@ describe("Detail · movie", () => {
     expect(app.back).toHaveBeenCalledTimes(1);
   });
 
+  it("a title opened from Recently added keeps the section the page was opened from", async () => {
+    const { app } = mount(1, { 1: base(1) }, { from: "movies" });
+    await flush();
+    press("ArrowDown");
+    press("Enter");
+    expect(app.go).toHaveBeenCalledWith({ name: "detail", itemId: 21, from: "movies" });
+  });
+
   it("no row when Recently added holds only this movie", async () => {
     const { container } = mount(1, { 1: base(1) }, { home: { continueWatching: [], recentlyAdded: [base(1)] } });
     await flush();
@@ -702,7 +710,7 @@ describe("Detail · favorite heart", () => {
     expect(heart(r.container).getAttribute("aria-label")).toBe(t("detail.favoriteRemove"));
   });
 
-  it("OK flips it at once, calls removeFavorite, then markStale", async () => {
+  it("OK flips it at once, calls removeFavorite, marks the grids stale at once and again on success", async () => {
     const { container, api, app } = mount(1, { 1: base(1, { favorite: true }) });
     await flush();
     press("ArrowRight");
@@ -711,14 +719,16 @@ describe("Detail · favorite heart", () => {
     expect(heartOn(container)).toBe(false);
     expect(api.removeFavorite).toHaveBeenCalledWith(1);
     expect(api.addFavorite).not.toHaveBeenCalled();
-    expect(app.markStale).not.toHaveBeenCalled();
-    await flush();
+    // stale before the server answers: Back right away still refreshes Favorites
     expect(app.markStale).toHaveBeenCalledTimes(1);
+    await flush();
+    expect(app.markStale).toHaveBeenCalledTimes(2);
     press("Enter");
     expect(heartOn(container)).toBe(true);
     expect(api.addFavorite).toHaveBeenCalledWith(1);
+    expect(app.markStale).toHaveBeenCalledTimes(3);
     await flush();
-    expect(app.markStale).toHaveBeenCalledTimes(2);
+    expect(app.markStale).toHaveBeenCalledTimes(4);
   });
 
   it("ignores OK while a toggle is in flight", async () => {
@@ -750,7 +760,7 @@ describe("Detail · favorite heart", () => {
       await vi.advanceTimersByTimeAsync(0);
       expect(heartOn(container)).toBe(false);
       expect(container.querySelector(".toast")!.textContent).toBe(errorText("internal_error"));
-      expect(app.markStale).not.toHaveBeenCalled();
+      expect(app.markStale).toHaveBeenCalledTimes(1); // only the one at toggle time
       expect(app.handleError).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(TOAST_MS - 1);
       expect(container.querySelector(".toast")).not.toBeNull();

@@ -251,7 +251,7 @@ function DetailView(props: {
       block: (it) => toBlock(it, "recent", api),
       entry,
       setEntry,
-      onOk: (it) => app.go({ name: "detail", itemId: it.id }),
+      onOk: (it) => app.go({ name: "detail", itemId: it.id, from: props.from }),
       bg: (it) => imageUrl(api, backdropPath(it), 1920),
     };
     models = [model];
@@ -388,9 +388,10 @@ function DetailView(props: {
     toggling = true;
     const on = !favorite();
     setFavorite(on);
+    app.markStale(); // at once: Back before the server answers still refreshes the grids
     try {
       await (on ? api.addFavorite(item.id) : api.removeFavorite(item.id));
-      app.markStale(); // the grids (Favorites first) show it changed
+      app.markStale(); // again once it is saved: a grid reopened meanwhile fetched the old state
     } catch (e) {
       if (!alive) return;
       setFavorite(!on);

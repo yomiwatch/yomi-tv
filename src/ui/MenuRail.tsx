@@ -79,7 +79,8 @@ function SectionItem(props: MenuRailProps & { section: Section; open: () => bool
 export function MenuRail(props: MenuRailProps): JSX.Element {
   const open = useFocused("menu");
   return (
-    <FocusNode id="menu" kind="column" index={0}>
+    // Entered at the active section (the profile is above it), so an accidental OK does not open the picker.
+    <FocusNode id="menu" kind="column" index={0} entry={() => SECTIONS.indexOf(props.active) + 1}>
       <div class="menu__dim" classList={{ "menu__dim--on": open() }} />
       <nav class="menu" classList={{ "menu--open": open() }} aria-label={t("menu.label")}>
         <div class="menu__rail" aria-hidden="true" />
