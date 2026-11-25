@@ -175,5 +175,15 @@
   "favorites.movies": "Movies",
   "favorites.series": "Series",
   "favorites.empty": "No favorites yet",
-  "favorites.emptyHint": "Add titles with the heart on a title's page."
+  "favorites.emptyHint": "Add titles with the heart on a title's page.",
+  "search.placeholder": "Search movies and series",
+  "search.recent": "Recently added",
+  "search.results.one": "{count} result",
+  "search.results.other": "{count} results",
+  "search.resultsMax": "50+ results",
+  "search.none": "Nothing found for “{q}”.",
+  "search.noneHint": "Try another word, or part of the title.",
+  "search.space": "space",
+  "search.delete": "Delete last character",
+  "search.clear": "Clear all"
 }

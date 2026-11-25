@@ -13,6 +13,7 @@ import { Browse } from "./screens/Browse";
 import { Favorites } from "./screens/Favorites";
 import { Detail } from "./screens/Detail";
 import { Home } from "./screens/Home";
+import { Search } from "./screens/Search";
 import { AppContext, createAppState, useApp, type AppDeps, type Screen } from "./state/app";
 import { Loading } from "./ui/Loading";
 
@@ -66,7 +67,7 @@ function ScreenView(props: { screen: Screen }): JSX.Element {
     case "favorites":
       return <Favorites />;
     case "search":
-      return <Loading />; // placeholder until the search screen lands
+      return <Search />;
     case "detail":
       return <Detail itemId={s.itemId} from={s.from} />;
     case "error":

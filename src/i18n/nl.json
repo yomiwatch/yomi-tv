@@ -175,5 +175,15 @@
   "favorites.movies": "Films",
   "favorites.series": "Series",
   "favorites.empty": "Nog geen favorieten",
-  "favorites.emptyHint": "Voeg titels toe met het hartje op de pagina van een titel."
+  "favorites.emptyHint": "Voeg titels toe met het hartje op de pagina van een titel.",
+  "search.placeholder": "Zoek films en series",
+  "search.recent": "Recent toegevoegd",
+  "search.results.one": "{count} resultaat",
+  "search.results.other": "{count} resultaten",
+  "search.resultsMax": "50+ resultaten",
+  "search.none": "Niets gevonden voor “{q}”.",
+  "search.noneHint": "Probeer een ander woord, of zoek op een deel van de titel.",
+  "search.space": "spatie",
+  "search.delete": "Wis laatste teken",
+  "search.clear": "Alles wissen"
 }

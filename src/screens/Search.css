@@ -1,0 +1,104 @@
+/* Canvas: Zoeken. The field and keyboard stay put; only the results grid scrolls. */
+.search {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.search__field {
+  position: absolute;
+  top: 56px;
+  left: 162px;
+  right: 96px;
+  height: 88px;
+  box-sizing: border-box;
+  padding: 0 32px;
+  border-radius: 14px;
+  background: var(--surface-3);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  font-size: 34px;
+}
+.search__placeholder {
+  color: #6b7280;
+}
+.search__term {
+  font-weight: 600;
+  color: #fff;
+  white-space: pre;
+  overflow: hidden;
+}
+.search__caret {
+  flex: 0 0 auto;
+  width: 3px;
+  height: 40px;
+  margin-left: -14px;
+  background: var(--amber);
+}
+
+.search__kbd {
+  position: absolute;
+  top: 200px;
+  left: 162px;
+}
+
+/* A new answer fades in (the block is remounted when it lands). */
+.search__results {
+  position: absolute;
+  inset: 0;
+  animation: search-fade var(--dur-short) var(--ease);
+}
+@keyframes search-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.search__heading {
+  position: absolute;
+  top: 200px;
+  left: 724px;
+  margin: 0;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.search__empty {
+  position: absolute;
+  top: 256px;
+  left: 724px;
+  right: 96px;
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+/* Clip from y 246 so the focus ring of a row at y 256 is not cut and the row above stays hidden. */
+.search__clip {
+  position: absolute;
+  top: 246px;
+  left: 714px;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+}
+.search__track {
+  position: absolute;
+  top: 10px; /* y 256 */
+  left: 10px; /* x 724 */
+  transition: transform var(--dur) var(--ease);
+}
+
+.search__menu {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.search__menu > .menu {
+  pointer-events: auto;
+}
