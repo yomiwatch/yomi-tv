@@ -5,6 +5,7 @@ import { FocusNode, FocusRoot } from "../nav/solid";
 import { Block } from "./Block";
 import { MenuRail } from "./MenuRail";
 import { Row, rowsWindow, type BlockData } from "./Row";
+import { readFileSync } from "node:fs";
 
 const flush = () => Promise.resolve();
 const press = (key: string) => window.dispatchEvent(new KeyboardEvent("keydown", { key }));
@@ -193,6 +194,31 @@ describe("Block", () => {
     expect((container.querySelector(".block__progress > div") as HTMLElement).style.width).toBe("40%");
     expect(container.querySelector(".block__watched")).not.toBeNull();
     expect(container.querySelector(".block__episode")!.textContent).toBe("3");
+  });
+
+  // Read from disk: Vitest blanks CSS imports (even `?raw`), and jsdom applies no stylesheet anyway.
+  const uiCss = readFileSync(`${__dirname}/ui.css`, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  /** The declarations of the rule whose selector list is exactly `selector`. */
+  const rule = (selector: string): string => {
+    const m = [...uiCss.matchAll(/([^{}]+)\{([^}]*)\}/g)].find((r) => r[1].trim() === selector);
+    expect(m, `a rule for ${selector}`).toBeDefined();
+    return m![2];
+  };
+
+  it("narrow blocks keep the centre crop: the backdrop is shifted 300 px left until the block is wide", () => {
+    const narrow = render(() => <Block data={data(1)[0]} focused={false} />).container;
+    expect(narrow.querySelector(".block")!.classList.contains("block--wide")).toBe(false);
+    expect(narrow.querySelector(".block__clip > img.block__backdrop")).not.toBeNull();
+    cleanup();
+    const wide = render(() => <Block data={data(1)[0]} focused />).container;
+    expect(wide.querySelector(".block")!.classList.contains("block--wide")).toBe(true);
+    expect(wide.querySelector(".block__clip > img.block__backdrop")).not.toBeNull();
+    // 960 px image, visible 0..360 when narrow: translateX(-300px) shows image x 300..660, the centre slice.
+    expect(rule(".block__backdrop")).toMatch(/transform:\s*translateX\(-300px\)/);
+    expect(rule(".block__backdrop")).toMatch(/transition:\s*transform var\(--dur\) var\(--ease\)/);
+    expect(rule(".block--wide .block__backdrop")).toMatch(/transform:\s*none/);
+    // The overlays stay left-anchored: only the image moves.
+    for (const sel of [".block__logo", ".block__title", ".block__episode"]) expect(rule(sel)).not.toMatch(/transform/);
   });
 
   it("renders the logo image when there is one", () => {

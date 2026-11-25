@@ -207,11 +207,21 @@
 .block--wide .block__clip {
   clip-path: inset(0 0 0 0 round 12px);
 }
+/*
+ * Narrow, the clip shows x 0..360 of the 960 px image; shifted 300 px left that is the image's centre slice
+ * (x 300..660), the poster-format crop. Wide, it slides back to 0 with the clip's growth (its right edge,
+ * 660 + 300t, always covers the clip edge, 360 + 600t, so no gap shows mid-transition).
+ */
 .block__backdrop {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  transform: translateX(-300px);
+  transition: transform var(--dur) var(--ease);
+}
+.block--wide .block__backdrop {
+  transform: none;
 }
 .block__shade {
   position: absolute;
