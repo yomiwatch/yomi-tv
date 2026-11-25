@@ -18,6 +18,8 @@ npm run dev
 
 Run a local yomi-server in custom-URL mode and point the app at it on `http://localhost:8443`. After changing error codes in the server, run `npm run gen-codes` (set `YOMI_SERVER_DIR` if the server is not at `../yomi-server`) and commit the regenerated `src/i18n/codes.generated.ts`.
 
+Motion: add `?motion=<factor>` to the URL (0–3; 0 turns motion off, 1 is the default). The value is remembered in `localStorage`.
+
 Checks: `npm test`, `npm run typecheck`, `npm run build`.
 
 ## Hosting
