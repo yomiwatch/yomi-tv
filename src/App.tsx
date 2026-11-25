@@ -15,6 +15,7 @@ import { Detail } from "./screens/Detail";
 import { Home } from "./screens/Home";
 import { Search } from "./screens/Search";
 import { AppContext, createAppState, useApp, type AppDeps, type Screen } from "./state/app";
+import { ExitDialog } from "./ui/ExitDialog";
 import { Loading } from "./ui/Loading";
 
 export interface AppProps {
@@ -54,6 +55,9 @@ function Shell(props: AppProps): JSX.Element {
             </Show>
           </Show>
         </FocusNode>
+        <Show when={app.exitPrompt()}>
+          <ExitDialog onConfirm={() => app.confirmExit()} onCancel={() => app.cancelExit()} />
+        </Show>
       </div>
     </AppContext.Provider>
   );

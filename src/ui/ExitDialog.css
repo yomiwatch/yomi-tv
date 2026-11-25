@@ -1,0 +1,34 @@
+/* Full-stage dim layer (left/top/width/height rather than inset: Titan's oldest TVs run Chrome 84). */
+.exit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.72);
+  animation: screen-fade-in var(--dur-short) var(--ease) backwards;
+}
+
+.exit__panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 56px 72px;
+  border-radius: 20px;
+  background: var(--bg);
+}
+
+.exit__question {
+  margin: 0 0 48px;
+  font-size: 40px;
+  font-weight: 600;
+}
+
+.exit__buttons {
+  display: flex;
+  gap: 24px;
+}

@@ -44,4 +44,6 @@ Checklist for the TV browser now and for DevView later. Items marked (DevView) n
 ## DevView
 
 - [ ] Key codes for arrows, OK, media keys and Info reach the app.
+- [ ] Back on Home (and on the pairing and profile screens) asks "Exit Yomi?" with Cancel focused; Exit closes the app (`window.close()`), Cancel and Back keep the screen as it was. Titan requires this question.
+- [ ] On a JVC TV, Back (keyCode 461) works like on Philips (8).
 - [ ] `localStorage` survives a TV restart (pairing is still there). If not, replace the store behind `platform/storage`.

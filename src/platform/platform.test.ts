@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { detectPlatform, onKey } from "./index";
+import { captureKeys, detectPlatform, onKey } from "./index";
 import { storage } from "./storage";
 
 const TITAN_UA =
@@ -28,6 +28,7 @@ describe("titan mapKey", () => {
   const p = detectPlatform(TITAN_UA);
   it.each([
     [8, "back"],
+    [461, "back"],
     [403, "red"],
     [404, "green"],
     [405, "yellow"],
@@ -136,5 +137,27 @@ describe("onKey", () => {
     off();
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
     expect(handler).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("captureKeys", () => {
+  it("takes mapped keys before onKey handlers, and releases them when stopped", () => {
+    const screen = vi.fn();
+    const offScreen = onKey(screen);
+    const dialog = vi.fn();
+    const stop = captureKeys(dialog);
+    const ev = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    window.dispatchEvent(ev);
+    expect(dialog).toHaveBeenCalledTimes(2);
+    expect(dialog).toHaveBeenLastCalledWith("back");
+    expect(ev.defaultPrevented).toBe(true);
+    expect(screen).not.toHaveBeenCalled();
+
+    stop();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(dialog).toHaveBeenCalledTimes(2);
+    expect(screen).toHaveBeenCalledTimes(1);
+    offScreen();
   });
 });

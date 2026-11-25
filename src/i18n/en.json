@@ -187,5 +187,8 @@
   "search.noneHint": "Try another word, or part of the title.",
   "search.space": "space",
   "search.delete": "Delete last character",
-  "search.clear": "Clear all"
+  "search.clear": "Clear all",
+  "exit.question": "Exit Yomi?",
+  "exit.cancel": "Cancel",
+  "exit.confirm": "Exit"
 }

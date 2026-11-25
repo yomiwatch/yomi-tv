@@ -257,7 +257,7 @@ describe("Home", () => {
 });
 
 describe("Home in the app", () => {
-  it("Back on the error after Home's own load failed exits the app instead of reloading Home", async () => {
+  it("Back on the error after Home's own load failed asks to exit instead of reloading Home", async () => {
     const data = new Map<string, string>([
       ["serverUrl", "https://s.example.nl"],
       ["deviceToken", "t"],
@@ -291,8 +291,11 @@ describe("Home in the app", () => {
     expect(screen.getByText(t("errors.network"))).toBeTruthy();
     press("Escape");
     await flush();
-    expect(platform.exit).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(t("exit.question"))).toBeTruthy();
     expect(api.home).toHaveBeenCalledTimes(1);
+    press("ArrowRight");
+    press("Enter");
+    expect(platform.exit).toHaveBeenCalledTimes(1);
     // Try again still reloads Home
     api.home.mockResolvedValueOnce(full);
     press("Enter");

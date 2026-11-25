@@ -251,13 +251,14 @@ describe("handleError", () => {
     expect(platform.exit).not.toHaveBeenCalled();
   });
 
-  it("a bottom screen's own failed load: the error replaces it, so Back exits instead of reloading", async () => {
-    const { app, platform } = await onHome();
+  it("a bottom screen's own failed load: the error replaces it, so Back asks to exit instead of reloading", async () => {
+    const { app } = await onHome();
     const retry = vi.fn(() => app.replace({ name: "home" }));
     app.handleLoadError(new NetworkError(), retry);
     expect(names(app.stack())).toEqual(["error"]);
     app.back();
-    expect(platform.exit).toHaveBeenCalledTimes(1);
+    expect(app.exitPrompt()).toBe(true);
+    app.cancelExit();
     const s = app.screen();
     if (s.name !== "error") throw new Error("expected error screen");
     s.retry!();
@@ -284,14 +285,14 @@ describe("handleError", () => {
     expect(app.screen().name).toBe("profiles");
   });
 
-  it("a load 401 whose re-check cannot reach the server: Back on the error exits", async () => {
-    const { app, api, platform } = await onHome();
+  it("a load 401 whose re-check cannot reach the server: Back on the error asks to exit", async () => {
+    const { app, api } = await onHome();
     api.server.mockRejectedValueOnce(new NetworkError());
     app.handleLoadError(new ApiError(401, "unauthorized"), () => {});
     await flush();
     expect(names(app.stack())).toEqual(["error"]);
     app.back();
-    expect(platform.exit).toHaveBeenCalledTimes(1);
+    expect(app.exitPrompt()).toBe(true);
   });
 
   it("an error that is not from the API or the network shows code unknown", async () => {
@@ -348,10 +349,23 @@ describe("navigation stack", () => {
     return ctx;
   }
 
-  it("back() on the bottom screen exits the app", async () => {
+  it("back() on the bottom screen asks to exit; confirmExit() exits", async () => {
+    const { app, platform } = await onHome();
+    expect(app.exitPrompt()).toBe(false);
+    app.back();
+    expect(app.exitPrompt()).toBe(true);
+    expect(platform.exit).not.toHaveBeenCalled();
+    expect(app.screen().name).toBe("home");
+    app.confirmExit();
+    expect(platform.exit).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancelExit() closes the question and stays", async () => {
     const { app, platform } = await onHome();
     app.back();
-    expect(platform.exit).toHaveBeenCalledTimes(1);
+    app.cancelExit();
+    expect(app.exitPrompt()).toBe(false);
+    expect(platform.exit).not.toHaveBeenCalled();
     expect(app.screen().name).toBe("home");
   });
 

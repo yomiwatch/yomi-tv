@@ -141,4 +141,25 @@ describe("App", () => {
     expect(d.api.server).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId("screen-profiles")).toBeTruthy();
   });
+
+  it("Back on the bottom screen asks to exit over the screen; Cancel stays, Exit closes the app", async () => {
+    const d = deps({ serverUrl: "https://s.example.nl", deviceToken: "t" }, async () => {
+      throw new NetworkError();
+    });
+    render(() => <App deps={d} />);
+    await flush();
+    const press = (key: string) => window.dispatchEvent(new KeyboardEvent("keydown", { key }));
+    press("Escape");
+    expect(screen.getByText(t("exit.question"))).toBeTruthy();
+    expect(screen.getByText(errorText("network"))).toBeTruthy(); // the screen stays below
+    press("Enter"); // Cancel is focused
+    expect(screen.queryByText(t("exit.question"))).toBeNull();
+    expect(d.api.server).toHaveBeenCalledTimes(1); // the OK did not reach the screen's Try again
+    expect(d.platform.exit).not.toHaveBeenCalled();
+    press("Escape");
+    press("ArrowRight");
+    press("Enter");
+    expect(d.platform.exit).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(t("exit.question"))).toBeNull();
+  });
 });

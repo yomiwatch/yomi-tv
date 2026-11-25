@@ -3,7 +3,8 @@ import { storage } from "./storage";
 
 // NOTE: arrows, OK and media keys (keyCodes below) are unconfirmed until the DevView round on a real TV.
 const CODES: Record<number, Key> = {
-  8: "back",
+  8: "back", // Philips
+  461: "back", // JVC (webOS-style code)
   13: "ok",
   37: "left",
   38: "up",

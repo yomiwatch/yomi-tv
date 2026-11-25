@@ -49,8 +49,12 @@ export interface AppState {
    * Leaving an error screen this way (its retry) drops it: Back never returns to an error.
    */
   go(s: Screen): void;
-  /** Pop the top screen; on the bottom screen exit the app. */
+  /** Pop the top screen; on the bottom screen ask whether to exit (exitPrompt). */
   back(): void;
+  /** True while the exit question is shown (Titan requires one before the app closes). */
+  exitPrompt(): boolean;
+  confirmExit(): void;
+  cancelExit(): void;
   /** Swap the top screen. */
   replace(s: Screen): void;
   /** The focus id saved for the top entry (set when a screen above it was opened); returns it once, then null. */
@@ -79,7 +83,7 @@ export interface AppState {
   /**
    * Like handleError, for the failing screen's own load (it has nothing to show without it): the error
    * always replaces the screen, also the bottom one. Back on the error then never lands on a screen that
-   * reloads and fails again; on the bottom it exits the app. `retry` re-opens the screen.
+   * reloads and fails again; on the bottom it asks to exit. `retry` re-opens the screen.
    */
   handleLoadError(e: unknown, retry: () => void, signal?: AbortSignal): void;
   /** One-line message for the pairing screen (e.g. after the device was unpaired). */
@@ -346,10 +350,12 @@ export function createAppState(deps: AppDeps): AppState {
     setEntries(entries().slice(0, -1).concat({ screen: s, focusId: null }));
   }
 
+  const [exitPrompt, setExitPrompt] = createSignal(false);
+
   function back(): void {
     const list = entries();
     if (list.length <= 1) {
-      platform.exit();
+      setExitPrompt(true);
       return;
     }
     setEntries(list.slice(0, -1));
@@ -399,6 +405,12 @@ export function createAppState(deps: AppDeps): AppState {
     starting,
     go,
     back,
+    exitPrompt,
+    confirmExit: () => {
+      setExitPrompt(false);
+      platform.exit();
+    },
+    cancelExit: () => setExitPrompt(false),
     replace,
     restoreFocus,
     api,

@@ -187,5 +187,8 @@
   "search.noneHint": "Probeer een ander woord, of zoek op een deel van de titel.",
   "search.space": "spatie",
   "search.delete": "Wis laatste teken",
-  "search.clear": "Alles wissen"
+  "search.clear": "Alles wissen",
+  "exit.question": "Wil je Yomi afsluiten?",
+  "exit.cancel": "Annuleren",
+  "exit.confirm": "Afsluiten"
 }
