@@ -7,6 +7,7 @@ import { onKey, platform } from "../platform";
 import { useApp } from "../state/app";
 import { Button } from "../ui/Button";
 import { CodeBoxes } from "../ui/CodeBoxes";
+import { Logo } from "../ui/Logo";
 import { Keyboard } from "../ui/Keyboard";
 import "./Pairing.css";
 
@@ -125,23 +126,8 @@ export function ManualAddress(props: ManualAddressProps): JSX.Element {
       data-testid="screen-manualAddress"
       style={{ position: "absolute", inset: "0", background: "var(--bg)", color: "var(--text)" }}
     >
-      <div style={{ position: "absolute", top: "72px", left: "162px", display: "flex", "align-items": "center", gap: "20px" }}>
-        <span
-          style={{
-            width: "56px",
-            height: "56px",
-            "border-radius": "14px",
-            background: "#F2B544",
-            display: "flex",
-            "align-items": "center",
-            "justify-content": "center",
-          }}
-        >
-          <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M8 5v14l11-7z" fill="#0B0D10" />
-          </svg>
-        </span>
-        <span style={{ "font-size": "28px", "font-weight": 700, "letter-spacing": "0.02em" }}>Yomi</span>
+      <div style={{ position: "absolute", top: "72px", left: "162px" }}>
+        <Logo height={56} />
       </div>
 
       <div

@@ -72,6 +72,13 @@ describe("Pairing screen", () => {
     expect(screen.getByText(t("pairing.newCode")).classList.contains("btn--focused")).toBe(true);
   });
 
+  it("shows the brand logo as an image named Yomi", () => {
+    mount({});
+    const logo = screen.getByRole("img", { name: "Yomi" }) as HTMLImageElement;
+    expect(logo.getAttribute("src")).toMatch(/yomi-logo\.svg/);
+    expect(logo.style.height).toBe("56px");
+  });
+
   it("saves the pairing and starts the app once paired", async () => {
     vi.useFakeTimers();
     const { app } = mount({ poll: async () => ({ serverURL: "http://nas:8080" }) });
@@ -119,8 +126,8 @@ describe("Pairing screen", () => {
     vi.useFakeTimers();
     mount({});
     await vi.advanceTimersByTimeAsync(10);
-    expect(screen.getByRole("img").getAttribute("data-text")).toBe("https://connect.yomi.watch/p/K7P4QX");
-    expect(screen.getByRole("img").getAttribute("aria-label")).toBe(t("pairing.qrLabel"));
+    expect(screen.getByRole("img", { name: t("pairing.qrLabel") }).getAttribute("data-text")).toBe("https://connect.yomi.watch/p/K7P4QX");
+    expect(screen.getByRole("img", { name: t("pairing.qrLabel") }).getAttribute("aria-label")).toBe(t("pairing.qrLabel"));
     expect(screen.getByText(t("pairing.scanTitle"))).toBeTruthy();
     expect(screen.getByText(t("pairing.scanSub"))).toBeTruthy();
   });
@@ -132,7 +139,7 @@ describe("Pairing screen", () => {
     connect.startPairing.mockResolvedValueOnce({ code: "ABCD23", pollToken: "p", expiresAt: new Date(Date.now() + 540_000).toISOString() });
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
     await vi.advanceTimersByTimeAsync(10);
-    expect(screen.getByRole("img").getAttribute("data-text")).toBe("https://connect.yomi.watch/p/ABCD23");
+    expect(screen.getByRole("img", { name: t("pairing.qrLabel") }).getAttribute("data-text")).toBe("https://connect.yomi.watch/p/ABCD23");
   });
 
   it("hides the QR when pairing fails", async () => {
@@ -143,7 +150,7 @@ describe("Pairing screen", () => {
       },
     });
     await vi.advanceTimersByTimeAsync(10);
-    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.queryByRole("img", { name: t("pairing.qrLabel") })).toBeNull();
     expect(screen.queryByText(t("pairing.scanTitle"))).toBeNull();
   });
 });

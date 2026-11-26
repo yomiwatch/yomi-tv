@@ -79,11 +79,6 @@
   height: 56px;
   margin-left: 12px;
   flex: 0 0 auto;
-  border-radius: 14px;
-  background: var(--amber);
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 .menu__item {
   display: flex;

@@ -2,6 +2,7 @@ import { For, Show, type JSX } from "solid-js";
 import type { Section } from "../state/app";
 import { t } from "../i18n";
 import { FocusNode, useFocused } from "../nav/solid";
+import { LogoMark } from "./Logo";
 import "./ui.css";
 
 export interface MenuRailProps {
@@ -106,9 +107,7 @@ export function MenuRail(props: MenuRailProps): JSX.Element {
           </For>
         </div>
         <div class="menu__app" aria-hidden="true">
-          <svg width="24" height="24" viewBox="0 0 24 24">
-            <path d="M8 5v14l11-7z" fill="#0b0d10" />
-          </svg>
+          <LogoMark size={56} />
         </div>
       </nav>
     </FocusNode>
