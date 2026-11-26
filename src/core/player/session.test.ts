@@ -593,6 +593,59 @@ describe("session: playback safety net", () => {
   });
 });
 
+describe("session: one long stall", () => {
+  it("restarts with the measured bandwidth after one stall of over 15 s, without reporting /failed", async () => {
+    const s = await started([], 600);
+    s.engine.bw = 900;
+    s.engine.t = 30;
+    s.engine.emit("stall");
+    await s.clock.advance(16_000);
+    expect(s.api.play).toHaveBeenCalledTimes(2);
+    expect(s.api.play.mock.calls[1][0]).toEqual(expect.objectContaining({ startSeconds: 630, bandwidthKbps: 900 }));
+    expect(s.api.playFailed).not.toHaveBeenCalled();
+  });
+
+  it("does not restart for a stall of 10 s that ends in playing", async () => {
+    const s = await started();
+    s.engine.emit("stall");
+    await s.clock.advance(10_000);
+    s.engine.emit("playing");
+    await s.clock.advance(60_000);
+    expect(s.api.play).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts a long stall against MAX_STALL_RESTARTS", async () => {
+    const s = await started();
+    for (let i = 0; i < MAX_STALL_RESTARTS; i++) {
+      s.engine.emit("stall");
+      await s.clock.advance(16_000);
+      s.engine.emit("playing");
+      await flush();
+    }
+    expect(s.api.play).toHaveBeenCalledTimes(1 + MAX_STALL_RESTARTS);
+    s.engine.emit("stall");
+    await s.clock.advance(16_000);
+    expect(s.pb.state()).toEqual({ kind: "failed", code: "playback_stalled" });
+  });
+
+  it("does not fire after stop", async () => {
+    const s = await started();
+    s.engine.emit("stall");
+    await s.clock.advance(5_000);
+    await s.pb.stop();
+    await s.clock.advance(60_000);
+    expect(s.api.play).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not fire after a pause during the stall", async () => {
+    const s = await started();
+    s.engine.emit("stall");
+    s.pb.togglePause();
+    await s.clock.advance(20_000);
+    expect(s.api.play).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("session: stall detection after an in-buffer seek", () => {
   it("counts stalls again once the seek is done, also without a playing event", async () => {
     const { pb, engine, api, clock } = await started([], 600);
@@ -677,6 +730,15 @@ describe("session: bandwidth", () => {
     await s.pb.stop();
     expect(JSON.parse(inner.get("bandwidth")!).kbps).toBe(4100);
     expect(s.engine.calls.slice(-2)).toEqual(["set bandwidth", "destroy"]);
+  });
+
+  it("remembers the bandwidth when playback fails", async () => {
+    const store = memStore();
+    const s = await started([], 600, { store });
+    s.engine.bw = 1500;
+    s.engine.emit("fatal", { kind: "network" });
+    expect(s.pb.state()).toEqual({ kind: "failed", code: "network" });
+    expect(JSON.parse(store.get("bandwidth")!).kbps).toBe(1500);
   });
 
   it("remembers the bandwidth before a restart", async () => {

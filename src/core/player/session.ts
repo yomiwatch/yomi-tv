@@ -7,7 +7,7 @@ import { ApiError, NetworkError } from "../api/errors";
 import type { TvApi } from "../api/tv";
 import type { Decision, Detail, PlayRequest, PlayResponse } from "../api/types";
 import { storage, type KeyValueStore } from "../storage";
-import { createRecovery, type Recovery, type Stage } from "./recovery";
+import { createRecovery, LONG_STALL_MS, type Recovery, type Stage } from "./recovery";
 import { rememberBandwidth, rememberedBandwidth } from "./throughput";
 import { seekPlan, titleTime } from "./timeline";
 import { chooseTracks, rememberedTracks } from "./tracks";
@@ -124,6 +124,8 @@ export function createPlayback(deps: PlaybackDeps): Playback {
   // The position while no stream is attached (loading, retrying, failed).
   let target = 0;
   let cancelTimer: (() => void) | null = null;
+  // Runs from a stall until "playing", "seeked", a pause or detach: firing means one long stall.
+  let cancelStallTimer: (() => void) | null = null;
 
   const duration = () => durationS || detail?.durationS || 0;
 
@@ -140,6 +142,11 @@ export function createPlayback(deps: PlaybackDeps): Playback {
   function clearTimer() {
     cancelTimer?.();
     cancelTimer = null;
+  }
+
+  function clearStallTimer() {
+    cancelStallTimer?.();
+    cancelStallTimer = null;
   }
 
   function every(ms: number, fn: () => void) {
@@ -171,6 +178,7 @@ export function createPlayback(deps: PlaybackDeps): Playback {
     const at = position();
     attached = false;
     clearTimer();
+    clearStallTimer();
     target = at;
     return at;
   }
@@ -183,6 +191,7 @@ export function createPlayback(deps: PlaybackDeps): Playback {
 
   function fail(code: string) {
     detach();
+    keepBandwidth();
     const old = session;
     session = null;
     if (old) {
@@ -275,6 +284,7 @@ export function createPlayback(deps: PlaybackDeps): Playback {
   engine.on("playing", () => {
     if (!attached) return;
     settling = false;
+    clearStallTimer();
     if (subtitlePending) {
       subtitlePending = false;
       applySubtitle();
@@ -287,7 +297,9 @@ export function createPlayback(deps: PlaybackDeps): Playback {
   });
 
   engine.on("seeked", () => {
-    if (attached) settling = false;
+    if (!attached) return;
+    settling = false;
+    clearStallTimer();
   });
 
   engine.on("ended", () => {
@@ -297,12 +309,24 @@ export function createPlayback(deps: PlaybackDeps): Playback {
     void sendProgress(duration() || position());
   });
 
+  /** Not reported: a stall is mostly the network, not the media (see recovery.ts). */
+  function stallFailure(r: Recovery) {
+    if (r.onStallFailure() === "giveUp") fail("playback_stalled");
+    else void restart(position(), { kind: "retrying", attempt: r.attempts() });
+  }
+
   engine.on("stall", () => {
     if (!attached || settling || state().kind !== "playing" || !recovery) return;
-    if (!recovery.onStall(deps.now())) return;
-    // Not reported: a stall is mostly the network, not the media (see recovery.ts).
-    if (recovery.onStallFailure() === "giveUp") fail("playback_stalled");
-    else void restart(position(), { kind: "retrying", attempt: recovery.attempts() });
+    const r = recovery;
+    if (r.onStall(deps.now())) {
+      stallFailure(r);
+      return;
+    }
+    // A restart sends the measured bandwidth, so the server picks a lighter step.
+    cancelStallTimer ??= deps.setTimer(() => {
+      cancelStallTimer = null;
+      if (attached && !settling && state().kind === "playing") stallFailure(r);
+    }, LONG_STALL_MS);
   });
 
   engine.on("fatal", (e) => {
@@ -372,6 +396,7 @@ export function createPlayback(deps: PlaybackDeps): Playback {
         return;
       }
       settling = true;
+      clearStallTimer();
       engine.seek(plan.mediaTime);
       if (k === "ended") {
         engine.play();
@@ -385,6 +410,7 @@ export function createPlayback(deps: PlaybackDeps): Playback {
       const k = state().kind;
       if (k === "playing") {
         engine.pause();
+        clearStallTimer();
         setState({ kind: "paused" });
         void sendProgress();
         every(KEEPALIVE_INTERVAL_MS, sendKeepalive);

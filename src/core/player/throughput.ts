@@ -30,6 +30,11 @@ export function createThroughput(window = 5, minSamples = 3): Throughput {
   };
 }
 
+/** False for what says nothing about the link: the init segment (tiny) and a fragment under 20 ms (from a cache). */
+export function countsAsSample(sn: number | "initSegment", ms: number): boolean {
+  return sn !== "initSegment" && ms >= 20;
+}
+
 export const BANDWIDTH_KEY = "bandwidth";
 export const BANDWIDTH_MAX_AGE_MS = 30 * 60_000;
 

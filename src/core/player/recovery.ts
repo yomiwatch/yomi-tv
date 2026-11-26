@@ -7,7 +7,9 @@
 // Too many stalls are not a media failure: they mostly mean a slow network,
 // and a report would make the server remember a heavier step for this TV for
 // good. They restart at the position without a report and without using up a
-// play attempt, at most MAX_STALL_RESTARTS times per title start.
+// play attempt, at most MAX_STALL_RESTARTS times per title start. One stall
+// longer than LONG_STALL_MS counts the same: on a much slower link a single
+// fragment takes that long, and three stalls would never fit in the window.
 import { ApiError } from "../api/errors";
 
 export type Stage = "video" | "audio";
@@ -32,6 +34,8 @@ export const MAX_ATTEMPTS = 4;
 export const STALL_LIMIT = 3;
 export const STALL_WINDOW_MS = 60_000;
 export const MAX_STALL_RESTARTS = 3;
+/** One stall this long (ms) is a stall failure by itself (see onStallFailure). */
+export const LONG_STALL_MS = 15_000;
 
 function noHeavierStep(e: unknown): boolean {
   return e instanceof ApiError && (e.code === "no_heavier_step" || e.status === 409);

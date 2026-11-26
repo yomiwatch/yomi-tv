@@ -4,7 +4,7 @@
 import Hls, { ErrorTypes, Events, type ErrorData, type FragLoadedData } from "hls.js";
 import type { Stage } from "./recovery";
 import type { MediaEngine } from "./session";
-import { createThroughput } from "./throughput";
+import { countsAsSample, createThroughput } from "./throughput";
 
 type FatalInfo = { kind: "media" | "network"; stage?: Stage };
 type Listener = (arg?: unknown) => void;
@@ -52,7 +52,7 @@ export function createHlsEngine(video: HTMLVideoElement): MediaEngine {
     if (data.frag.type !== "main") return;
     const { loaded, loading } = data.frag.stats;
     const ms = loading.end - loading.start;
-    if (ms > 0) throughput.sample(loaded, ms);
+    if (countsAsSample(data.frag.sn, ms)) throughput.sample(loaded, ms);
   }
 
   function dropHls() {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { KeyValueStore } from "../storage";
-import { BANDWIDTH_KEY, createThroughput, rememberBandwidth, rememberedBandwidth } from "./throughput";
+import { BANDWIDTH_KEY, countsAsSample, createThroughput, rememberBandwidth, rememberedBandwidth } from "./throughput";
 
 function memStore(init: Record<string, string> = {}): KeyValueStore {
   const data = new Map(Object.entries(init));
@@ -38,5 +38,21 @@ describe("throughput", () => {
     expect(rememberedBandwidth(store, t + 31 * 60_000)).toBeNull();
     expect(rememberedBandwidth(memStore({ [BANDWIDTH_KEY]: "x" }), t)).toBeNull();
     expect(rememberedBandwidth(memStore(), t)).toBeNull();
+  });
+});
+
+describe("countsAsSample", () => {
+  it("takes a media fragment that took real download time", () => {
+    expect(countsAsSample(0, 250)).toBe(true);
+    expect(countsAsSample(7, 20)).toBe(true);
+  });
+
+  it("skips fragments under 20 ms (served from a cache)", () => {
+    expect(countsAsSample(3, 19)).toBe(false);
+    expect(countsAsSample(3, 0)).toBe(false);
+  });
+
+  it("skips the init segment", () => {
+    expect(countsAsSample("initSegment", 500)).toBe(false);
   });
 });
