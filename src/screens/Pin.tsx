@@ -1,6 +1,6 @@
 import { createSignal, onCleanup, Show, type JSX } from "solid-js";
-import { ApiError } from "../api/errors";
-import type { Profile } from "../api/types";
+import { ApiError } from "../core/api/errors";
+import type { Profile } from "../core/api/types";
 import { errorText, t } from "../i18n";
 import { FocusNode, useFocused } from "../nav/solid";
 import { onKey } from "../platform";

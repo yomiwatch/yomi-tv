@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import en from "./en.json";
 import nl from "./nl.json";
-import { codes } from "./codes.generated";
+import { codes } from "../core/i18n/codes.generated";
 import { errorText, hasKey, t } from "./index";
 
 const enCat = en as Record<string, string>;

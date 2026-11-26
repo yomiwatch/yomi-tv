@@ -1,5 +1,5 @@
-// Generates src/i18n/codes.generated.ts from the error codes in the server's
-// internal/apierr/codes.go (shared and TV sections, up to the admin API), plus
+// Generates src/core/i18n/codes.generated.ts from the error codes in the server's
+// internal/apierr/codes.go (shared and TV sections, up to the web or admin API), plus
 // the Connect codes the TV can meet. The output is committed, so CI does not
 // need the server repo. Set YOMI_SERVER_DIR to point at a server checkout.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -10,13 +10,13 @@ const serverDir = process.env.YOMI_SERVER_DIR
   ? resolve(process.env.YOMI_SERVER_DIR)
   : fileURLToPath(new URL("../../yomi-server", import.meta.url));
 const source = resolve(serverDir, "internal/apierr/codes.go");
-const target = fileURLToPath(new URL("../src/i18n/codes.generated.ts", import.meta.url));
+const target = fileURLToPath(new URL("../src/core/i18n/codes.generated.ts", import.meta.url));
 
 // Codes of Yomi Connect that the server's list does not have.
 const connectCodes = ["pairing_unknown", "pairing_code_expired", "too_many_pending_codes"];
 
 const lines = readFileSync(source, "utf8").split("\n");
-const end = lines.findIndex((l) => l.trim().startsWith("// --- admin API"));
+const end = lines.findIndex((l) => /^\s*\/\/ --- (web|admin) API/.test(l));
 const tvPart = (end === -1 ? lines : lines.slice(0, end)).join("\n");
 const fromServer = [...tvPart.matchAll(/^\s*Code\w*\s*=\s*"([a-z0-9_]+)"/gm)].map((m) => m[1]);
 if (fromServer.length === 0) {

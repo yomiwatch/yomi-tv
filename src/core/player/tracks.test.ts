@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AudioTrack, Detail, SubtitleTrack } from "../api/types";
-import type { KeyValueStore } from "../platform/storage";
+import type { KeyValueStore } from "../storage";
 import { chooseTracks, rememberTracks, rememberedTracks } from "./tracks";
 
 function audio(index: number, language: string, channels: number, def = false): AudioTrack {

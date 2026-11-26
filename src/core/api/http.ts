@@ -21,7 +21,7 @@ function networkError(e: unknown, signal: AbortSignal | undefined): NetworkError
 export async function request<T>(base: string, path: string, opts: RequestOptions = {}): Promise<T> {
   const { method = "GET", body, token, signal, timeoutMs = 15000 } = opts;
   const headers: Record<string, string> = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (method !== "GET" && method !== "HEAD") headers["Content-Type"] = "application/json";
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
   const ctrl = new AbortController();
@@ -38,6 +38,7 @@ export async function request<T>(base: string, path: string, opts: RequestOption
       res = await fetch(joinUrl(base, path), {
         method,
         headers,
+        credentials: "same-origin",
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: ctrl.signal,
       });

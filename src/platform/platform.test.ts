@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { captureKeys, detectPlatform, onKey } from "./index";
-import { storage } from "./storage";
+import { storage } from "../core/storage";
 
 const TITAN_UA =
   "Mozilla/5.0 (Linux; Andr0id 9; TitanOS/3.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/112.0.0.0 Safari/537.36 Philips, OLED760";

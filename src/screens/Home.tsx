@@ -1,7 +1,7 @@
 import { createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
-import { imageUrl } from "../api/images";
-import type { TvApi } from "../api/tv";
-import type { Home as HomeData, Item } from "../api/types";
+import { imageUrl } from "../core/api/images";
+import type { TvApi } from "../core/api/tv";
+import type { Home as HomeData, Item } from "../core/api/types";
 import { t } from "../i18n";
 import { FocusNode, useFocusTree } from "../nav/solid";
 import { onKey } from "../platform";
@@ -11,7 +11,8 @@ import { Button } from "../ui/Button";
 import { Loading } from "../ui/Loading";
 import { MenuRail } from "../ui/MenuRail";
 import { Row } from "../ui/Row";
-import { backdropPath, displayTitle, minutesLeft, toBlock } from "./blockData";
+import { backdropPath, displayTitle, minutesLeft } from "../core/api/items";
+import { toBlock } from "./blockData";
 import "./Home.css";
 
 const HOME_TTL_MS = 60000;

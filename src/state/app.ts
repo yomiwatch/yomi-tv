@@ -2,9 +2,9 @@
 // the in-memory screen stack with per-entry focus snapshots, a small cache, startup and error
 // routing. No DOM here: the focus tree reaches this module only through `deps.currentFocus`.
 import { createContext, createSignal, useContext } from "solid-js";
-import { ApiError, NetworkError, isUnauthorized } from "../api/errors";
-import type { createTvApi, TvApi } from "../api/tv";
-import type { Capabilities, Profile, ServerInfo } from "../api/types";
+import { ApiError, NetworkError, isUnauthorized } from "../core/api/errors";
+import type { createTvApi, TvApi } from "../core/api/tv";
+import type { Capabilities, Profile, ServerInfo } from "../core/api/types";
 import { t } from "../i18n";
 import type { Platform } from "../platform";
 

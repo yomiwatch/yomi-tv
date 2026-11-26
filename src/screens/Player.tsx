@@ -2,16 +2,16 @@
 // panels, the warnings toast, the retrying/failed states and the next-episode card. All playback
 // decisions live in player/session.ts; this screen maps keys and state to the UI.
 import { createEffect, createMemo, createSignal, on, onCleanup, onMount, Show, type JSX } from "solid-js";
-import { ApiError } from "../api/errors";
-import { imageUrl } from "../api/images";
-import type { Detail } from "../api/types";
+import { ApiError } from "../core/api/errors";
+import { imageUrl } from "../core/api/images";
+import type { Detail } from "../core/api/types";
 import { errorText, hasKey, t } from "../i18n";
 import { FocusNode, useFocusTree } from "../nav/solid";
 import { platform, type Key } from "../platform";
-import { createHlsEngine } from "../player/hlsAdapter";
-import { createPlayback, type Playback, type PlaybackApi } from "../player/session";
-import { seekStep } from "../player/timeline";
-import { rememberTracks } from "../player/tracks";
+import { createHlsEngine } from "../core/player/hlsAdapter";
+import { createPlayback, type Playback, type PlaybackApi } from "../core/player/session";
+import { seekStep } from "../core/player/timeline";
+import { rememberTracks } from "../core/player/tracks";
 import { AudioPanel, audioOptionId, AUDIO_PANEL } from "../player/ui/AudioPanel";
 import { Controls } from "../player/ui/Controls";
 import { playerTitle } from "../player/ui/format";

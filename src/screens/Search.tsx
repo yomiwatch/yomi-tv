@@ -1,7 +1,7 @@
 // Search: on-screen keyboard on the left, results as a 4-column poster grid on the right. The results follow
 // the typed term after a short pause; without a term the grid shows Home's Recently added.
 import { batch, createEffect, createSignal, onCleanup, onMount, Show, untrack, type JSX } from "solid-js";
-import type { Item } from "../api/types";
+import type { Item } from "../core/api/types";
 import { t } from "../i18n";
 import { FocusNode, useFocusTree } from "../nav/solid";
 import { onKey } from "../platform";

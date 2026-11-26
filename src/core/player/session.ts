@@ -6,7 +6,7 @@ import { createSignal } from "solid-js";
 import { ApiError, NetworkError } from "../api/errors";
 import type { TvApi } from "../api/tv";
 import type { Decision, Detail, PlayResponse } from "../api/types";
-import type { KeyValueStore } from "../platform/storage";
+import type { KeyValueStore } from "../storage";
 import { createRecovery, type Recovery, type Stage } from "./recovery";
 import { seekPlan, titleTime } from "./timeline";
 import { chooseTracks, rememberedTracks } from "./tracks";
@@ -55,7 +55,7 @@ export interface PlaybackDeps {
   /** One-shot timer; returns a cancel function. */
   setTimer: (fn: () => void, ms: number) => () => void;
   profileId: number;
-  /** Where remembered tracks live; defaults to platform storage. */
+  /** Where remembered tracks live; defaults to the shared storage. */
   store?: KeyValueStore;
 }
 

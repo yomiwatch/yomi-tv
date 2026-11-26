@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NetworkError } from "../api/errors";
+import { NetworkError } from "../core/api/errors";
 import { t } from "../i18n";
 import { FocusNode, FocusRoot } from "../nav/solid";
 import { AppContext, type AppState } from "../state/app";
@@ -8,8 +8,8 @@ import { CodeBoxes } from "../ui/CodeBoxes";
 import { Pairing } from "./Pairing";
 
 // crypto.subtle resolves outside the microtask queue, which fake timers do not wait for; hash in plain TS here.
-vi.mock("../pairing/secret", async (importOriginal) => {
-  const m = await importOriginal<typeof import("../pairing/secret")>();
+vi.mock("../core/pairing/secret", async (importOriginal) => {
+  const m = await importOriginal<typeof import("../core/pairing/secret")>();
   return {
     ...m,
     newPairingSecret: async () => {

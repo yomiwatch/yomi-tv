@@ -1,5 +1,5 @@
 import { digitKey, type Key, type Platform } from "./keys";
-import { storage } from "./storage";
+import { storage } from "../core/storage";
 
 // NOTE: arrows, OK and media keys (keyCodes below) are unconfirmed until the DevView round on a real TV.
 const CODES: Record<number, Key> = {

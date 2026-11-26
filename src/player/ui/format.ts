@@ -1,5 +1,5 @@
 // Labels for the player UI: times, track names and the playback info.
-import type { AudioTrack, Decision, Detail, SubtitleTrack } from "../../api/types";
+import type { AudioTrack, Decision, Detail, SubtitleTrack } from "../../core/api/types";
 import { lang, t } from "../../i18n";
 
 const pad = (n: number) => (n < 10 ? `0${n}` : String(n));

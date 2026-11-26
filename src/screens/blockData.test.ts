@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Item } from "../api/types";
-import { minutesLeft, toBlock } from "./blockData";
+import type { Item } from "../core/api/types";
+import { minutesLeft } from "../core/api/items";
+import { toBlock } from "./blockData";
 import { posterData } from "./posterData";
 
 const api = { absolute: (p: string) => `http://s${p}` };

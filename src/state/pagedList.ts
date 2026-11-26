@@ -1,7 +1,7 @@
 import { batch, createSignal, untrack } from "solid-js";
-import { NetworkError } from "../api/errors";
+import { NetworkError } from "../core/api/errors";
 import { gridWindow } from "../ui/gridLayout";
-import type { Item, ListResult } from "../api/types";
+import type { Item, ListResult } from "../core/api/types";
 
 export interface PagedSnapshot {
   total: number | null;

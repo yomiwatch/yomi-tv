@@ -1,5 +1,5 @@
 import { Show, type JSX } from "solid-js";
-import type { Item } from "../../api/types";
+import type { Item } from "../../core/api/types";
 import { t } from "../../i18n";
 import { FocusNode, useFocused } from "../../nav/solid";
 import "./player.css";

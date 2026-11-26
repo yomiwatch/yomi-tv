@@ -63,6 +63,22 @@ describe("request", () => {
     expect(calls[0].init.body).toBe('{"x":1}');
   });
 
+  it("sends JSON content type and same-origin credentials on every non-GET request", async () => {
+    await request(BASE, "/api/v1/favorites/3", { method: "DELETE" });
+    await request(BASE, "/api/v1/play/keepalive", { method: "POST" });
+    for (const c of calls) {
+      expect(header(c, "Content-Type")).toBe("application/json");
+      expect(c.init.credentials).toBe("same-origin");
+    }
+    expect(calls[0].init.body).toBeUndefined();
+  });
+
+  it("sends no content type on GET", async () => {
+    await request(BASE, "/a");
+    expect(header(calls[0], "Content-Type")).toBeNull();
+    expect(calls[0].init.credentials).toBe("same-origin");
+  });
+
   it("turns a fetch rejection into NetworkError", async () => {
     respond = async () => {
       throw new TypeError("Failed to fetch");

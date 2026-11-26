@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, NetworkError } from "../api/errors";
 import type { Decision, Detail, PlayRequest, PlayResponse } from "../api/types";
-import type { KeyValueStore } from "../platform/storage";
+import type { KeyValueStore } from "../storage";
 import { createRecovery, MAX_STALL_RESTARTS } from "./recovery";
 import { createPlayback, type MediaEngine, type PlaybackApi } from "./session";
 

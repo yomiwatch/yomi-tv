@@ -1,5 +1,5 @@
 import { digitKey, type Key, type Platform } from "./keys";
-import { storage } from "./storage";
+import { storage } from "../core/storage";
 
 const KEYS: Record<string, Key> = {
   ArrowUp: "up",

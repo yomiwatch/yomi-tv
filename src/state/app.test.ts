@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, NetworkError } from "../api/errors";
-import type { TokenSource, TvApi } from "../api/tv";
-import type { Capabilities, Profile, ServerInfo } from "../api/types";
+import { ApiError, NetworkError } from "../core/api/errors";
+import type { TokenSource, TvApi } from "../core/api/tv";
+import type { Capabilities, Profile, ServerInfo } from "../core/api/types";
 import { t } from "../i18n";
 import type { KeyValueStore, Platform } from "../platform";
 import { createAppState, type Screen } from "./app";

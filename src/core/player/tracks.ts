@@ -1,7 +1,6 @@
 // Audio and subtitle choice, remembered per profile by language.
 import type { Detail, SubtitleTrack } from "../api/types";
-import { platform } from "../platform";
-import type { KeyValueStore } from "../platform/storage";
+import { storage, type KeyValueStore } from "../storage";
 
 export interface RememberedTracks {
   audioLang?: string;
@@ -52,7 +51,7 @@ const key = (profileId: number) => `tracks.${profileId}`; // stored as yomi.trac
 export function rememberTracks(
   profileId: number,
   choice: RememberedTracks,
-  store: KeyValueStore = platform.storage,
+  store: KeyValueStore = storage,
 ): void {
   const value: RememberedTracks = {};
   if (choice.audioLang) value.audioLang = choice.audioLang;
@@ -60,7 +59,7 @@ export function rememberTracks(
   store.set(key(profileId), JSON.stringify(value));
 }
 
-export function rememberedTracks(profileId: number, store: KeyValueStore = platform.storage): RememberedTracks {
+export function rememberedTracks(profileId: number, store: KeyValueStore = storage): RememberedTracks {
   const raw = store.get(key(profileId));
   if (!raw) return {};
   let parsed: unknown;

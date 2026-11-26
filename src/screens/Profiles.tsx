@@ -1,5 +1,5 @@
 import { createSignal, For, onCleanup, Show, type JSX } from "solid-js";
-import type { Profile } from "../api/types";
+import type { Profile } from "../core/api/types";
 import { t } from "../i18n";
 import { FocusNode, useFocused } from "../nav/solid";
 import { onKey } from "../platform";

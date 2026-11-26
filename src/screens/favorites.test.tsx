@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { TvApi } from "../api/tv";
-import type { Item } from "../api/types";
+import type { TvApi } from "../core/api/tv";
+import type { Item } from "../core/api/types";
 import { t } from "../i18n";
 import { FocusRoot, useFocusTree } from "../nav/solid";
 import { AppContext, type AppState } from "../state/app";

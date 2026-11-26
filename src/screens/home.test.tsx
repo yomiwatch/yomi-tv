@@ -1,8 +1,8 @@
 import { cleanup, render, screen } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NetworkError } from "../api/errors";
-import type { TvApi } from "../api/tv";
-import type { Home as HomeData, Item } from "../api/types";
+import { NetworkError } from "../core/api/errors";
+import type { TvApi } from "../core/api/tv";
+import type { Home as HomeData, Item } from "../core/api/types";
 import { App } from "../App";
 import { t } from "../i18n";
 import { FocusRoot } from "../nav/solid";

@@ -12,10 +12,10 @@ import {
   type JSX,
   type Setter,
 } from "solid-js";
-import { ApiError, isUnauthorized } from "../api/errors";
-import { imageUrl } from "../api/images";
-import type { TvApi } from "../api/tv";
-import type { Detail as DetailData, Item, Progress } from "../api/types";
+import { ApiError, isUnauthorized } from "../core/api/errors";
+import { imageUrl } from "../core/api/images";
+import type { TvApi } from "../core/api/tv";
+import type { Detail as DetailData, Item, Progress } from "../core/api/types";
 import { errorText, t } from "../i18n";
 import { FocusNode, useFocused, useFocusTree } from "../nav/solid";
 import { onKey } from "../platform";
@@ -27,7 +27,8 @@ import { MenuRail } from "../ui/MenuRail";
 import { Row } from "../ui/Row";
 import { createToast, Toast } from "../ui/Toast";
 import { Backdrop } from "../ui/Backdrop";
-import { backdropPath, displayTitle, episodeTitle, minutesLeft, toBlock } from "./blockData";
+import { backdropPath, displayTitle, minutesLeft, resumeAt } from "../core/api/items";
+import { episodeTitle, toBlock } from "./blockData";
 import "./Detail.css";
 
 const HOME_TTL_MS = 60000; // same cache entry as the Home screen
@@ -83,11 +84,6 @@ interface RowModel {
   onLoaded?: (list: Item[]) => void;
   /** Set by RowView while mounted: swaps the items in and keeps focus in the row if its placeholder had it. */
   arrive?: (list: Item[], set: Setter<Item[] | null>) => void;
-}
-
-/** Playable position: a saved, unfinished position, else 0. */
-function resumeAt(p: Progress | undefined): number {
-  return p && !p.watched && p.positionS > 0 ? p.positionS : 0;
 }
 
 function hasResume(p: Progress | undefined): p is Progress {

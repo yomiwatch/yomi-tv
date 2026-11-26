@@ -3,7 +3,7 @@ import type { Key, Platform } from "./keys";
 import { createTitan } from "./titan";
 
 export type { Key, Platform } from "./keys";
-export type { KeyValueStore } from "./storage";
+export type { KeyValueStore } from "../core/storage";
 
 export function detectPlatform(userAgent: string): Platform {
   return /TitanOS/i.test(userAgent) ? createTitan(userAgent) : createDesktop();

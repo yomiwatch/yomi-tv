@@ -1,7 +1,7 @@
 // Item → PosterData for the poster grids (Movies, Series, Favorites, Search).
-import { imageUrl } from "../api/images";
-import type { TvApi } from "../api/tv";
-import type { Item } from "../api/types";
+import { imageUrl } from "../core/api/images";
+import type { TvApi } from "../core/api/tv";
+import type { Item } from "../core/api/types";
 import { t } from "../i18n";
 import type { PosterData } from "../ui/Poster";
 

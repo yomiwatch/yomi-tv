@@ -1,4 +1,4 @@
-import type { KeyValueStore } from "../platform/storage";
+import type { KeyValueStore } from "../core/storage";
 
 const KEY = "motion";
 
