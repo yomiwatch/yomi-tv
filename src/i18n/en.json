@@ -52,6 +52,7 @@
   "errors.pairing_unknown": "This pairing is no longer valid. Start again",
   "errors.pairing_code_expired": "This code has expired. Get a new one",
   "errors.too_many_pending_codes": "Too many codes requested. Try again later",
+  "errors.wrong_address": "This address is for TVs only. Use the server’s web address in a browser",
   "errors.unknown": "Something went wrong ({code})",
   "errors.network": "Can't reach your server",
   "errors.cannot_play": "This title can't be played on this TV",

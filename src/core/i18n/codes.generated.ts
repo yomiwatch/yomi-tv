@@ -43,6 +43,7 @@ export const codes = [
   "user_unauthorized",
   "invitation_invalid",
   "password_link_invalid",
+  "wrong_address",
   "pairing_unknown",
   "pairing_code_expired",
   "too_many_pending_codes",
