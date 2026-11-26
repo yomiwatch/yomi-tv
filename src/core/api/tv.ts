@@ -29,12 +29,13 @@ export function createTvApi(baseUrl: string, tokens: TokenSource) {
         body: { deviceName, secretHash },
       }),
     /** `secret` is the value whose hash was sent with the code request. */
-    exchange: (code: string, deviceName: string, secret: string) =>
+    exchange: (code: string, deviceName: string, secret: string, timeoutMs?: number) =>
       request<{ deviceToken: string }>(base, "/api/v1/devices/exchange", {
         method: "POST",
         body: { code, deviceName, secret },
+        timeoutMs,
       }),
-    server: () => request<ServerInfo>(base, "/api/v1/server", { token: asDevice() }),
+    server: (timeoutMs?: number) => request<ServerInfo>(base, "/api/v1/server", { token: asDevice(), timeoutMs }),
     selectProfile: (id: number, pin?: string) =>
       request<{ sessionToken: string }>(base, `/api/v1/profiles/${id}/select`, {
         method: "POST",

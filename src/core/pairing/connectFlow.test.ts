@@ -23,9 +23,9 @@ function setup() {
   let t = 1_000_000;
   const connect = {
     startPairing: vi.fn(async (_h: string) => ({ code: "K7P4QX", pollToken: "p1", expiresAt: new Date(t + 600_000).toISOString() })),
-    pollPairing: vi.fn(async (_: string) => ({ serverURL: "" })),
+    pollPairing: vi.fn(async (_: string): Promise<{ serverURL: string; lanURL?: string }> => ({ serverURL: "" })),
   };
-  const tv = { exchange: vi.fn(async (_c: string, _n: string, _s: string) => ({ deviceToken: "dev-1" })) };
+  const tv = { exchange: vi.fn(async (_c: string, _n: string, _s: string, _t?: number) => ({ deviceToken: "dev-1" })) };
   const makeTvApi = vi.fn((_url: string) => tv);
   const flow = createConnectFlow({
     connect,
@@ -75,7 +75,7 @@ describe("connectFlow", () => {
     flow.start();
     await vi.advanceTimersByTimeAsync(2000);
     expect(makeTvApi).toHaveBeenCalledWith("http://192.168.1.5:8080");
-    expect(tv.exchange).toHaveBeenCalledWith("K7P4QX", "Living room", expect.stringMatching(B64URL43));
+    expect(tv.exchange).toHaveBeenCalledWith("K7P4QX", "Living room", expect.stringMatching(B64URL43), 15000);
     expect(connect.startPairing).toHaveBeenCalledWith(expect.stringMatching(B64URL43));
     expect(hashOf(tv.exchange.mock.calls[0][2])).toBe(connect.startPairing.mock.calls[0][0]);
     expect(flow.state()).toEqual({ kind: "paired", serverUrl: "http://192.168.1.5:8080", deviceToken: "dev-1" });
@@ -195,7 +195,7 @@ describe("connectFlow", () => {
     expect(flow.state()).toEqual({ kind: "exchanging", serverUrl: "https://s.yomi.watch" });
     await flush();
     expect(tv.exchange).toHaveBeenCalledTimes(2);
-    expect(tv.exchange).toHaveBeenLastCalledWith("K7P4QX", "Living room", tv.exchange.mock.calls[0][2]);
+    expect(tv.exchange).toHaveBeenLastCalledWith("K7P4QX", "Living room", tv.exchange.mock.calls[0][2], 15000);
     expect(hashOf(tv.exchange.mock.calls[1][2])).toBe(connect.startPairing.mock.calls[0][0]);
     expect(makeTvApi).toHaveBeenLastCalledWith("https://s.yomi.watch");
     expect(connect.startPairing).toHaveBeenCalledTimes(1);
@@ -345,5 +345,44 @@ describe("connectFlow", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(connect.pollPairing).not.toHaveBeenCalled();
     expect(connect.startPairing).toHaveBeenCalledTimes(1);
+  });
+
+  it("exchanges on the lanURL first", async () => {
+    const { flow, connect, makeTvApi, tv } = setup();
+    connect.pollPairing.mockResolvedValueOnce({ serverURL: "https://abc.s.yomi.watch:9443", lanURL: "https://lan.abc.s.yomi.watch:8098" });
+    flow.start();
+    await vi.advanceTimersByTimeAsync(2000);
+    await flush();
+    expect(makeTvApi).toHaveBeenCalledTimes(1);
+    expect(makeTvApi).toHaveBeenCalledWith("https://lan.abc.s.yomi.watch:8098");
+    expect(tv.exchange.mock.calls[0][3]).toBe(3000);
+    expect(flow.state()).toEqual({
+      kind: "paired",
+      serverUrl: "https://abc.s.yomi.watch:9443",
+      lanUrl: "https://lan.abc.s.yomi.watch:8098",
+      deviceToken: "dev-1",
+    });
+  });
+
+  it("falls back to serverURL when the LAN URL fails", async () => {
+    const { flow, connect, makeTvApi, tv } = setup();
+    connect.pollPairing.mockResolvedValueOnce({ serverURL: "https://abc.s.yomi.watch:9443", lanURL: "https://lan.abc.s.yomi.watch:8098" });
+    tv.exchange.mockRejectedValueOnce(new NetworkError());
+    flow.start();
+    await vi.advanceTimersByTimeAsync(2000);
+    await flush();
+    expect(makeTvApi.mock.calls.map((c) => c[0])).toEqual(["https://lan.abc.s.yomi.watch:8098", "https://abc.s.yomi.watch:9443"]);
+    expect(tv.exchange.mock.calls[1][3]).toBe(15000);
+    expect(flow.state().kind).toBe("paired");
+  });
+
+  it("without a lanURL the paired state has none and a public failure is routerBlocked", async () => {
+    const { flow, connect, tv } = setup();
+    connect.pollPairing.mockResolvedValueOnce({ serverURL: "https://media.example" });
+    tv.exchange.mockRejectedValueOnce(new NetworkError());
+    flow.start();
+    await vi.advanceTimersByTimeAsync(2000);
+    await flush();
+    expect(flow.state()).toEqual({ kind: "routerBlocked", serverUrl: "https://media.example" });
   });
 });

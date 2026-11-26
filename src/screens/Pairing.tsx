@@ -55,7 +55,7 @@ export function Pairing(props: PairingProps): JSX.Element {
   createEffect(() => {
     const s = state();
     if (s.kind === "paired") {
-      app.savePairing(s.serverUrl, s.deviceToken);
+      app.savePairing(s.serverUrl, s.deviceToken, s.lanUrl);
       void app.start();
     }
   });

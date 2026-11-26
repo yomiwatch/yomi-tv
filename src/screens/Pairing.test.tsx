@@ -76,7 +76,7 @@ describe("Pairing screen", () => {
     vi.useFakeTimers();
     const { app } = mount({ poll: async () => ({ serverURL: "http://nas:8080" }) });
     await vi.advanceTimersByTimeAsync(2100);
-    expect(app.savePairing).toHaveBeenCalledWith("http://nas:8080", "tok");
+    expect(app.savePairing).toHaveBeenCalledWith("http://nas:8080", "tok", undefined);
     expect(app.start).toHaveBeenCalled();
   });
 
@@ -111,7 +111,7 @@ describe("Pairing screen", () => {
     await vi.advanceTimersByTimeAsync(10);
     expect(connect.startPairing).toHaveBeenCalledTimes(1);
     expect(exchange).toHaveBeenCalledTimes(2);
-    expect(exchange).toHaveBeenLastCalledWith("K7P4QX", expect.any(String), (exchange.mock.calls[0] as unknown[])[2]);
-    expect(app.savePairing).toHaveBeenCalledWith("http://nas:8080", "tok");
+    expect(exchange).toHaveBeenLastCalledWith("K7P4QX", expect.any(String), (exchange.mock.calls[0] as unknown[])[2], 15000);
+    expect(app.savePairing).toHaveBeenCalledWith("http://nas:8080", "tok", undefined);
   });
 });

@@ -1,6 +1,7 @@
 // Pairing with Yomi Connect: ask for a code, poll until a server claims it, then exchange the code
 // with that server for a device token. No DOM and no Solid: the screen reads `state()` through `onState`.
 import { ApiError, NetworkError } from "../api/errors";
+import { pickBase } from "../api/pickBase";
 import type { ConnectApi } from "../api/connect";
 import type { TvApi } from "../api/tv";
 import { newPairingSecret, type PairingSecret } from "./secret";
@@ -9,12 +10,13 @@ export type ConnectState =
   | { kind: "loading" }
   | { kind: "waiting"; code: string; expiresAt: number }
   | { kind: "exchanging"; serverUrl: string }
-  | { kind: "paired"; serverUrl: string; deviceToken: string }
+  | { kind: "paired"; serverUrl: string; lanUrl?: string; deviceToken: string }
   | { kind: "routerBlocked"; serverUrl: string }
   | { kind: "error"; code: string };
 
 export interface ConnectFlowDeps {
   connect: Pick<ConnectApi, "startPairing" | "pollPairing">;
+  /** The exchange goes to the LAN address first (when the server has one), then to the public one. */
   makeTvApi: (serverUrl: string) => Pick<TvApi, "exchange">;
   deviceName: string;
   now: () => number;
@@ -47,7 +49,7 @@ export function createConnectFlow(deps: ConnectFlowDeps): ConnectFlow {
   let run = 0;
   let failures = 0;
   /** The code a server claimed and its secret, kept in memory for retryExchange. */
-  let claimed: { serverUrl: string; code: string; secret: string } | null = null;
+  let claimed: { serverUrl: string; lanUrl?: string; code: string; secret: string } | null = null;
 
   const set = (s: ConnectState) => {
     state = s;
@@ -96,7 +98,7 @@ export function createConnectFlow(deps: ConnectFlowDeps): ConnectFlow {
       const r = await deps.connect.pollPairing(token);
       if (my !== run) return;
       failures = 0;
-      if (r.serverURL) return void exchange(my, r.serverURL, code, secret);
+      if (r.serverURL) return void exchange(my, r.serverURL, r.lanURL || undefined, code, secret);
       again(POLL_MS);
     } catch (e) {
       if (my !== run) return;
@@ -113,13 +115,14 @@ export function createConnectFlow(deps: ConnectFlowDeps): ConnectFlow {
     }
   }
 
-  async function exchange(my: number, serverUrl: string, code: string, secret: string) {
-    claimed = { serverUrl, code, secret };
+  async function exchange(my: number, serverUrl: string, lanUrl: string | undefined, code: string, secret: string) {
+    claimed = { serverUrl, lanUrl, code, secret };
     set({ kind: "exchanging", serverUrl });
     try {
-      const r = await deps.makeTvApi(serverUrl).exchange(code, deps.deviceName, secret);
+      const candidates = lanUrl && lanUrl !== serverUrl ? [lanUrl, serverUrl] : [serverUrl];
+      const { value } = await pickBase(candidates, (base, ms) => deps.makeTvApi(base).exchange(code, deps.deviceName, secret, ms));
       if (my !== run) return;
-      set({ kind: "paired", serverUrl, deviceToken: r.deviceToken });
+      set({ kind: "paired", serverUrl, ...(lanUrl ? { lanUrl } : {}), deviceToken: value.deviceToken });
     } catch (e) {
       if (my !== run) return;
       if (e instanceof NetworkError) set({ kind: "routerBlocked", serverUrl });
@@ -135,7 +138,7 @@ export function createConnectFlow(deps: ConnectFlowDeps): ConnectFlow {
       if (state.kind !== "routerBlocked" || !claimed) return;
       cancel?.();
       cancel = null;
-      void exchange(++run, claimed.serverUrl, claimed.code, claimed.secret);
+      void exchange(++run, claimed.serverUrl, claimed.lanUrl, claimed.code, claimed.secret);
     },
     stop() {
       run++;

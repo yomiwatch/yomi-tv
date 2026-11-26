@@ -93,6 +93,9 @@ export interface ServerInfo {
   name: string;
   version: string;
   profiles: Profile[];
+  /** The server's public and LAN addresses; absent on an older server, empty when the LAN name is off. */
+  url?: string;
+  lanUrl?: string;
 }
 
 export interface Capabilities {
@@ -151,4 +154,6 @@ export interface PairStart {
 export interface PairPoll {
   /** Empty until the pairing is claimed. */
   serverURL: string;
+  /** The LAN address, when the server has one. */
+  lanURL?: string;
 }

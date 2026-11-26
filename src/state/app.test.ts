@@ -33,7 +33,7 @@ function setup(opts: { stored?: Record<string, string>; profiles?: Profile[] } =
     storage: store,
   };
   const api = {
-    server: vi.fn(async () => info(opts.profiles ?? [anna, ben])),
+    server: vi.fn(async (_ms?: number) => info(opts.profiles ?? [anna, ben])),
     putCapabilities: vi.fn(async () => undefined),
     selectProfile: vi.fn(async () => ({ sessionToken: "sess-1" })),
   };
@@ -68,6 +68,66 @@ const names = (stack: readonly Screen[]) =>
   stack.map((s) => ("itemId" in s ? `${s.name} ${s.itemId}` : s.name));
 
 afterEach(() => vi.restoreAllMocks());
+
+describe("start with a LAN address", () => {
+  const LAN = "https://lan.abc.s.yomi.watch:8098";
+  const PUB = "https://abc.s.yomi.watch:8098";
+  const stored = { serverUrl: PUB, deviceToken: "dev-1", lanUrl: LAN };
+
+  it("starts on the LAN URL when it answers", async () => {
+    const { app, makeApi } = setup({ stored });
+    await app.start();
+    expect(makeApi.mock.calls.map((c) => c[0])).toEqual([LAN]);
+    expect(app.screen().name).toBe("profiles");
+  });
+
+  it("falls back to the public URL", async () => {
+    const { app, api, makeApi } = setup({ stored });
+    api.server.mockRejectedValueOnce(new NetworkError());
+    await app.start();
+    await flush();
+    expect(makeApi.mock.calls.map((c) => c[0])).toEqual([LAN, PUB]);
+    expect(app.screen().name).toBe("profiles");
+    expect(api.server.mock.calls.map((c) => c[0])).toEqual([3000, 15000]);
+  });
+
+  it("derives the LAN name for a TV paired before the LAN name existed", async () => {
+    const { app, makeApi } = setup({ stored: { serverUrl: PUB, deviceToken: "dev-1" } });
+    await app.start();
+    expect(makeApi.mock.calls[0][0]).toBe(LAN);
+  });
+
+  it("all addresses failing shows the error screen", async () => {
+    const { app, api } = setup({ stored });
+    api.server.mockRejectedValue(new NetworkError());
+    await app.start();
+    expect(app.screen()).toMatchObject({ name: "error", code: "network" });
+  });
+
+  it("stores the url and lanUrl the server reports", async () => {
+    const { app, api, store } = setup({ stored });
+    api.server.mockResolvedValueOnce({ ...info([anna, ben]), url: "https://abc.s.yomi.watch:9443", lanUrl: "https://lan.abc.s.yomi.watch:9443" });
+    await app.start();
+    expect(store.data.get("serverUrl")).toBe("https://abc.s.yomi.watch:9443");
+    expect(store.data.get("lanUrl")).toBe("https://lan.abc.s.yomi.watch:9443");
+  });
+
+  it("an empty lanUrl removes the stored one", async () => {
+    const { app, api, store } = setup({ stored });
+    api.server.mockResolvedValueOnce({ ...info([anna, ben]), url: PUB, lanUrl: "" });
+    await app.start();
+    expect(store.data.has("lanUrl")).toBe(false);
+    expect(store.data.get("serverUrl")).toBe(PUB);
+  });
+
+  it("savePairing stores the lanUrl; clearPairing removes it", () => {
+    const { app, store } = setup({ stored: {} });
+    app.savePairing(PUB, "dev-2", LAN);
+    expect(store.data.get("lanUrl")).toBe(LAN);
+    app.clearPairing();
+    expect(store.data.has("lanUrl")).toBe(false);
+  });
+});
 
 describe("start", () => {
   it("goes to pairing without a stored pairing", async () => {

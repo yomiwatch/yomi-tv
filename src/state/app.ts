@@ -3,6 +3,7 @@
 // routing. No DOM here: the focus tree reaches this module only through `deps.currentFocus`.
 import { createContext, createSignal, useContext } from "solid-js";
 import { ApiError, NetworkError, isUnauthorized } from "../core/api/errors";
+import { pickBase, serverCandidates } from "../core/api/pickBase";
 import type { createTvApi, TvApi } from "../core/api/tv";
 import type { Capabilities, Profile, ServerInfo } from "../core/api/types";
 import { t } from "../i18n";
@@ -68,7 +69,7 @@ export interface AppState {
   server(): ServerInfo | null;
   profile(): Profile | null;
   start(): Promise<void>;
-  savePairing(baseUrl: string, deviceToken: string): void;
+  savePairing(baseUrl: string, deviceToken: string, lanUrl?: string): void;
   /** Forget the pairing and go to the pairing screen; "unpaired" sets the notice. */
   clearPairing(reason?: "unpaired"): void;
   setSession(profile: Profile, token: string): void;
@@ -106,6 +107,7 @@ interface Entry {
 }
 
 const KEY_URL = "serverUrl"; // stored as yomi.serverUrl (storage adds the prefix)
+const KEY_LAN = "lanUrl"; // stored as yomi.lanUrl
 const KEY_TOKEN = "deviceToken"; // stored as yomi.deviceToken
 const MAX_STACK = 10;
 /** Errors "Try again" can never fix: the title is gone or hidden for this profile. */
@@ -176,6 +178,7 @@ export function createAppState(deps: AppDeps): AppState {
   function clearPairing(reason?: "unpaired"): void {
     startRun++; // a start() in flight must not overwrite this
     store.remove(KEY_URL);
+    store.remove(KEY_LAN);
     store.remove(KEY_TOKEN);
     deviceToken = null;
     setApi(null);
@@ -186,8 +189,10 @@ export function createAppState(deps: AppDeps): AppState {
     reset({ name: "pairing" });
   }
 
-  function savePairing(baseUrl: string, token: string): void {
+  function savePairing(baseUrl: string, token: string, lanUrl?: string): void {
     store.set(KEY_URL, baseUrl);
+    if (lanUrl) store.set(KEY_LAN, lanUrl);
+    else store.remove(KEY_LAN);
     store.set(KEY_TOKEN, token);
     deviceToken = token;
     setApi(makeApi(baseUrl));
@@ -227,13 +232,18 @@ export function createAppState(deps: AppDeps): AppState {
       return;
     }
     deviceToken = token;
-    const tv = makeApi(url);
-    setApi(tv);
     setStarting(true);
     try {
       let info: ServerInfo;
+      let tv: TvApi;
       try {
-        info = await tv.server();
+        // LAN first (a short timeout), then the public address; the session then lives on the base that answered
+        const picked = await pickBase(serverCandidates(url, store.get(KEY_LAN)), (b, ms) => {
+          const candidate = makeApi(b);
+          return candidate.server(ms).then((value) => ({ candidate, value }));
+        });
+        tv = picked.value.candidate;
+        info = picked.value.value;
       } catch (e) {
         if (!live()) return;
         if (isUnauthorized(e)) clearPairing("unpaired");
@@ -241,7 +251,11 @@ export function createAppState(deps: AppDeps): AppState {
         return;
       }
       if (!live()) return;
+      setApi(tv);
       setServer(info);
+      if (info.url && info.url !== url) store.set(KEY_URL, info.url);
+      if (info.lanUrl && info.lanUrl !== store.get(KEY_LAN)) store.set(KEY_LAN, info.lanUrl);
+      else if (info.lanUrl === "") store.remove(KEY_LAN);
       deps
         .detectCaps()
         .then((caps) => tv.putCapabilities(caps))
