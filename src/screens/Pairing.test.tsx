@@ -26,7 +26,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function mount(opts: { poll?: () => Promise<{ serverURL: string }>; exchange?: () => Promise<{ deviceToken: string }>; notice?: string }) {
+function mount(opts: { start?: () => Promise<{ code: string; pollToken: string; expiresAt: string }>; poll?: () => Promise<{ serverURL: string }>; exchange?: () => Promise<{ deviceToken: string }>; notice?: string }) {
   const app = {
     savePairing: vi.fn(),
     start: vi.fn(async () => undefined),
@@ -35,7 +35,7 @@ function mount(opts: { poll?: () => Promise<{ serverURL: string }>; exchange?: (
     notice: () => opts.notice ?? null,
   } as unknown as AppState;
   const connect = {
-    startPairing: vi.fn(async () => ({ code: "K7P4QX", pollToken: "p", expiresAt: new Date(Date.now() + 540_000).toISOString() })),
+    startPairing: vi.fn(opts.start ?? (async () => ({ code: "K7P4QX", pollToken: "p", expiresAt: new Date(Date.now() + 540_000).toISOString() }))),
     pollPairing: vi.fn(opts.poll ?? (async () => ({ serverURL: "" }))),
   };
   const exchange = vi.fn(opts.exchange ?? (async () => ({ deviceToken: "tok" })));
@@ -113,5 +113,37 @@ describe("Pairing screen", () => {
     expect(exchange).toHaveBeenCalledTimes(2);
     expect(exchange).toHaveBeenLastCalledWith("K7P4QX", expect.any(String), (exchange.mock.calls[0] as unknown[])[2], 15000);
     expect(app.savePairing).toHaveBeenCalledWith("http://nas:8080", "tok", undefined);
+  });
+
+  it("shows a QR code with the Connect URL while waiting", async () => {
+    vi.useFakeTimers();
+    mount({});
+    await vi.advanceTimersByTimeAsync(10);
+    expect(screen.getByRole("img").getAttribute("data-text")).toBe("https://connect.yomi.watch/k/K7P4QX");
+    expect(screen.getByRole("img").getAttribute("aria-label")).toBe(t("pairing.qrLabel"));
+    expect(screen.getByText(t("pairing.scanTitle"))).toBeTruthy();
+    expect(screen.getByText(t("pairing.scanSub"))).toBeTruthy();
+  });
+
+  it("redraws the QR for a new code", async () => {
+    vi.useFakeTimers();
+    const { connect } = mount({});
+    await vi.advanceTimersByTimeAsync(10);
+    connect.startPairing.mockResolvedValueOnce({ code: "ABCD23", pollToken: "p", expiresAt: new Date(Date.now() + 540_000).toISOString() });
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(screen.getByRole("img").getAttribute("data-text")).toBe("https://connect.yomi.watch/k/ABCD23");
+  });
+
+  it("hides the QR when pairing fails", async () => {
+    vi.useFakeTimers();
+    mount({
+      start: async () => {
+        throw new NetworkError();
+      },
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.queryByText(t("pairing.scanTitle"))).toBeNull();
   });
 });

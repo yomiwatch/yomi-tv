@@ -7,7 +7,9 @@ import { createConnectFlow, type ConnectState } from "../core/pairing/connectFlo
 import { onKey, platform } from "../platform";
 import { useApp } from "../state/app";
 import { Button } from "../ui/Button";
+import { pairUrl } from "../core/pairing/code";
 import { CodeBoxes } from "../ui/CodeBoxes";
+import { QrCode } from "../ui/QrCode";
 import "./Pairing.css";
 
 export interface PairingProps {
@@ -117,7 +119,9 @@ export function Pairing(props: PairingProps): JSX.Element {
           </Show>
           <h1 style={{ margin: "0", "font-size": "64px", "font-weight": 700, "line-height": 1.1 }}>{t("pairing.title")}</h1>
           <p style={{ margin: "0", "font-size": "28px", "line-height": 1.45, color: "#C9CDD5", "max-width": "900px" }}>
-            {t("pairing.explain")}
+            {t("pairing.explainBefore")}
+            <span style={{ color: "#FFFFFF", "font-weight": 600 }}>{t("pairing.explainPath")}</span>
+            {t("pairing.explainAfter")}
           </p>
         </div>
 
@@ -166,6 +170,27 @@ export function Pairing(props: PairingProps): JSX.Element {
           </Switch>
         </div>
       </div>
+
+      <Show when={code()}>
+        <div
+          style={{
+            position: "absolute",
+            top: "250px",
+            right: "162px",
+            width: "420px",
+            display: "flex",
+            "flex-direction": "column",
+            "align-items": "center",
+            gap: "24px",
+          }}
+        >
+          <QrCode text={pairUrl(CONNECT_URL, code())} size={380} label={t("pairing.qrLabel")} />
+          <div style={{ display: "flex", "flex-direction": "column", "align-items": "center", gap: "6px", "text-align": "center" }}>
+            <span style={{ "font-size": "26px", "font-weight": 600, color: "#FFFFFF" }}>{t("pairing.scanTitle")}</span>
+            <span style={{ "font-size": "22px", color: "#A3A8B3" }}>{t("pairing.scanSub")}</span>
+          </div>
+        </div>
+      </Show>
 
       <div style={{ position: "absolute", left: "162px", bottom: "96px" }}>
         <FocusNode id="pairing" kind="row" index={0}>
