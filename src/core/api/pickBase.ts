@@ -39,3 +39,32 @@ export async function pickBase<T>(
   }
   throw last;
 }
+
+/**
+ * The server URL to store once the server reported `reported` (and `reportedLan`). A stored public URL
+ * (on another port than the stored or derived LAN URL) is kept when the report is only the TV-port
+ * fallback: the same host on the reported LAN URL's port. The server reports that while internet access
+ * is off or Connect refused it; a TV outside the home would be stranded on it.
+ */
+export function nextServerUrl(stored: string, storedLan: string | null, reported: string, reportedLan: string | null): string {
+  const s = parse(stored);
+  const r = parse(reported);
+  const rl = reportedLan ? parse(reportedLan) : null;
+  const sl = parse(storedLan || deriveLan(stored) || "");
+  if (!s || !r || !rl) return reported;
+  const fallback = r.hostname === s.hostname && port(r) === port(rl);
+  const storedPublic = port(s) !== (sl ? port(sl) : port(rl));
+  return fallback && storedPublic ? stored : reported;
+}
+
+function parse(u: string): URL | null {
+  try {
+    return new URL(u);
+  } catch {
+    return null;
+  }
+}
+
+function port(u: URL): string {
+  return u.port || (u.protocol === "https:" ? "443" : "80");
+}

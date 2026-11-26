@@ -3,7 +3,7 @@
 // routing. No DOM here: the focus tree reaches this module only through `deps.currentFocus`.
 import { createContext, createSignal, useContext } from "solid-js";
 import { ApiError, NetworkError, isUnauthorized } from "../core/api/errors";
-import { pickBase, serverCandidates } from "../core/api/pickBase";
+import { nextServerUrl, pickBase, serverCandidates } from "../core/api/pickBase";
 import type { createTvApi, TvApi } from "../core/api/tv";
 import type { Capabilities, Profile, ServerInfo } from "../core/api/types";
 import { t } from "../i18n";
@@ -253,7 +253,8 @@ export function createAppState(deps: AppDeps): AppState {
       if (!live()) return;
       setApi(tv);
       setServer(info);
-      if (info.url && info.url !== url) store.set(KEY_URL, info.url);
+      const next = info.url ? nextServerUrl(url, store.get(KEY_LAN), info.url, info.lanUrl ?? null) : url;
+      if (next !== url) store.set(KEY_URL, next);
       if (info.lanUrl && info.lanUrl !== store.get(KEY_LAN)) store.set(KEY_LAN, info.lanUrl);
       else if (info.lanUrl === "") store.remove(KEY_LAN);
       deps
