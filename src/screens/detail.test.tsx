@@ -104,6 +104,7 @@ function fakeApp(items: Record<number, DetailData>, opts: { restore?: string | n
     replace: vi.fn(),
     api: () => api as unknown as TvApi,
     profile: () => ({ id: 1, name: "Jesse", color: "amber", hasPin: false }),
+    locked: () => false,
     handleError: vi.fn(),
     restoreFocus: vi.fn(() => opts.restore ?? null),
     cached: (_k: string, _ttl: number, load: () => Promise<unknown>) => load(),

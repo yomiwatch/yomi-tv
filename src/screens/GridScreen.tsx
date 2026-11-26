@@ -97,7 +97,7 @@ export function GridScreen(props: GridScreenProps): JSX.Element {
             active={props.section}
             profileName={profile?.name}
             profileColor={profile ? `var(--profile-${profile.color})` : undefined}
-            onProfile={() => app.go({ name: "profiles" })}
+            onProfile={app.locked() ? undefined : () => app.go({ name: "profiles" })}
             onSelect={(s) => {
               if (s === props.section) tree.focus("main");
               else app.openSection(s);

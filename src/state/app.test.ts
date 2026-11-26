@@ -250,6 +250,7 @@ describe("handleError", () => {
 
   it("401 with the device still valid → profiles", async () => {
     const { app, api } = await onHome();
+    api.server.mockResolvedValue(info([anna, ben])); // a second profile appeared: the list is shown
     app.handleError(new ApiError(401, "unauthorized"), () => {});
     await flush();
     expect(api.server).toHaveBeenCalledTimes(2);
@@ -347,6 +348,7 @@ describe("handleError", () => {
     const { app, api } = await onHome();
     app.handleLoadError(new NetworkError("aborted", true), () => {});
     expect(names(app.stack())).toEqual(["home"]);
+    api.server.mockResolvedValue(info([anna, ben]));
     app.handleLoadError(new ApiError(401, "unauthorized"), () => {});
     await flush();
     expect(api.server).toHaveBeenCalledTimes(2);
@@ -621,5 +623,53 @@ describe("sections and browse memory", () => {
     app.clearStale("x");
     expect(app.isStale("x")).toBe(false);
     expect(app.isStale("y")).toBe(true);
+  });
+});
+
+describe("a TV locked to a profile", () => {
+  const tom: Profile = { id: 3, name: "Tom", color: "green", hasPin: true };
+  const lockedInfo = (p: Profile): ServerInfo => ({ ...info([p]), lockedProfileId: p.id });
+
+  it("a locked TV with a PIN starts on the PIN screen", async () => {
+    const { app, api } = setup();
+    api.server.mockResolvedValue(lockedInfo(tom));
+    await app.start();
+    expect(app.stack()).toEqual([{ name: "pin", profile: tom }]);
+  });
+
+  it("a locked TV without a PIN starts at home", async () => {
+    const free = { ...tom, hasPin: false };
+    const { app, api } = setup();
+    api.server.mockResolvedValue(lockedInfo(free));
+    await app.start();
+    expect(api.selectProfile).toHaveBeenCalledWith(free.id);
+    expect(app.screen().name).toBe("home");
+  });
+
+  it("an unlocked single profile with a PIN still shows the list", async () => {
+    const { app, api } = setup();
+    api.server.mockResolvedValue({ ...info([tom]), lockedProfileId: null });
+    await app.start();
+    expect(names(app.stack())).toEqual(["profiles"]);
+  });
+
+  it("a 401 on a locked TV goes to the locked profile, not the list", async () => {
+    const { app, api } = setup({ profiles: [anna] });
+    await app.start();
+    expect(app.screen().name).toBe("home");
+    api.server.mockResolvedValue(lockedInfo(tom));
+    app.handleError(new ApiError(401, "unauthorized"), () => {});
+    await flush();
+    expect(app.stack()).toEqual([{ name: "pin", profile: tom }]);
+  });
+
+  it("locked() follows the server", async () => {
+    const { app, api } = setup();
+    expect(app.locked()).toBe(false);
+    await app.start();
+    expect(app.locked()).toBe(false);
+    api.server.mockResolvedValue(lockedInfo(tom));
+    await app.start();
+    expect(app.locked()).toBe(true);
   });
 });

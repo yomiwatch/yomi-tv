@@ -96,6 +96,8 @@ export interface ServerInfo {
   /** The server's public and LAN addresses; absent on an older server, empty when the LAN name is off. */
   url?: string;
   lanUrl?: string;
+  /** The profile this TV is locked to (it lists only that profile); null or absent when not locked. */
+  lockedProfileId?: number | null;
 }
 
 export interface Capabilities {

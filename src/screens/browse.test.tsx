@@ -54,6 +54,7 @@ function fakeApp(opts: { total?: (q: ListQuery) => number; items?: (q: ListQuery
     openSection: vi.fn(),
     api: () => api as unknown as TvApi,
     profile: () => ({ id: 1, name: "Jesse", color: "amber", hasPin: false }),
+    locked: () => false,
     handleError: vi.fn(),
     handleLoadError: vi.fn(),
     restoreFocus: vi.fn(() => null),

@@ -464,7 +464,7 @@ function DetailView(props: {
             active={props.from ?? "home"}
             profileName={profile?.name}
             profileColor={profile ? `var(--profile-${profile.color})` : undefined}
-            onProfile={() => app.go({ name: "profiles" })}
+            onProfile={app.locked() ? undefined : () => app.go({ name: "profiles" })}
             onSelect={(section) => app.openSection(section)}
           />
         </div>

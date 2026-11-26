@@ -68,6 +68,8 @@ export interface AppState {
   api(): TvApi | null;
   server(): ServerInfo | null;
   profile(): Profile | null;
+  /** True when the server reports a lock for this TV: it never shows the profile list. */
+  locked(): boolean;
   start(): Promise<void>;
   savePairing(baseUrl: string, deviceToken: string, lanUrl?: string): void;
   /** Forget the pairing and go to the pairing screen; "unpaired" sets the notice. */
@@ -262,25 +264,35 @@ export function createAppState(deps: AppDeps): AppState {
         .then((caps) => tv.putCapabilities(caps))
         .catch((e) => console.warn("capabilities not reported", e));
 
-      const only = info.profiles.length === 1 ? info.profiles[0] : null;
-      if (only && !only.hasPin) {
-        try {
-          const { sessionToken: s } = await tv.selectProfile(only.id);
-          if (!live()) return;
-          setSession(only, s);
-          reset({ name: "home" });
-        } catch (e) {
-          if (!live()) return;
-          if (isUnauthorized(e)) clearPairing("unpaired");
-          else if (e instanceof NetworkError) reset(errorScreen(e, () => void start(), url));
-          else reset({ name: "profiles" });
-        }
-        return;
+      try {
+        await enterProfiles(tv, info, live);
+      } catch (e) {
+        if (!live()) return;
+        if (isUnauthorized(e)) clearPairing("unpaired");
+        else if (e instanceof NetworkError) reset(errorScreen(e, () => void start(), url));
+        else reset({ name: "profiles" });
       }
-      reset({ name: "profiles" });
     } finally {
       if (live()) setStarting(false);
     }
+  }
+
+  /**
+   * After server(): one profile without PIN → select it and go home; a locked TV with a PIN → the PIN screen
+   * as the bottom screen; else the profile list. Throws what selectProfile throws.
+   */
+  async function enterProfiles(tv: TvApi, info: ServerInfo, live: () => boolean = () => true): Promise<void> {
+    const only = info.profiles.length === 1 ? info.profiles[0] : null;
+    if (only && !only.hasPin) {
+      const { sessionToken: s } = await tv.selectProfile(only.id);
+      if (!live()) return;
+      setSession(only, s);
+      reset({ name: "home" });
+      return;
+    }
+    const lockedId = info.lockedProfileId;
+    const lockedProfile = lockedId == null ? null : info.profiles.find((p) => p.id === lockedId);
+    reset(lockedProfile ? { name: "pin", profile: lockedProfile } : { name: "profiles" });
   }
 
   /** A 401: the session is gone. Re-check the device token to tell "pick a profile" from "unpaired". */
@@ -294,8 +306,9 @@ export function createAppState(deps: AppDeps): AppState {
     clearSession();
     recheck = (async () => {
       try {
-        setServer(await tv.server());
-        reset({ name: "profiles" });
+        const info = await tv.server();
+        setServer(info);
+        await enterProfiles(tv, info);
       } catch (e) {
         if (isUnauthorized(e)) clearPairing("unpaired");
         else show(errorScreen(e, retry));
@@ -431,6 +444,7 @@ export function createAppState(deps: AppDeps): AppState {
     api,
     server,
     profile,
+    locked: () => server()?.lockedProfileId != null,
     start,
     savePairing,
     clearPairing,

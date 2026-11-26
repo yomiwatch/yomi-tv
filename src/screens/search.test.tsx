@@ -57,6 +57,7 @@ function fakeApp(answer: (q: string) => Answer | Promise<Answer> = () => ({ item
     openSection: vi.fn(),
     api: () => api as unknown as TvApi,
     profile: () => ({ id: 1, name: "Jesse", color: "amber", hasPin: false }),
+    locked: () => false,
     handleError: vi.fn(),
     handleLoadError: vi.fn(),
     cached: vi.fn(<T,>(_key: string, _ttl: number, load: () => Promise<T>) => load()),

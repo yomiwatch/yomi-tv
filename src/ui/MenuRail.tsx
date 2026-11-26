@@ -1,4 +1,4 @@
-import { For, type JSX } from "solid-js";
+import { For, Show, type JSX } from "solid-js";
 import type { Section } from "../state/app";
 import { t } from "../i18n";
 import { FocusNode, useFocused } from "../nav/solid";
@@ -7,14 +7,15 @@ import "./ui.css";
 export interface MenuRailProps {
   active: Section;
   onSelect: (s: Section) => void;
-  onProfile: () => void;
+  /** Absent on a TV locked to a profile: the circle is then not focusable. */
+  onProfile?: () => void;
   /** Initial shown in the profile circle. */
   profileName?: string;
   /** CSS colour of the profile circle. */
   profileColor?: string;
 }
 
-function ProfileItem(props: MenuRailProps & { open: () => boolean }): JSX.Element {
+function ProfileItem(props: MenuRailProps & { open: () => boolean; locked?: boolean }): JSX.Element {
   const focused = useFocused("menu/profile");
   return (
     <div class="menu__item menu__profile" classList={{ "menu__item--focused": focused() }}>
@@ -23,7 +24,7 @@ function ProfileItem(props: MenuRailProps & { open: () => boolean }): JSX.Elemen
       </span>
       <span class="menu__profile-text menu__label" aria-hidden={props.open() ? undefined : "true"}>
         <span class="menu__profile-name">{props.profileName ?? ""}</span>
-        <span class="menu__profile-sub">{t("menu.switchProfile")}</span>
+        {!props.locked && <span class="menu__profile-sub">{t("menu.switchProfile")}</span>}
       </span>
     </div>
   );
@@ -80,14 +81,21 @@ export function MenuRail(props: MenuRailProps): JSX.Element {
   const open = useFocused("menu");
   return (
     // Entered at the active section (the profile is above it), so an accidental OK does not open the picker.
-    <FocusNode id="menu" kind="column" index={0} entry={() => SECTIONS.indexOf(props.active) + 1}>
+    <FocusNode id="menu" kind="column" index={0} entry={() => SECTIONS.indexOf(props.active) + (props.onProfile ? 1 : 0)}>
       <div class="menu__dim" classList={{ "menu__dim--on": open() }} />
       <nav class="menu" classList={{ "menu--open": open() }} aria-label={t("menu.label")}>
         <div class="menu__rail" aria-hidden="true" />
         <div class="menu__panel" aria-hidden="true" />
-        <FocusNode id="menu/profile" kind="leaf" index={0} onOk={() => props.onProfile()}>
-          <ProfileItem {...props} open={open} />
-        </FocusNode>
+        <Show
+          when={props.onProfile}
+          fallback={<ProfileItem {...props} open={open} locked />}
+        >
+          {(onProfile) => (
+            <FocusNode id="menu/profile" kind="leaf" index={0} onOk={() => onProfile()()}>
+              <ProfileItem {...props} open={open} />
+            </FocusNode>
+          )}
+        </Show>
         <div class="menu__middle">
           <For each={SECTIONS}>
             {(section, i) => (

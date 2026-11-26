@@ -286,6 +286,27 @@ describe("MenuRail", () => {
     expect(container.querySelector(".menu__item--focused")!.classList.contains("menu__profile")).toBe(true);
   });
 
+  it("the profile circle is not focusable without onProfile", async () => {
+    const { container } = render(() => (
+      <FocusRoot>
+        <FocusNode id="root" kind="row" index={0}>
+          <MenuRail active="series" onSelect={() => {}} />
+          <FocusNode id="content" kind="column" index={1}>
+            <FocusNode id="content/a" kind="leaf" index={0} />
+          </FocusNode>
+        </FocusNode>
+      </FocusRoot>
+    ));
+    await flush();
+    await flush();
+    press("ArrowRight");
+    press("ArrowLeft");
+    expect(container.querySelector(".menu__item--focused")!.textContent).toBe("Series");
+    for (let i = 0; i < 6; i++) press("ArrowUp");
+    expect(container.querySelector(".menu__item--focused")!.textContent).toBe("Search");
+    expect(container.querySelector(".menu__profile.menu__item--focused")).toBeNull();
+  });
+
   it("goes down from the profile to search and selects with OK", async () => {
     const onSelect = vi.fn();
     const { container } = mountMenu("home", onSelect);
