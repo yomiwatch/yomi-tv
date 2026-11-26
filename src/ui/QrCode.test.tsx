@@ -7,7 +7,7 @@ afterEach(cleanup);
 
 describe("QrCode", () => {
   it("draws the modules of the text", () => {
-    const text = "https://connect.yomi.watch/k/K7MQ2F";
+    const text = "https://connect.yomi.watch/p/K7MQ2F";
     render(() => <QrCode text={text} size={380} label="QR label" />);
     const svg = screen.getByRole("img");
     expect(svg.getAttribute("aria-label")).toBe("QR label");

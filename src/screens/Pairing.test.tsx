@@ -119,7 +119,7 @@ describe("Pairing screen", () => {
     vi.useFakeTimers();
     mount({});
     await vi.advanceTimersByTimeAsync(10);
-    expect(screen.getByRole("img").getAttribute("data-text")).toBe("https://connect.yomi.watch/k/K7P4QX");
+    expect(screen.getByRole("img").getAttribute("data-text")).toBe("https://connect.yomi.watch/p/K7P4QX");
     expect(screen.getByRole("img").getAttribute("aria-label")).toBe(t("pairing.qrLabel"));
     expect(screen.getByText(t("pairing.scanTitle"))).toBeTruthy();
     expect(screen.getByText(t("pairing.scanSub"))).toBeTruthy();
@@ -132,7 +132,7 @@ describe("Pairing screen", () => {
     connect.startPairing.mockResolvedValueOnce({ code: "ABCD23", pollToken: "p", expiresAt: new Date(Date.now() + 540_000).toISOString() });
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
     await vi.advanceTimersByTimeAsync(10);
-    expect(screen.getByRole("img").getAttribute("data-text")).toBe("https://connect.yomi.watch/k/ABCD23");
+    expect(screen.getByRole("img").getAttribute("data-text")).toBe("https://connect.yomi.watch/p/ABCD23");
   });
 
   it("hides the QR when pairing fails", async () => {

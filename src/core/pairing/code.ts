@@ -8,19 +8,19 @@ export function normalizeCode(input: string): string | null {
   return CODE_RE.test(code) ? code : null;
 }
 
-/** A code from scanned text: a URL whose path is /k/<code> (any host), or a bare code; else null. */
+/** A code from scanned text: a URL whose path is /p/<code> (any host), or a bare code; else null. */
 export function codeFromScan(text: string): string | null {
   const t = text.trim();
   try {
     const url = new URL(t);
-    const m = /^\/k\/([^/]+)\/?$/.exec(url.pathname);
+    const m = /^\/p\/([^/]+)\/?$/.exec(url.pathname);
     return m ? normalizeCode(m[1]) : null;
   } catch {
     return normalizeCode(t);
   }
 }
 
-/** `${connectBase}/k/${code}` without a double slash. */
+/** `${connectBase}/p/${code}` without a double slash. */
 export function pairUrl(connectBase: string, code: string): string {
-  return `${connectBase.replace(/\/+$/, "")}/k/${code}`;
+  return `${connectBase.replace(/\/+$/, "")}/p/${code}`;
 }

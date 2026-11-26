@@ -11,9 +11,9 @@ describe("pairing code", () => {
   });
 
   it("reads the code from a Connect URL", () => {
-    expect(codeFromScan("https://connect.yomi.watch/k/K7MQ2F")).toBe("K7MQ2F");
-    expect(codeFromScan("https://connect.yomi.watch/k/k7mq2f/")).toBe("K7MQ2F");
-    expect(codeFromScan("https://x.example/k/K7MQ2F?a=1")).toBe("K7MQ2F");
+    expect(codeFromScan("https://connect.yomi.watch/p/K7MQ2F")).toBe("K7MQ2F");
+    expect(codeFromScan("https://connect.yomi.watch/p/k7mq2f/")).toBe("K7MQ2F");
+    expect(codeFromScan("https://x.example/p/K7MQ2F?a=1")).toBe("K7MQ2F");
   });
 
   it("reads a bare code", () => {
@@ -23,10 +23,10 @@ describe("pairing code", () => {
   it("refuses other content", () => {
     expect(codeFromScan("https://example.com/")).toBeNull();
     expect(codeFromScan("WIFI:S:x;;")).toBeNull();
-    expect(codeFromScan("https://connect.yomi.watch/k/")).toBeNull();
+    expect(codeFromScan("https://connect.yomi.watch/p/")).toBeNull();
   });
 
   it("builds the QR URL", () => {
-    expect(pairUrl("https://connect.yomi.watch/", "K7MQ2F")).toBe("https://connect.yomi.watch/k/K7MQ2F");
+    expect(pairUrl("https://connect.yomi.watch/", "K7MQ2F")).toBe("https://connect.yomi.watch/p/K7MQ2F");
   });
 });
