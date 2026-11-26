@@ -269,8 +269,8 @@ export function createAppState(deps: AppDeps): AppState {
       } catch (e) {
         if (!live()) return;
         if (isUnauthorized(e)) clearPairing("unpaired");
-        else if (e instanceof NetworkError) reset(errorScreen(e, () => void start(), url));
-        else reset({ name: "profiles" });
+        else if (e instanceof NetworkError || info.lockedProfileId != null) reset(errorScreen(e, () => void start(), url));
+        else reset({ name: "profiles" }); // a locked TV never falls back to the list
       }
     } finally {
       if (live()) setStarting(false);
@@ -282,7 +282,10 @@ export function createAppState(deps: AppDeps): AppState {
    * as the bottom screen; else the profile list. Throws what selectProfile throws.
    */
   async function enterProfiles(tv: TvApi, info: ServerInfo, live: () => boolean = () => true): Promise<void> {
-    const only = info.profiles.length === 1 ? info.profiles[0] : null;
+    const lockedId = info.lockedProfileId;
+    // A locked TV only ever enters its own profile; a missing one is an error, never "the whole household".
+    const only = lockedId != null ? info.profiles.find((p) => p.id === lockedId) : info.profiles.length === 1 ? info.profiles[0] : null;
+    if (lockedId != null && !only) throw new ApiError(404, "profile_not_found");
     if (only && !only.hasPin) {
       const { sessionToken: s } = await tv.selectProfile(only.id);
       if (!live()) return;
@@ -290,9 +293,8 @@ export function createAppState(deps: AppDeps): AppState {
       reset({ name: "home" });
       return;
     }
-    const lockedId = info.lockedProfileId;
-    const lockedProfile = lockedId == null ? null : info.profiles.find((p) => p.id === lockedId);
-    reset(lockedProfile ? { name: "pin", profile: lockedProfile } : { name: "profiles" });
+    if (!live()) return;
+    reset(lockedId != null && only ? { name: "pin", profile: only } : { name: "profiles" });
   }
 
   /** A 401: the session is gone. Re-check the device token to tell "pick a profile" from "unpaired". */
@@ -304,11 +306,14 @@ export function createAppState(deps: AppDeps): AppState {
       return;
     }
     clearSession();
+    const run = startRun; // start()/clearPairing() while we wait make this result stale
+    const live = () => run === startRun;
     recheck = (async () => {
       try {
         const info = await tv.server();
+        if (!live()) return;
         setServer(info);
-        await enterProfiles(tv, info);
+        await enterProfiles(tv, info, live);
       } catch (e) {
         if (isUnauthorized(e)) clearPairing("unpaired");
         else show(errorScreen(e, retry));

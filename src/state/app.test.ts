@@ -663,6 +663,34 @@ describe("a TV locked to a profile", () => {
     expect(app.stack()).toEqual([{ name: "pin", profile: tom }]);
   });
 
+  it("a locked profile missing from the list shows an error, never the list", async () => {
+    const { app, api } = setup();
+    api.server.mockResolvedValue({ ...info([anna, ben]), lockedProfileId: 99 });
+    await app.start();
+    expect(app.screen().name).toBe("error");
+    expect(names(app.stack())).not.toContain("profiles");
+  });
+
+  it("a failed select on a locked no-PIN profile shows an error with retry, never the list", async () => {
+    const free = { ...tom, hasPin: false };
+    const { app, api } = setup();
+    api.server.mockResolvedValue(lockedInfo(free));
+    api.selectProfile.mockRejectedValueOnce(new ApiError(500, "internal_error"));
+    await app.start();
+    expect(names(app.stack())).toEqual(["error"]);
+    const s = app.screen();
+    expect(s.name === "error" && typeof s.retry).toBe("function");
+  });
+
+  it("Back on the bottom PIN screen of a locked TV asks to exit", async () => {
+    const { app, api } = setup();
+    api.server.mockResolvedValue(lockedInfo(tom));
+    await app.start();
+    app.back();
+    expect(app.exitPrompt()).toBe(true);
+    expect(names(app.stack())).toEqual(["pin"]);
+  });
+
   it("locked() follows the server", async () => {
     const { app, api } = setup();
     expect(app.locked()).toBe(false);
