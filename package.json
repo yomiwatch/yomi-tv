@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@solidjs/testing-library": "0.8.10",
-    "@types/node": "24.19.2",
+    "@types/node": "26.6.6",
     "jsdom": "26.1.0",
     "typescript": "5.8.3",
     "vite": "6.4.6",
