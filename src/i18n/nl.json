@@ -18,6 +18,7 @@
   "errors.password_too_long": "Dat wachtwoord is te lang",
   "errors.invalid_secret_hash": "Je server begreep het verzoek niet",
   "errors.profile_locked": "Deze tv staat vast op een ander profiel.",
+  "errors.internet_off": "Je server is niet bereikbaar via internet. Thuis werkt het gewoon",
   "errors.user_unauthorized": "Je bent uitgelogd",
   "errors.invitation_invalid": "Die uitnodiging werkt niet",
   "errors.password_link_invalid": "Die link werkt niet",
