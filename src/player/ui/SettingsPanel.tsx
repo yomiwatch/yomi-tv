@@ -34,10 +34,10 @@ export function SettingsPanel(props: SettingsPanelProps): JSX.Element {
       <h2 class="player__panelTitle">{t("player.settings")}</h2>
       <FocusNode id={SETTINGS_PANEL} kind="column" index={0}>
         <div class="player__section">
-          {/* read-only in plan 1 (the server has no bitrate choice): shown, not focusable */}
+          {/* read-only: shown, not focusable; says so when the server matched the stream to the connection */}
           <div class="player__setting">
             <span class="player__settingLabel">{t("player.quality")}</span>
-            <span class="player__settingValue">{t("player.quality.original")}</span>
+            <span class="player__settingValue">{props.decision?.quality ? t("player.quality.limited", { height: props.decision.quality.height }) : t("player.quality.original")}</span>
           </div>
           <Row
             id="player/settings/subtitleSize"

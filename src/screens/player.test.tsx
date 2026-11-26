@@ -316,6 +316,21 @@ describe("Player", () => {
     expect(markStale).toHaveBeenCalledTimes(2);
   });
 
+  it("shows a lowered quality in the settings", async () => {
+    const open = async (quality: Decision["quality"]) => {
+      await mount({ pb: fakePlayback({ kind: "playing" }, { ...remux, quality }) });
+      press("ArrowRight");
+      press("ArrowRight");
+      press("Enter");
+      await tick(0);
+      return screen.getByText(t("player.quality")).closest(".player__setting")!.querySelector(".player__settingValue")!.textContent;
+    };
+    expect(await open({ height: 720, kbps: 4192 })).toBe(t("player.quality.limited", { height: 720 }));
+    expect(t("player.quality.limited", { height: 720 })).toMatch(/^720p · /);
+    cleanup();
+    expect(await open(null)).toBe(t("player.quality.original"));
+  });
+
   it("Settings: playback info, speed and autoplay", async () => {
     await mount({ pb: fakePlayback({ kind: "playing" }, { ...remux, method: "video", videoCodec: "hevc", audioCodec: "eac3", audioChannels: 6 }) });
     press("ArrowRight");

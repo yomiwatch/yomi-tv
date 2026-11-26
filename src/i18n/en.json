@@ -142,6 +142,7 @@
   "player.settings": "Settings",
   "player.quality": "Quality",
   "player.quality.original": "Original",
+  "player.quality.limited": "{height}p · matched to the connection",
   "player.subtitleSize": "Subtitle size",
   "player.subtitleSize.small": "Small",
   "player.subtitleSize.normal": "Normal",

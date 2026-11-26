@@ -142,6 +142,7 @@
   "player.settings": "Instellingen",
   "player.quality": "Kwaliteit",
   "player.quality.original": "Origineel",
+  "player.quality.limited": "{height}p · aangepast aan de verbinding",
   "player.subtitleSize": "Ondertitelgrootte",
   "player.subtitleSize.small": "Klein",
   "player.subtitleSize.normal": "Normaal",
