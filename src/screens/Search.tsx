@@ -20,7 +20,7 @@ const KEY = "search";
 const MAX_RESULTS = 50;
 /** Same cache entry as Home. */
 const HOME_TTL_MS = 60000;
-/** Results grid top and focused-row top on screen (canvas: Zoeken). */
+/** Results grid top and focused-row top on screen (canvas: Search). */
 const RESULTS_TOP = 256;
 
 const LAYOUT: string[][] = [

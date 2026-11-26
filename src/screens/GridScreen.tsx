@@ -28,7 +28,7 @@ export interface GridScreenProps {
   empty?: JSX.Element;
 }
 
-/** Grid top and focused-row top on screen (canvas: Overzicht). */
+/** Grid top and focused-row top on screen (canvas: Overview). */
 const GRID_TOP = 250;
 const FOCUS_TOP = 56;
 
