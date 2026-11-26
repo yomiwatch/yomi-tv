@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="nl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Speler · audio en ondertitels</title>
+<title>Player · audio and subtitles</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -21,15 +21,15 @@ a{color:#F2B544}a:hover{color:#FFD27A}
   <div style="position: absolute; inset: 0; background: rgba(0,0,0,0.55)"></div>
 
   <div style="position: absolute; top: 0; right: 0; bottom: 0; width: 640px; background: rgba(11,13,16,0.97); padding: 72px 64px; box-sizing: border-box; display: flex; flex-direction: column; gap: 40px">
-    <h2 style="margin: 0; font-size: 36px; font-weight: 700">Audio &amp; ondertitels</h2>
+    <h2 style="margin: 0; font-size: 36px; font-weight: 700">Audio &amp; subtitles</h2>
 
     <div style="display: flex; flex-direction: column; gap: 8px">
       <div style="font-size: 20px; font-weight: 700; letter-spacing: 0.08em; color: #A3A8B3; margin-bottom: 8px">AUDIO</div>
       <sc-for list="{{ audio }}" as="o" hint-placeholder-count="3">
-        <div onClick="{{ o.kies }}" style="display: flex; align-items: center; gap: 18px; padding: 16px 22px; border-radius: 12px; background: {{ o.bg }}; cursor: pointer">
+        <div onClick="{{ o.pick }}" style="display: flex; align-items: center; gap: 18px; padding: 16px 22px; border-radius: 12px; background: {{ o.bg }}; cursor: pointer">
           <div style="width: 28px; flex: 0 0 auto; display: flex">
-            <sc-if value="{{ o.gekozen }}" hint-placeholder-val="{{ false }}">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="{{ o.vink }}" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
+            <sc-if value="{{ o.chosen }}" hint-placeholder-val="{{ false }}">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="{{ o.tick }}" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
             </sc-if>
           </div>
           <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
@@ -41,17 +41,17 @@ a{color:#F2B544}a:hover{color:#FFD27A}
     </div>
 
     <div style="display: flex; flex-direction: column; gap: 8px">
-      <div style="font-size: 20px; font-weight: 700; letter-spacing: 0.08em; color: #A3A8B3; margin-bottom: 8px">ONDERTITELS</div>
+      <div style="font-size: 20px; font-weight: 700; letter-spacing: 0.08em; color: #A3A8B3; margin-bottom: 8px">SUBTITLES</div>
       <sc-for list="{{ subs }}" as="o" hint-placeholder-count="4">
-        <div onClick="{{ o.kies }}" style="display: flex; align-items: center; gap: 18px; padding: 16px 22px; border-radius: 12px; background: {{ o.bg }}; cursor: pointer">
+        <div onClick="{{ o.pick }}" style="display: flex; align-items: center; gap: 18px; padding: 16px 22px; border-radius: 12px; background: {{ o.bg }}; cursor: pointer">
           <div style="width: 28px; flex: 0 0 auto; display: flex">
-            <sc-if value="{{ o.gekozen }}" hint-placeholder-val="{{ false }}">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="{{ o.vink }}" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
+            <sc-if value="{{ o.chosen }}" hint-placeholder-val="{{ false }}">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="{{ o.tick }}" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
             </sc-if>
           </div>
           <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
             <span style="font-size: 26px; font-weight: 600; color: {{ o.fg }}; white-space: nowrap">{{ o.label }}</span>
-            <sc-if value="{{ o.heeftDetail }}" hint-placeholder-val="{{ false }}">
+            <sc-if value="{{ o.hasDetail }}" hint-placeholder-val="{{ false }}">
               <span style="font-size: 20px; color: {{ o.sub }}; white-space: nowrap">{{ o.detail }}</span>
             </sc-if>
           </div>
@@ -69,32 +69,32 @@ class Component extends DCLogic {
     const a = st.a ?? 0;
     const s = st.s ?? 1;
     const focus = st.focus ?? 's1';
-    const opmaak = (lijst, soort, gekozenIdx) => lijst.map((o, i) => {
-      const id = soort + i;
+    const layout = (list, kind, chosenIdx) => list.map((o, i) => {
+      const id = kind + i;
       const f = focus === id;
       return {
         ...o,
-        heeftDetail: !!o.detail,
+        hasDetail: !!o.detail,
         detail: o.detail || '',
-        gekozen: i === gekozenIdx,
+        chosen: i === chosenIdx,
         bg: f ? '#FFFFFF' : 'transparent',
         fg: f ? '#0B0D10' : '#F3F4F6',
         sub: f ? '#4B5160' : '#A3A8B3',
-        vink: f ? '#0B0D10' : '#F2B544',
-        kies: () => this.setState(soort === 'a' ? { a: i, focus: id } : { s: i, focus: id })
+        tick: f ? '#0B0D10' : '#F2B544',
+        pick: () => this.setState(kind === 'a' ? { a: i, focus: id } : { s: i, focus: id })
       };
     });
     return {
-      audio: opmaak([
-        { label: 'Engels', detail: '5.1 · Dolby Digital Plus' },
-        { label: 'Engels', detail: 'Stereo' },
-        { label: 'Frans', detail: '5.1 · Dolby Digital' }
+      audio: layout([
+        { label: 'English', detail: '5.1 · Dolby Digital Plus' },
+        { label: 'English', detail: 'Stereo' },
+        { label: 'French', detail: '5.1 · Dolby Digital' }
       ], 'a', a),
-      subs: opmaak([
-        { label: 'Uit' },
-        { label: 'Nederlands' },
-        { label: 'Nederlands', detail: 'Voor doven en slechthorenden' },
-        { label: 'Engels', detail: 'Beeld-ondertitels · video wordt omgezet' }
+      subs: layout([
+        { label: 'Off' },
+        { label: 'Dutch' },
+        { label: 'Dutch', detail: 'For the deaf and hard of hearing' },
+        { label: 'English', detail: 'Image subtitles · video is converted' }
       ], 's', s)
     };
   }

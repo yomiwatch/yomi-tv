@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Enter address manually</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F2B544}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="width: 1920px; height: 1080px; position: relative; overflow: hidden; background: #0B0D10; font-family: Inter, system-ui, sans-serif; color: #F3F4F6">
+
+  <div style="position: absolute; top: 72px; left: 162px; display: flex; align-items: center; gap: 20px">
+    <span style="width: 56px; height: 56px; border-radius: 14px; background: #F2B544; display: flex; align-items: center; justify-content: center">
+      <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="#0B0D10"></path></svg>
+    </span>
+    <span style="font-size: 28px; font-weight: 700; letter-spacing: 0.02em">Yomi</span>
+  </div>
+
+  <div style="position: absolute; top: 200px; left: 162px; right: 96px; display: flex; flex-direction: column; gap: 14px">
+    <h1 style="margin: 0; font-size: 56px; font-weight: 700; line-height: 1.1">Your server's address</h1>
+    <p style="margin: 0; font-size: 26px; line-height: 1.45; color: #C9CDD5">Enter the https address your server can be reached at, for example via your own domain.</p>
+  </div>
+
+  <div style="position: absolute; top: 360px; left: 162px; right: 96px; height: 96px; border-radius: 14px; background: #171A20; border: 2px solid {{ fieldBorder }}; display: flex; align-items: center; padding: 0 32px; box-sizing: border-box; gap: 4px">
+    <span style="font-size: 36px; font-weight: 600; color: #FFFFFF; font-family: ui-monospace, Menlo, monospace; white-space: nowrap; overflow: hidden">{{ address }}</span>
+    <span style="width: 3px; height: 44px; background: #F2B544; flex: 0 0 auto"></span>
+  </div>
+
+  <div style="position: absolute; top: 480px; left: 162px; display: flex; align-items: center; gap: 14px; font-size: 22px; color: {{ statusColor }}">
+    <sc-if value="{{ error }}" hint-placeholder-val="{{ false }}">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F08A8A" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v6M12 16.5v.5"></path></svg>
+    </sc-if>
+    <sc-if value="{{ busy }}" hint-placeholder-val="{{ false }}">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F2B544" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 1-9 9"></path></svg>
+    </sc-if>
+    {{ status }}
+  </div>
+
+  <div style="position: absolute; top: 550px; left: 162px; display: grid; grid-template-columns: repeat(10, 72px); gap: 10px">
+    <sc-for list="{{ keys }}" as="k" hint-placeholder-count="40">
+      <button onClick="{{ k.press }}" style="grid-column: span {{ k.span }}; height: 72px; border-radius: 12px; border: 0; background: {{ k.bg }}; color: {{ k.fg }}; font: inherit; font-size: {{ k.fs }}; font-weight: 600; outline: {{ k.ring }}; outline-offset: 4px; cursor: pointer; white-space: nowrap">{{ k.c }}</button>
+    </sc-for>
+    <button onClick="{{ back }}" aria-label="Delete last character" style="grid-column: span 2; height: 72px; border-radius: 12px; border: 0; background: rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center; cursor: pointer">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#E5E7EB" stroke-width="2" aria-hidden="true"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"></path><path d="M17 9l-6 6M11 9l6 6"></path></svg>
+    </button>
+  </div>
+
+  <div style="position: absolute; top: 550px; left: 1060px; right: 96px; background: #15181E; border-radius: 16px; padding: 32px; display: flex; flex-direction: column; gap: 16px; font-size: 22px; line-height: 1.5; color: #C9CDD5">
+    <div style="font-size: 20px; font-weight: 700; letter-spacing: 0.08em; color: #A3A8B3">WHAT TO LOOK OUT FOR</div>
+    <div>The address starts with <span style="color: #FFFFFF; font-family: ui-monospace, Menlo, monospace">https://</span> and has a valid certificate.</div>
+    <div>Using Unraid? You can set that up with Nginx Proxy Manager or SWAG, for example.</div>
+    <div>No domain of your own? Go back and pair with a code. That sorts out the address by itself.</div>
+  </div>
+
+  <div style="position: absolute; left: 1060px; bottom: 120px; display: flex; gap: 20px; white-space: nowrap">
+    <button onClick="{{ connect }}" style="font: inherit; font-size: 26px; font-weight: 600; background: #FFFFFF; color: #0B0D10; border: 0; border-radius: 10px; padding: 18px 36px; cursor: pointer">Connect</button>
+    <button style="font: inherit; font-size: 26px; font-weight: 600; background: rgba(255,255,255,0.14); color: #FFFFFF; border: 0; border-radius: 10px; padding: 18px 36px">Back</button>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const address = st.address ?? 'https://media.example.com';
+    const last = st.k ?? 'l';
+    const phase = st.phase ?? 'input';
+    const put = (a, k) => this.setState({ address: a, k: k, phase: 'input' });
+    const valid = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/.*)?$/i.test(address);
+    const key = (c, label, span, fs) => ({
+      c: label || c,
+      span: span || 1,
+      fs: fs || '28px',
+      press: () => put(address + c, c),
+      ring: c === last ? '4px solid #FFFFFF' : 'none',
+      bg: c === last ? '#FFFFFF' : 'rgba(255,255,255,0.08)',
+      fg: c === last ? '#0B0D10' : '#E5E7EB'
+    });
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789'.split('').map(c => key(c));
+    const more = [
+      key('.'), key('/'), key(':'), key('-'),
+      key('https://', 'https://', 2, '22px'), key('.nl', '.nl', 1, '22px'), key('.com', '.com', 1, '22px')
+    ];
+    let status = 'Your TV connects directly to this address.';
+    let statusColor = '#A3A8B3';
+    if (phase === 'busy') { status = 'Connecting to ' + address + '…'; statusColor = '#C9CDD5'; }
+    if (phase === 'error') { status = 'This isn\'t a valid https address. Check that it starts with https://'; statusColor = '#F08A8A'; }
+    return {
+      address: address,
+      status: status,
+      statusColor: statusColor,
+      busy: phase === 'busy',
+      error: phase === 'error',
+      fieldBorder: phase === 'error' ? '#F08A8A' : '#2A2F3A',
+      keys: chars.concat(more),
+      back: () => put(address.slice(0, -1), ''),
+      connect: () => this.setState({ phase: valid ? 'busy' : 'error' })
+    };
+  }
+}
+</script>
+</body>
+</html>

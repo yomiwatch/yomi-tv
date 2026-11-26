@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="nl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Profielkeuze</title>
+<title>Profile selection</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -25,12 +25,12 @@ a{color:#F2B544}a:hover{color:#FFD27A}
   </div>
 
   <div style="position: absolute; top: 300px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 80px">
-    <h1 style="margin: 0; font-size: 56px; font-weight: 700">Wie kijkt er?</h1>
+    <h1 style="margin: 0; font-size: 56px; font-weight: 700">Who's watching?</h1>
 
     <div style="display: flex; gap: 64px; align-items: flex-start">
-      <sc-for list="{{ profielen }}" as="p" hint-placeholder-count="5">
+      <sc-for list="{{ profiles }}" as="p" hint-placeholder-count="5">
         <div style="width: 200px; display: flex; flex-direction: column; align-items: center; gap: 24px">
-          <div style="position: relative; width: 200px; height: 200px; border-radius: 50%; background: {{ p.kleur }}; display: flex; align-items: center; justify-content: center; font-size: 88px; font-weight: 700; color: #0B0D10; outline: {{ p.ring }}; outline-offset: 6px; opacity: {{ p.op }}">
+          <div style="position: relative; width: 200px; height: 200px; border-radius: 50%; background: {{ p.color }}; display: flex; align-items: center; justify-content: center; font-size: 88px; font-weight: 700; color: #0B0D10; outline: {{ p.ring }}; outline-offset: 6px; opacity: {{ p.opacity }}">
             {{ p.letter }}
             <sc-if value="{{ p.pin }}" hint-placeholder-val="{{ false }}">
               <div style="position: absolute; right: 4px; bottom: 4px; width: 52px; height: 52px; border-radius: 50%; background: #0B0D10; display: flex; align-items: center; justify-content: center">
@@ -38,7 +38,7 @@ a{color:#F2B544}a:hover{color:#FFD27A}
               </div>
             </sc-if>
           </div>
-          <div style="font-size: 28px; font-weight: 600; color: {{ p.tekst }}">{{ p.naam }}</div>
+          <div style="font-size: 28px; font-weight: 600; color: {{ p.text }}">{{ p.name }}</div>
         </div>
       </sc-for>
 
@@ -46,14 +46,14 @@ a{color:#F2B544}a:hover{color:#FFD27A}
         <div style="width: 196px; height: 196px; border-radius: 50%; border: 2px dashed #4B5160; display: flex; align-items: center; justify-content: center">
           <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#A3A8B3" stroke-width="1.5" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
         </div>
-        <div style="font-size: 28px; font-weight: 600; color: #A3A8B3; white-space: nowrap">Toevoegen</div>
+        <div style="font-size: 28px; font-weight: 600; color: #A3A8B3; white-space: nowrap">Add</div>
       </div>
     </div>
   </div>
 
   <div style="position: absolute; left: 0; right: 0; bottom: 72px; display: flex; justify-content: center; align-items: center; gap: 14px; font-size: 22px; color: #A3A8B3">
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A3A8B3" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"></rect><rect x="3" y="13" width="18" height="7" rx="1.5"></rect><path d="M7 7.5h.01M7 16.5h.01"></path></svg>
-    Verbonden met [SERVERNAAM]
+    Connected to [SERVER NAME]
   </div>
 
 </div>
@@ -61,19 +61,19 @@ a{color:#F2B544}a:hover{color:#FFD27A}
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
 class Component extends DCLogic {
   renderVals() {
-    const lijst = [
-      { naam: 'Jesse', letter: 'J', kleur: '#F2B544' },
-      { naam: 'Sanne', letter: 'S', kleur: '#7CC8B8' },
-      { naam: 'Daan', letter: 'D', kleur: '#8FB3F0', pin: true },
-      { naam: 'Kinderen', letter: 'K', kleur: '#C3A8F0' }
+    const list = [
+      { name: 'Jesse', letter: 'J', color: '#F2B544' },
+      { name: 'Sanne', letter: 'S', color: '#7CC8B8' },
+      { name: 'Daan', letter: 'D', color: '#8FB3F0', pin: true },
+      { name: 'Kids', letter: 'K', color: '#C3A8F0' }
     ];
     return {
-      profielen: lijst.map((p, i) => ({
+      profiles: list.map((p, i) => ({
         ...p,
         pin: !!p.pin,
         ring: i === 0 ? '5px solid #FFFFFF' : 'none',
-        op: i === 0 ? '1' : '0.8',
-        tekst: i === 0 ? '#FFFFFF' : '#A3A8B3'
+        opacity: i === 0 ? '1' : '0.8',
+        text: i === 0 ? '#FFFFFF' : '#A3A8B3'
       }))
     };
   }
