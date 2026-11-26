@@ -116,6 +116,8 @@ export interface PlayRequest {
   audioIndex: number | null;
   /** null = no subtitles / automatic, as the server decides */
   subtitleIndex: number | null;
+  /** The viewer's measured download throughput in kbit/s; omitted when unknown. */
+  bandwidthKbps?: number;
 }
 
 export interface Decision {
@@ -127,6 +129,8 @@ export interface Decision {
   subtitle: "" | "vtt" | "burnIn";
   subtitleIndex: number;
   warnings: { code: string; message: string }[];
+  /** Set when the stream is limited to a quality step for the connection, else null. */
+  quality?: { height: number; kbps: number } | null;
 }
 
 export interface PlaySubtitle {

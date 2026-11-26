@@ -5,9 +5,10 @@
 import { createSignal } from "solid-js";
 import { ApiError, NetworkError } from "../api/errors";
 import type { TvApi } from "../api/tv";
-import type { Decision, Detail, PlayResponse } from "../api/types";
-import type { KeyValueStore } from "../storage";
+import type { Decision, Detail, PlayRequest, PlayResponse } from "../api/types";
+import { storage, type KeyValueStore } from "../storage";
 import { createRecovery, type Recovery, type Stage } from "./recovery";
+import { rememberBandwidth, rememberedBandwidth } from "./throughput";
 import { seekPlan, titleTime } from "./timeline";
 import { chooseTracks, rememberedTracks } from "./tracks";
 
@@ -29,6 +30,8 @@ export interface MediaEngine {
   on(ev: "fatal", fn: (e: { kind: "media" | "network"; stage?: Stage }) => void): void;
   /** stall = the element's "waiting"; seeked = a seek has finished (no "playing" follows one inside the buffer). */
   on(ev: "stall" | "playing" | "ended" | "seeked", fn: () => void): void;
+  /** Measured download throughput in kbit/s, null when not known yet. */
+  bandwidth(): number | null;
   destroy(): void;
 }
 
@@ -55,7 +58,7 @@ export interface PlaybackDeps {
   /** One-shot timer; returns a cancel function. */
   setTimer: (fn: () => void, ms: number) => () => void;
   profileId: number;
-  /** Where remembered tracks live; defaults to the shared storage. */
+  /** Where remembered tracks and bandwidth live; defaults to the shared storage. */
   store?: KeyValueStore;
 }
 
@@ -90,6 +93,7 @@ function errorCode(e: unknown): string {
 
 export function createPlayback(deps: PlaybackDeps): Playback {
   const { api, engine } = deps;
+  const store = deps.store ?? storage;
   const makeRecovery = deps.recovery ?? ((report) => createRecovery({ report }));
   const [state, setState] = createSignal<PlaybackState>({ kind: "loading" });
   const [decision, setDecision] = createSignal<Decision | null>(null);
@@ -171,6 +175,12 @@ export function createPlayback(deps: PlaybackDeps): Playback {
     return at;
   }
 
+  /** Keeps the engine's estimate for the next session; call before the engine is paused, reloaded or destroyed. */
+  function keepBandwidth() {
+    const kbps = engine.bandwidth();
+    if (kbps !== null) rememberBandwidth(store, kbps, deps.now());
+  }
+
   function fail(code: string) {
     detach();
     const old = session;
@@ -185,9 +195,12 @@ export function createPlayback(deps: PlaybackDeps): Playback {
   /** POST /play (one retry on stream_not_ready) and load the stream. */
   async function open(my: number, startSeconds: number) {
     let res: PlayResponse | undefined;
+    const kbps = Math.round(engine.bandwidth() ?? rememberedBandwidth(store, deps.now()) ?? NaN);
+    const req: PlayRequest = { itemId, startSeconds, audioIndex, subtitleIndex };
+    if (Number.isFinite(kbps)) req.bandwidthKbps = kbps;
     for (let retried = false; !res; retried = true) {
       try {
-        res = await api.play({ itemId, startSeconds, audioIndex, subtitleIndex });
+        res = await api.play(req);
       } catch (e) {
         if (my !== gen) return; // cancelled meanwhile: not a failure
         if (!retried && e instanceof ApiError && e.code === "stream_not_ready") continue;
@@ -218,6 +231,7 @@ export function createPlayback(deps: PlaybackDeps): Playback {
     detach();
     target = clamp(startSeconds);
     setState(during);
+    keepBandwidth();
     engine.pause();
     engine.setSubtitle(null, 0);
     const old = session;
@@ -230,6 +244,7 @@ export function createPlayback(deps: PlaybackDeps): Playback {
   async function mediaFailure(stage?: Stage) {
     if (!recovery) return;
     const at = detach();
+    keepBandwidth();
     engine.pause();
     // Show it now: the report can take up to the request timeout.
     setState({ kind: "retrying", attempt: recovery.attempts() + 1 });
@@ -334,7 +349,7 @@ export function createPlayback(deps: PlaybackDeps): Playback {
       detail = d;
       durationS = d.durationS ?? 0;
       target = clamp(target);
-      const remembered = rememberedTracks(deps.profileId, deps.store);
+      const remembered = rememberedTracks(deps.profileId, store);
       ({ audioIndex, subtitleIndex } = chooseTracks(d, remembered));
       subtitlesOff = remembered.subtitleLang === "off";
       recovery = makeRecovery(report);
@@ -397,6 +412,7 @@ export function createPlayback(deps: PlaybackDeps): Playback {
       const at = detach();
       // Silence the picture and hls.js now; the network calls below may take
       // up to their timeout when the server is unreachable.
+      keepBandwidth();
       engine.destroy();
       const old = session;
       session = null;

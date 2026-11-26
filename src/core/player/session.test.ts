@@ -51,6 +51,7 @@ function fakeEngine() {
     end: 80,
     isPaused: false,
     isEnded: false,
+    bw: null as number | null,
     calls: [] as string[],
     load: vi.fn((url: string) => {
       e.calls.push(`load ${url}`);
@@ -79,6 +80,7 @@ function fakeEngine() {
     emit(ev: string, arg?: unknown) {
       for (const fn of handlers[ev] ?? []) fn(arg);
     },
+    bandwidth: () => e.bw,
     destroy: vi.fn(() => e.calls.push("destroy")),
   };
   return e;
@@ -614,6 +616,75 @@ describe("session: stall detection after an in-buffer seek", () => {
       await clock.advance(10_000);
     }
     expect(api.play).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("session: bandwidth", () => {
+  /** Three stalls within 60 s while playing. */
+  async function stallOut(s: Awaited<ReturnType<typeof started>>) {
+    for (let i = 0; i < 3; i++) {
+      s.engine.emit("stall");
+      s.engine.emit("playing");
+      await s.clock.advance(20_000);
+    }
+  }
+
+  it("sends no bandwidth on a first start", async () => {
+    const { api } = await started();
+    expect(api.play.mock.calls[0][0]).not.toHaveProperty("bandwidthKbps");
+  });
+
+  it("sends the measured bandwidth on a stall restart", async () => {
+    const s = await started();
+    s.engine.bw = 2500;
+    await stallOut(s);
+    expect(s.api.play).toHaveBeenCalledTimes(2);
+    expect(s.api.play.mock.calls[0][0]).not.toHaveProperty("bandwidthKbps");
+    expect(s.api.play.mock.calls[1][0]).toEqual(expect.objectContaining({ bandwidthKbps: 2500 }));
+  });
+
+  it("uses a remembered bandwidth only when fresh", async () => {
+    const fresh = memStore({ bandwidth: JSON.stringify({ kbps: 1800, at: -10 * 60_000 }) });
+    const a = await started([], 600, { store: fresh });
+    expect(a.api.play.mock.calls[0][0]).toEqual(expect.objectContaining({ bandwidthKbps: 1800 }));
+    const stale = memStore({ bandwidth: JSON.stringify({ kbps: 1800, at: -40 * 60_000 }) });
+    const b = await started([], 600, { store: stale });
+    expect(b.api.play.mock.calls[0][0]).not.toHaveProperty("bandwidthKbps");
+  });
+
+  it("prefers the live measurement over the remembered one", async () => {
+    const store = memStore({ bandwidth: JSON.stringify({ kbps: 1800, at: 0 }) });
+    const s = setup([], { store });
+    s.engine.bw = 3333.4;
+    await s.pb.start(42, 0);
+    expect(s.api.play.mock.calls[0][0]).toEqual(expect.objectContaining({ bandwidthKbps: 3333 }));
+  });
+
+  it("remembers the bandwidth when stopping", async () => {
+    const inner = memStore();
+    const s = setup([], {
+      store: {
+        ...inner,
+        set: (k, v) => {
+          s.engine.calls.push(`set ${k}`);
+          inner.set(k, v);
+        },
+      },
+    });
+    await s.pb.start(42, 600);
+    s.engine.emit("playing");
+    s.engine.bw = 4100;
+    await s.pb.stop();
+    expect(JSON.parse(inner.get("bandwidth")!).kbps).toBe(4100);
+    expect(s.engine.calls.slice(-2)).toEqual(["set bandwidth", "destroy"]);
+  });
+
+  it("remembers the bandwidth before a restart", async () => {
+    const store = memStore();
+    const s = await started([], 600, { store });
+    s.engine.bw = 2200;
+    await s.pb.seekTo(4000);
+    expect(JSON.parse(store.get("bandwidth")!).kbps).toBe(2200);
   });
 });
 

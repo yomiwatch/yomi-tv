@@ -1,9 +1,10 @@
 // The MediaEngine on a <video> element with hls.js. Deliberately thin: it only
 // translates; every decision lives in session.ts / recovery.ts, which are
 // tested with a fake engine. Not unit-tested (needs real MSE).
-import Hls, { ErrorTypes, Events, type ErrorData } from "hls.js";
+import Hls, { ErrorTypes, Events, type ErrorData, type FragLoadedData } from "hls.js";
 import type { Stage } from "./recovery";
 import type { MediaEngine } from "./session";
+import { createThroughput } from "./throughput";
 
 type FatalInfo = { kind: "media" | "network"; stage?: Stage };
 type Listener = (arg?: unknown) => void;
@@ -15,6 +16,8 @@ export function createHlsEngine(video: HTMLVideoElement): MediaEngine {
   };
 
   let hls: Hls | null = null;
+  // One per load(): a new stream starts unmeasured (the session then uses the remembered value).
+  let throughput = createThroughput();
   let track: HTMLTrackElement | null = null;
 
   // Subtitles come from the server's origin; a cross-origin <track> needs CORS mode.
@@ -45,6 +48,13 @@ export function createHlsEngine(video: HTMLVideoElement): MediaEngine {
     emit("fatal", { kind: "media", stage } satisfies FatalInfo);
   }
 
+  function onFragLoaded(_: unknown, data: FragLoadedData) {
+    if (data.frag.type !== "main") return;
+    const { loaded, loading } = data.frag.stats;
+    const ms = loading.end - loading.start;
+    if (ms > 0) throughput.sample(loaded, ms);
+  }
+
   function dropHls() {
     hls?.destroy();
     hls = null;
@@ -69,7 +79,9 @@ export function createHlsEngine(video: HTMLVideoElement): MediaEngine {
         // hls.js treats as live; start at the beginning, not at the live edge.
         startPosition: 0,
       });
+      throughput = createThroughput();
       hls.on(Events.ERROR, onHlsError);
+      hls.on(Events.FRAG_LOADED, onFragLoaded);
       hls.attachMedia(video);
       hls.loadSource(url);
     },
@@ -85,6 +97,7 @@ export function createHlsEngine(video: HTMLVideoElement): MediaEngine {
     mediaTime: () => video.currentTime,
     mediaStart: () => details()?.fragments[0]?.start ?? 0,
     playlistEnd: () => details()?.edge ?? 0,
+    bandwidth: () => throughput.kbps(),
     ended: () => video.ended,
     paused: () => video.paused,
     setRate(r) {
