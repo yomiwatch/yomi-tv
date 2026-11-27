@@ -72,7 +72,7 @@
   "pairing.connecting": "Verbinden met je server…",
   "pairing.newCode": "Nieuwe code",
   "pairing.manual": "Adres zelf invoeren",
-  "pairing.routerBlocked": "Je server is gevonden, maar deze tv kan er niet bij. Mogelijk blokkeert je router dit (DNS-rebinding-bescherming). Sta s.yomi.watch toe in de instellingen van je router en probeer het opnieuw.",
+  "pairing.routerBlocked": "Je server is gevonden, maar deze tv kan er niet bij. Mogelijk blokkeert je router dit (DNS-rebinding-bescherming). Sta yomi.direct toe in de instellingen van je router en probeer het opnieuw.",
   "pairing.installHint": "Nog geen server? Kijk op yomi.watch hoe je er een installeert, bijvoorbeeld op een NAS of Unraid.",
   "profiles.title": "Wie kijkt er?",
   "profiles.connected": "Verbonden met {server}",

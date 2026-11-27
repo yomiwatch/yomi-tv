@@ -5,7 +5,7 @@ import { NetworkError } from "./errors";
 export const LAN_TIMEOUT_MS = 3000;
 const LAST_TIMEOUT_MS = 15000;
 
-/** [lanUrl, serverUrl] deduped. Without lanUrl, a host <id>.s.yomi.watch with an explicit port derives https://lan.<id>.s.yomi.watch:<port>. */
+/** [lanUrl, serverUrl] deduped. Without lanUrl, a host <id>.yomi.direct with an explicit port derives https://lan.<id>.yomi.direct:<port>. */
 export function serverCandidates(serverUrl: string, lanUrl?: string | null): string[] {
   const lan = lanUrl || deriveLan(serverUrl);
   return lan && lan !== serverUrl ? [lan, serverUrl] : [serverUrl];
@@ -18,7 +18,7 @@ function deriveLan(serverUrl: string): string | null {
   } catch {
     return null;
   }
-  if (u.protocol !== "https:" || !u.port || !/^[^.]+\.s\.yomi\.watch$/.test(u.hostname)) return null;
+  if (u.protocol !== "https:" || !u.port || !/^[^.]+\.yomi\.direct$/.test(u.hostname)) return null;
   return `https://lan.${u.hostname}:${u.port}`;
 }
 

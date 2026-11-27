@@ -113,7 +113,7 @@ describe("connectFlow", () => {
     expect(h1).toMatch(B64URL43);
     expect(h2).toMatch(B64URL43);
     expect(h1).not.toBe(h2);
-    connect.pollPairing.mockResolvedValueOnce({ serverURL: "https://s.yomi.watch" });
+    connect.pollPairing.mockResolvedValueOnce({ serverURL: "https://yomi.direct" });
     await vi.advanceTimersByTimeAsync(2000);
     expect(hashOf(tv.exchange.mock.calls[0][2])).toBe(h2);
   });
@@ -131,7 +131,7 @@ describe("connectFlow", () => {
   it("keeps the secret out of the visible state", async () => {
     const states: unknown[] = [];
     const { connect, tv } = setup();
-    connect.pollPairing.mockResolvedValueOnce({ serverURL: "https://s.yomi.watch" });
+    connect.pollPairing.mockResolvedValueOnce({ serverURL: "https://yomi.direct" });
     tv.exchange.mockRejectedValueOnce(new NetworkError());
     const flow = createConnectFlow({
       connect,
@@ -177,29 +177,29 @@ describe("connectFlow", () => {
 
   it("reports routerBlocked when the exchange cannot reach the server", async () => {
     const { flow, connect, tv } = setup();
-    connect.pollPairing.mockResolvedValueOnce({ serverURL: "https://s.yomi.watch" });
+    connect.pollPairing.mockResolvedValueOnce({ serverURL: "https://yomi.direct" });
     tv.exchange.mockRejectedValueOnce(new NetworkError());
     flow.start();
     await vi.advanceTimersByTimeAsync(2000);
-    expect(flow.state()).toEqual({ kind: "routerBlocked", serverUrl: "https://s.yomi.watch" });
+    expect(flow.state()).toEqual({ kind: "routerBlocked", serverUrl: "https://yomi.direct" });
   });
 
   it("retryExchange after routerBlocked exchanges the same code again, without a new code", async () => {
     const { flow, connect, tv, makeTvApi } = setup();
-    connect.pollPairing.mockResolvedValueOnce({ serverURL: "https://s.yomi.watch" });
+    connect.pollPairing.mockResolvedValueOnce({ serverURL: "https://yomi.direct" });
     tv.exchange.mockRejectedValueOnce(new NetworkError());
     flow.start();
     await vi.advanceTimersByTimeAsync(2000);
     expect(flow.state().kind).toBe("routerBlocked");
     flow.retryExchange();
-    expect(flow.state()).toEqual({ kind: "exchanging", serverUrl: "https://s.yomi.watch" });
+    expect(flow.state()).toEqual({ kind: "exchanging", serverUrl: "https://yomi.direct" });
     await flush();
     expect(tv.exchange).toHaveBeenCalledTimes(2);
     expect(tv.exchange).toHaveBeenLastCalledWith("K7P4QX", "Living room", tv.exchange.mock.calls[0][2], 15000);
     expect(hashOf(tv.exchange.mock.calls[1][2])).toBe(connect.startPairing.mock.calls[0][0]);
-    expect(makeTvApi).toHaveBeenLastCalledWith("https://s.yomi.watch");
+    expect(makeTvApi).toHaveBeenLastCalledWith("https://yomi.direct");
     expect(connect.startPairing).toHaveBeenCalledTimes(1);
-    expect(flow.state()).toEqual({ kind: "paired", serverUrl: "https://s.yomi.watch", deviceToken: "dev-1" });
+    expect(flow.state()).toEqual({ kind: "paired", serverUrl: "https://yomi.direct", deviceToken: "dev-1" });
   });
 
   it("retryExchange in any other state does nothing", async () => {
@@ -349,29 +349,29 @@ describe("connectFlow", () => {
 
   it("exchanges on the lanURL first", async () => {
     const { flow, connect, makeTvApi, tv } = setup();
-    connect.pollPairing.mockResolvedValueOnce({ serverURL: "https://abc.s.yomi.watch:9443", lanURL: "https://lan.abc.s.yomi.watch:8098" });
+    connect.pollPairing.mockResolvedValueOnce({ serverURL: "https://abc.yomi.direct:9443", lanURL: "https://lan.abc.yomi.direct:8098" });
     flow.start();
     await vi.advanceTimersByTimeAsync(2000);
     await flush();
     expect(makeTvApi).toHaveBeenCalledTimes(1);
-    expect(makeTvApi).toHaveBeenCalledWith("https://lan.abc.s.yomi.watch:8098");
+    expect(makeTvApi).toHaveBeenCalledWith("https://lan.abc.yomi.direct:8098");
     expect(tv.exchange.mock.calls[0][3]).toBe(3000);
     expect(flow.state()).toEqual({
       kind: "paired",
-      serverUrl: "https://abc.s.yomi.watch:9443",
-      lanUrl: "https://lan.abc.s.yomi.watch:8098",
+      serverUrl: "https://abc.yomi.direct:9443",
+      lanUrl: "https://lan.abc.yomi.direct:8098",
       deviceToken: "dev-1",
     });
   });
 
   it("falls back to serverURL when the LAN URL fails", async () => {
     const { flow, connect, makeTvApi, tv } = setup();
-    connect.pollPairing.mockResolvedValueOnce({ serverURL: "https://abc.s.yomi.watch:9443", lanURL: "https://lan.abc.s.yomi.watch:8098" });
+    connect.pollPairing.mockResolvedValueOnce({ serverURL: "https://abc.yomi.direct:9443", lanURL: "https://lan.abc.yomi.direct:8098" });
     tv.exchange.mockRejectedValueOnce(new NetworkError());
     flow.start();
     await vi.advanceTimersByTimeAsync(2000);
     await flush();
-    expect(makeTvApi.mock.calls.map((c) => c[0])).toEqual(["https://lan.abc.s.yomi.watch:8098", "https://abc.s.yomi.watch:9443"]);
+    expect(makeTvApi.mock.calls.map((c) => c[0])).toEqual(["https://lan.abc.yomi.direct:8098", "https://abc.yomi.direct:9443"]);
     expect(tv.exchange.mock.calls[1][3]).toBe(15000);
     expect(flow.state().kind).toBe("paired");
   });

@@ -70,8 +70,8 @@ const names = (stack: readonly Screen[]) =>
 afterEach(() => vi.restoreAllMocks());
 
 describe("start with a LAN address", () => {
-  const LAN = "https://lan.abc.s.yomi.watch:8098";
-  const PUB = "https://abc.s.yomi.watch:8098";
+  const LAN = "https://lan.abc.yomi.direct:8098";
+  const PUB = "https://abc.yomi.direct:8098";
   const stored = { serverUrl: PUB, deviceToken: "dev-1", lanUrl: LAN };
 
   it("starts on the LAN URL when it answers", async () => {
@@ -106,14 +106,14 @@ describe("start with a LAN address", () => {
 
   it("stores the url and lanUrl the server reports", async () => {
     const { app, api, store } = setup({ stored });
-    api.server.mockResolvedValueOnce({ ...info([anna, ben]), url: "https://abc.s.yomi.watch:9443", lanUrl: "https://lan.abc.s.yomi.watch:9443" });
+    api.server.mockResolvedValueOnce({ ...info([anna, ben]), url: "https://abc.yomi.direct:9443", lanUrl: "https://lan.abc.yomi.direct:9443" });
     await app.start();
-    expect(store.data.get("serverUrl")).toBe("https://abc.s.yomi.watch:9443");
-    expect(store.data.get("lanUrl")).toBe("https://lan.abc.s.yomi.watch:9443");
+    expect(store.data.get("serverUrl")).toBe("https://abc.yomi.direct:9443");
+    expect(store.data.get("lanUrl")).toBe("https://lan.abc.yomi.direct:9443");
   });
 
   it("keeps a stored external port when the server reports the TV-port fallback", async () => {
-    const EXT = "https://abc.s.yomi.watch:9443";
+    const EXT = "https://abc.yomi.direct:9443";
     const { app, api, store } = setup({ stored: { ...stored, serverUrl: EXT } });
     api.server.mockResolvedValueOnce({ ...info([anna, ben]), url: PUB, lanUrl: LAN });
     await app.start();

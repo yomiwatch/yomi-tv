@@ -23,7 +23,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const BASE = "https://abc.s.yomi.watch:8443";
+const BASE = "https://abc.yomi.direct:8443";
 const tokens = { device: () => "DEV", session: () => "SES" };
 const rejected = (p: Promise<unknown>) => p.then(() => null, (e: unknown) => e as ApiError) as Promise<ApiError>;
 const header = (c: Call, name: string) => new Headers(c.init.headers).get(name);
