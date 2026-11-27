@@ -3,7 +3,7 @@ import type { JSX } from "solid-js";
 import logoUrl from "../../assets/brand/yomi-logo.svg";
 import markUrl from "../../assets/brand/yomi-mark.svg";
 
-/** The mark + "yomi" wordmark, for dark surfaces. Its alt text is the app name it shows. */
+/** The Yomi wordmark, for dark surfaces. Its alt text is the app name it shows. */
 export function Logo(props: { height: number }): JSX.Element {
   return <img data-testid="yomi-logo" src={logoUrl} alt="Yomi" style={{ height: `${props.height}px`, width: "auto", display: "block" }} />;
 }

@@ -84,3 +84,15 @@ test('no notch at the bend: the outside of the rounded bend stays filled', () =>
     assert.ok(isAmber(c), `(${x}, ${y}) ${JSON.stringify(c)}`);
   }
 });
+
+test('store wordmark is centred and 40% wide', () => {
+  const p = PNG.sync.read(renderPng(storeSvg(), { width: 960, opaque: true }));
+  let x1 = 1e9, y1 = 1e9, x2 = -1, y2 = -1;
+  for (let y = 0; y < p.height; y++) for (let x = 0; x < p.width; x++) {
+    const c = px(p, x, y);
+    if (c.r > 120 && c.g > 80 && c.b < 80) { x1 = Math.min(x1, x); x2 = Math.max(x2, x); y1 = Math.min(y1, y); y2 = Math.max(y2, y); }
+  }
+  assert.ok(Math.abs((x1 + x2) / 2 - 480) <= 6, `x centre ${(x1 + x2) / 2}`);
+  assert.ok(Math.abs((y1 + y2) / 2 - 270) <= 6, `y centre ${(y1 + y2) / 2}`);
+  assert.ok(Math.abs(x2 - x1 + 1 - 384) <= 6, `width ${x2 - x1 + 1}`);
+});

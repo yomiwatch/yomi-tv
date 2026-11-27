@@ -1,6 +1,6 @@
-// Compositions of the mark: square icons, the store tile and the logo lockup.
+// Compositions of the mark: square icons, the store tile and the wordmark logo.
 import { COLORS, MARK_BOX, markGroup } from './mark.ts';
-import { wordmarkPath } from './wordmark.ts';
+import { WORDMARK_BOX, wordmarkGroup } from './wordmark.ts';
 
 const SVG_NS = 'xmlns="http://www.w3.org/2000/svg"';
 const f2 = (n: number) => Number(n.toFixed(2));
@@ -26,41 +26,29 @@ export function iconSvg(size: number, opts: { flat: boolean; rounded: boolean })
     `</svg>\n`;
 }
 
-/**
- * Mark + "yomi" side by side. Gap = 0.18 × mark height; the wordmark's
- * x-height is centered on the mark's vertical middle. Returns the inner SVG
- * with the group's ink box starting at (0, 0).
- */
-function lockup(markHeight: number) {
-  const markW = markHeight * (MARK_BOX.w / MARK_BOX.h);
-  const gap = markHeight * 0.18;
-  const word = wordmarkPath('yomi', markHeight * 0.5 / 0.546);
-  const baseline = markHeight / 2 + word.xHeight / 2;
-  const top = Math.min(0, baseline + word.box.y1);
-  const bottom = Math.max(markHeight, baseline + word.box.y2);
-  const wordX = markW + gap - word.box.x1;
-  const inner =
-    placedMark(0, -top, markHeight, false, 'lockup') +
-    `<path transform="translate(${f2(wordX)} ${f2(baseline - top)})" fill="${COLORS.amber}" d="${word.d}"/>`;
-  return { inner, width: markW + gap + (word.box.x2 - word.box.x1), height: bottom - top };
+/** The wordmark scaled to `width`, with its ink box's top-left at (x, y). */
+function placedWordmark(x: number, y: number, width: number, idPrefix: string): string {
+  const s = width / WORDMARK_BOX.w;
+  return `<g transform="translate(${f2(x - WORDMARK_BOX.x * s)} ${f2(y - WORDMARK_BOX.y * s)}) scale(${Number(s.toFixed(5))})">` +
+    wordmarkGroup({ idPrefix }) + `</g>`;
 }
 
-/** Titan OS app store icon: 960×540, dark, lockup centered. */
+/** Titan OS app store icon: 960×540, dark, the wordmark centred at 40% of the width. */
 export function storeSvg(): string {
   const W = 960, H = 540;
-  const l = lockup(220);
+  const w = W * 0.4, h = w * (WORDMARK_BOX.h / WORDMARK_BOX.w);
   return `<svg ${SVG_NS} width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">` +
     `<rect width="${W}" height="${H}" fill="${COLORS.bg}"/>` +
-    `<g transform="translate(${f2((W - l.width) / 2)} ${f2((H - l.height) / 2)})">${l.inner}</g>` +
+    placedWordmark((W - w) / 2, (H - h) / 2, w, 'store') +
     `</svg>\n`;
 }
 
-/** Logo lockup on a transparent background, 512 high, with 3% clear space around it. */
+/** The wordmark on a transparent background, 512 high, with 3% clear space around it. */
 export function logoSvg(): string {
-  const l = lockup(220);
-  const pad = l.height * 0.03; // clear space so anti-aliased edges are not clipped
-  const vw = l.width + 2 * pad, vh = l.height + 2 * pad;
+  const { x, y, w, h } = WORDMARK_BOX;
+  const pad = h * 0.03; // clear space so anti-aliased edges are not clipped
+  const vw = w + 2 * pad, vh = h + 2 * pad;
   const width = Math.round(512 * vw / vh);
-  return `<svg ${SVG_NS} width="${width}" height="512" viewBox="${f2(-pad)} ${f2(-pad)} ${f2(vw)} ${f2(vh)}">` +
-    l.inner + `</svg>\n`;
+  return `<svg ${SVG_NS} width="${width}" height="512" viewBox="${f2(x - pad)} ${f2(y - pad)} ${f2(vw)} ${f2(vh)}">` +
+    wordmarkGroup({ idPrefix: 'logo' }) + `</svg>\n`;
 }

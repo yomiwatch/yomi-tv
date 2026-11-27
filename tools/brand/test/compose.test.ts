@@ -1,14 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { wordmarkPath } from '../src/wordmark.ts';
 import { iconSvg, storeSvg, logoSvg } from '../src/compose.ts';
-
-test('wordmarkPath outlines "yomi"', () => {
-  const w = wordmarkPath('yomi', 100);
-  assert.ok(w.width > 0);
-  assert.match(w.d, /^M/);
-  assert.ok(w.xHeight > 0 && w.xHeight < w.ascent);
-});
 
 test('no output contains live text', () => {
   for (const svg of [iconSvg(1024, { flat: false, rounded: false }), storeSvg(), logoSvg()]) {
@@ -32,7 +24,9 @@ test('logo is 512 high with a transparent background', () => {
   assert.ok(!svg.includes('#0B0D10'));
 });
 
-test('wordmark kerns y→o like HarfBuzz does for Inter ExtraBold (-35/2048 em)', () => {
-  const sum = wordmarkPath('y', 2048).width + wordmarkPath('o', 2048).width;
-  assert.equal(Math.round(wordmarkPath('yo', 2048).width), Math.round(sum - 35));
+test('ids are unique in store and logo SVGs', () => {
+  for (const svg of [storeSvg(), logoSvg()]) {
+    const ids = [...svg.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+    assert.equal(new Set(ids).size, ids.length, ids.join(','));
+  }
 });

@@ -50,7 +50,7 @@ Candidate sketch: `assets/brand/kandidaten/lint-y.svg`.
 
 ## Decided by the builder (designer's choices)
 
-- **Wordmark:** "yomi" in lowercase Inter ExtraBold next to the mark, used in the store icon and logo. For reproducible output the wordmark is converted to outlines (paths) in the SVG, so rendering does not depend on an installed font.
+- **Wordmark:** "yomi" in lowercase Inter ExtraBold next to the mark, used in the store icon and logo. For reproducible output the wordmark is converted to outlines (paths) in the SVG, so rendering does not depend on an installed font. *Superseded by `2026-11-27-wordmark-design.md`: a geometric wordmark (the mark's Y + "omi"), which also rounds the bend in the mark.*
 - **Below 48 px** the fold is barely visible; small sizes use the flat variant.
 - **Geometry refinement:** equal arm and stem width, the fold gradient ending exactly at the junction, the mark optically centered in its tile.
 
