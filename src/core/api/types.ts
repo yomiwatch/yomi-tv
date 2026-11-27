@@ -55,8 +55,22 @@ export interface SubtitleTrack {
   forced: boolean;
 }
 
+/** The picture of the file that is played (GET /items/{id}). */
+export interface VideoInfo {
+  width: number;
+  height: number;
+  /** "hdr10", "hlg", "dv", "dv-hdr10"; absent for SDR. */
+  hdr?: string;
+}
+
 export interface Detail extends Item {
   durationS?: number;
+  /** Of the played file; for a series of the next episode's file. Absent on an older server or without a usable file. */
+  video?: VideoInfo;
+  /** The effective age rating of the movie or series; absent when unknown. */
+  rating?: number;
+  /** The rating's label in the server's rating country ("12", "PG-13"). */
+  ratingLabel?: string;
   audio?: AudioTrack[];
   subtitles?: SubtitleTrack[];
   seasons?: Item[];
