@@ -59,6 +59,14 @@ describe("helpers", () => {
 });
 
 describe("Profiles", () => {
+  it("shows the mark alone top left, named Yomi", () => {
+    mount(() => <Profiles />, fakeApp().app);
+    const mark = screen.getByRole("img", { name: "Yomi" }) as HTMLImageElement;
+    expect(mark.getAttribute("src")).toMatch(/yomi-mark\.svg/);
+    expect(mark.style.width).toBe("56px");
+    expect(screen.queryByText("Yomi")).toBeNull();
+  });
+
   it("shows the profiles, the server line and the TMDB line, no Add tile", async () => {
     const { app } = fakeApp();
     mount(() => <Profiles />, app);

@@ -4,6 +4,7 @@ import { t } from "../i18n";
 import { FocusNode, useFocused } from "../nav/solid";
 import { onKey } from "../platform";
 import { useApp } from "../state/app";
+import { LogoMark } from "../ui/Logo";
 import "./Profiles.css";
 
 const COLORS: Record<string, string> = {
@@ -78,6 +79,9 @@ export function Profiles(): JSX.Element {
 
   return (
     <div class="profiles" data-testid="screen-profiles">
+      <div class="profiles__mark">
+        <LogoMark size={56} />
+      </div>
       <h1 class="profiles__title">{t("profiles.title")}</h1>
       <FocusNode id="profiles" kind="row" index={0}>
         <div class="profiles__row">

@@ -8,13 +8,13 @@ export function Logo(props: { height: number }): JSX.Element {
   return <img data-testid="yomi-logo" src={logoUrl} alt="Yomi" style={{ height: `${props.height}px`, width: "auto", display: "block" }} />;
 }
 
-/** The mark alone, decorative. */
+/** The mark alone, never with typed "Yomi" next to it; its alt text names the app. */
 export function LogoMark(props: { size: number }): JSX.Element {
   return (
     <img
       data-testid="yomi-mark"
       src={markUrl}
-      alt=""
+      alt="Yomi"
       style={{ width: `${props.size}px`, height: `${props.size}px`, "object-fit": "contain", display: "block" }}
     />
   );

@@ -3,6 +3,11 @@
   inset: 0;
   background: var(--bg);
 }
+.profiles__mark {
+  position: absolute;
+  top: 72px;
+  left: 162px;
+}
 .profiles__title {
   position: absolute;
   top: 300px;
