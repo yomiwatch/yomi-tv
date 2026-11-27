@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { PNG } from 'pngjs';
 import { renderPng } from '../src/render.ts';
 import { iconSvg, storeSvg, logoSvg } from '../src/compose.ts';
+import { markSvg } from '../src/mark.ts';
 
 const px = (p: PNG, x: number, y: number) => {
   const i = (p.width * y + x) * 4;
@@ -74,4 +75,12 @@ test('logo PNG keeps a clear transparent border (no clipped ink)', () => {
   const p = PNG.sync.read(renderPng(svg, { width, opaque: false }));
   for (let x = 0; x < p.width; x++) { assert.equal(px(p, x, 0).a, 0); assert.equal(px(p, x, p.height - 1).a, 0); }
   for (let y = 0; y < p.height; y++) { assert.equal(px(p, 0, y).a, 0); assert.equal(px(p, p.width - 1, y).a, 0); }
+});
+
+test('no notch at the bend: the outside of the rounded bend stays filled', () => {
+  const p = PNG.sync.read(renderPng(markSvg({ flat: false }), { width: 690, opaque: false }));
+  for (const [x, y] of [[60, 52], [60.3, 55]]) {
+    const c = px(p, Math.round((x - 15.5) * 10), Math.round((y - 7.5) * 10));
+    assert.ok(isAmber(c), `(${x}, ${y}) ${JSON.stringify(c)}`);
+  }
 });

@@ -25,7 +25,9 @@ export function markGroup(opts: { flat: boolean; idPrefix: string }): string {
     defs +
     `<g fill="none" stroke-width="21" stroke-linecap="round" stroke-linejoin="round">` +
     `<path d="M74 18 L50 50" stroke="${rightArm}"/>` +
-    `<path d="M26 18 L50 50 V71" stroke="${COLORS.amber}" stroke-linejoin="miter"/>` +
+    // Left arm + stem: the bend is a fillet of radius 10 on the centre line
+    // (the bend turns 36.87°, so the tangent length is 10/3).
+    `<path d="M26 18 L48 47.33 A10 10 0 0 1 50 53.33 V71" stroke="${COLORS.amber}"/>` +
     `</g>`
   );
 }
