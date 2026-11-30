@@ -53,9 +53,9 @@ function fakeEngine() {
     isEnded: false,
     bw: null as number | null,
     calls: [] as string[],
-    load: vi.fn((url: string) => {
+    load: vi.fn((url: string, startAt = 0) => {
       e.calls.push(`load ${url}`);
-      e.t = e.start;
+      e.t = e.start + startAt;
       e.isEnded = false;
     }),
     play: vi.fn(() => {
@@ -201,7 +201,7 @@ describe("session: start and position", () => {
     const p = pb.start(42, 600);
     expect(pb.state()).toEqual({ kind: "loading" });
     await p;
-    expect(engine.load).toHaveBeenCalledWith("http://srv/stream/tok/s1/index.m3u8");
+    expect(engine.load).toHaveBeenCalledWith("http://srv/stream/tok/s1/index.m3u8", 0);
     expect(engine.play).toHaveBeenCalled();
     expect(pb.state()).toEqual({ kind: "loading" });
     engine.emit("playing");
@@ -214,6 +214,20 @@ describe("session: start and position", () => {
     const { pb, engine } = await started([{ startSeconds: 600, actualStartSeconds: 596 }]);
     engine.t = 4;
     expect(pb.position()).toBe(600);
+  });
+
+  // A copied video starts at the keyframe before the asked time: the
+  // player starts that far into the stream, so playback begins at the time
+  // asked for and not a few seconds earlier (or at 0 near the start).
+  it("starts the stream at the asked time when the session starts at an earlier keyframe", async () => {
+    const { pb, engine } = await started([{ startSeconds: 600, actualStartSeconds: 589.6 }]);
+    expect(engine.load).toHaveBeenLastCalledWith(expect.any(String), expect.closeTo(10.4, 9));
+    expect(pb.position()).toBeCloseTo(600, 9);
+  });
+
+  it("starts the stream at 0 when the session starts at the asked time", async () => {
+    const { engine } = await started([{ startSeconds: 600, actualStartSeconds: 600 }]);
+    expect(engine.load).toHaveBeenLastCalledWith(expect.any(String), 0);
   });
 
   it("counts the position from startSeconds without actualStartSeconds", async () => {
@@ -459,7 +473,7 @@ describe("session: playback safety net", () => {
     await flush();
     expect(api.log).toEqual(["play 600", "failed s1 video", "stop s1", "play 625"]);
     expect(pb.state()).toEqual({ kind: "retrying", attempt: 2 });
-    expect(engine.load).toHaveBeenLastCalledWith("http://srv/stream/tok/s2/index.m3u8");
+    expect(engine.load).toHaveBeenLastCalledWith("http://srv/stream/tok/s2/index.m3u8", 0);
     engine.emit("playing");
     expect(pb.state()).toEqual({ kind: "playing" });
   });

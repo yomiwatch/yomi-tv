@@ -13,7 +13,8 @@ import { seekPlan, titleTime } from "./timeline";
 import { chooseTracks, rememberedTracks } from "./tracks";
 
 export interface MediaEngine {
-  load(url: string): void;
+  /** startAt: stream seconds to start at (the session's first keyframe can lie before the asked time). */
+  load(url: string, startAt: number): void;
   play(): void;
   pause(): void;
   seek(mediaTime: number): void;
@@ -230,7 +231,9 @@ export function createPlayback(deps: PlaybackDeps): Playback {
     settling = true;
     subtitlePending = true;
     attached = true;
-    engine.load(api.absolute(res.playlistUrl));
+    // A copied video starts at the keyframe before startSeconds: start that
+    // far into the stream, so playback begins at the time asked for.
+    engine.load(api.absolute(res.playlistUrl), Math.max(0, startSeconds - sessionStart));
     engine.play();
   }
 

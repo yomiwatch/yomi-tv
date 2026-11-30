@@ -68,7 +68,7 @@ export function createHlsEngine(video: HTMLVideoElement): MediaEngine {
   const details = () => hls?.latestLevelDetails ?? null;
 
   return {
-    load(url) {
+    load(url, startAt) {
       dropHls();
       hls = new Hls({
         maxBufferLength: 30,
@@ -76,8 +76,9 @@ export function createHlsEngine(video: HTMLVideoElement): MediaEngine {
         backBufferLength: 30,
         enableWorker: true,
         // The server's playlists are EVENT playlists while ffmpeg runs, which
-        // hls.js treats as live; start at the beginning, not at the live edge.
-        startPosition: 0,
+        // hls.js treats as live; start at startAt (0 or past the keyframe
+        // the session begins at), not at the live edge.
+        startPosition: startAt,
       });
       throughput = createThroughput();
       hls.on(Events.ERROR, onHlsError);
