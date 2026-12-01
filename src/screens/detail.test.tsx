@@ -809,3 +809,52 @@ describe("Detail · favorite heart", () => {
     expect(api.removeFavorite).toHaveBeenCalledWith(100);
   });
 });
+
+describe("Detail · More", () => {
+  /** jsdom has no layout: make every clamped synopsis overflow (or not). */
+  function overflow(on: boolean) {
+    const h = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("detail__overview") && on ? 300 : 0;
+    });
+    const c = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("detail__overview") ? 150 : 0;
+    });
+    return () => {
+      h.mockRestore();
+      c.mockRestore();
+    };
+  }
+
+  it("no More button when the synopsis fits", async () => {
+    const restore = overflow(false);
+    try {
+      const { container } = mount(1, { 1: base(1) });
+      await flush();
+      expect(buttons(container)).not.toContain(t("detail.more"));
+    } finally {
+      restore();
+    }
+  });
+
+  it("a cut-off synopsis gets More after the heart; it opens the full text, Back closes it and keeps the page", async () => {
+    const restore = overflow(true);
+    try {
+      const long = "A synopsis far too long for four lines. ".repeat(20).trim();
+      const { container, app } = mount(1, { 1: base(1, { overview: long }) });
+      await flush();
+      expect(buttons(container)).toEqual([t("detail.play"), t("detail.more")]);
+      press("ArrowRight"); // the heart
+      press("ArrowRight"); // More
+      expect(focusedButton(container)).toBe(t("detail.more"));
+      press("Enter");
+      expect(screen.getByTestId("overview-text").textContent).toBe(long);
+      expect(screen.getByRole("dialog")).toBeTruthy();
+      press("Escape");
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(app.back).not.toHaveBeenCalled(); // Back closed the dialog, not the page
+      expect(focusedButton(container)).toBe(t("detail.more"));
+    } finally {
+      restore();
+    }
+  });
+});

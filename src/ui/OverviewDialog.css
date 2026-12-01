@@ -1,0 +1,45 @@
+.overview__panel {
+  align-items: flex-start;
+  width: 1200px;
+  padding: 56px 64px;
+}
+
+.overview__title {
+  margin: 0 0 32px;
+  font-size: 40px;
+  font-weight: 600;
+}
+
+.overview__body {
+  position: relative;
+  display: flex;
+  align-self: stretch;
+  margin-bottom: 48px;
+}
+
+.overview__text {
+  flex: 1;
+  max-height: 580px;
+  overflow: hidden;
+  padding-right: 40px;
+  font-size: 30px;
+  line-height: 1.5;
+  color: var(--text-2);
+  white-space: pre-line;
+}
+
+.overview__track {
+  position: relative;
+  width: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.overview__thumb {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  border-radius: 3px;
+  background: var(--text);
+  transition: top var(--dur-short) var(--ease);
+}

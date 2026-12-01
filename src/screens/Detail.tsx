@@ -24,6 +24,7 @@ import { Button } from "../ui/Button";
 import type { BlockData } from "../ui/Block";
 import { Loading } from "../ui/Loading";
 import { MenuRail } from "../ui/MenuRail";
+import { OverviewDialog } from "../ui/OverviewDialog";
 import { Row } from "../ui/Row";
 import { createToast, Toast } from "../ui/Toast";
 import { Backdrop } from "../ui/Backdrop";
@@ -34,6 +35,7 @@ import "./Detail.css";
 const HOME_TTL_MS = 60000; // same cache entry as the Home screen
 const PRIMARY = "hero/primary";
 const FAVORITE = "hero/favorite";
+const MORE = "hero/more";
 /** Rows column top in the hero step (a dimmed sliver under the hero) and the rows step. */
 const ROWS_TOP_HERO_MOVIE = 960;
 const ROWS_TOP_HERO_SERIES = 930;
@@ -375,6 +377,9 @@ function DetailView(props: {
     }
   }
 
+  // "More": the full synopsis, when the hero clamps it.
+  const [overviewOpen, setOverviewOpen] = createSignal(false);
+
   // Favorite heart (the series' own flag when an episode or season was opened): optimistic, one toggle at a time.
   const [favorite, setFavorite] = createSignal(item.favorite);
   const toast = createToast();
@@ -437,7 +442,14 @@ function DetailView(props: {
               setStep("hero");
             }}
           >
-            <Hero item={item} api={api} buttons={buttons} favorite={favorite()} onFavorite={toggleFavorite} />
+            <Hero
+              item={item}
+              api={api}
+              buttons={buttons}
+              favorite={favorite()}
+              onFavorite={toggleFavorite}
+              onMore={() => setOverviewOpen(true)}
+            />
           </FocusNode>
           <div class="detail__rows" style={{ transform: rowsTransform() }}>
             <div class="detail__rowlist">
@@ -470,6 +482,9 @@ function DetailView(props: {
         </div>
       </FocusNode>
       <Toast lines={toast.lines()} />
+      <Show when={overviewOpen() && item.overview}>
+        {(text) => <OverviewDialog title={displayTitle(item)} text={text()} onClose={() => setOverviewOpen(false)} />}
+      </Show>
     </div>
   );
 }
@@ -634,8 +649,20 @@ function Hero(props: {
   buttons: HeroButton[];
   favorite: boolean;
   onFavorite: () => void;
+  /** Opens the full synopsis; the More button shows only while the synopsis is cut off. */
+  onMore: () => void;
 }): JSX.Element {
   const item = props.item;
+  // The synopsis is clamped to a few lines: offer More when that cuts it off (measured after layout and fonts).
+  let overview: HTMLParagraphElement | undefined;
+  const [clamped, setClamped] = createSignal(false);
+  const measure = () => {
+    if (overview) setClamped(overview.scrollHeight > overview.clientHeight + 1);
+  };
+  onMount(() => {
+    measure();
+    void document.fonts?.ready.then(measure);
+  });
   const isSeries = item.kind === "series";
   const logo = imageUrl(props.api, item.images.logo, 640);
   const title = displayTitle(item);
@@ -667,7 +694,13 @@ function Hero(props: {
           )}
         </For>
       </div>
-      <Show when={item.overview}>{(o) => <p class="detail__overview">{o()}</p>}</Show>
+      <Show when={item.overview}>
+        {(o) => (
+          <p ref={overview} class="detail__overview">
+            {o()}
+          </p>
+        )}
+      </Show>
       <Show when={p}>
         {(pr) => (
           <div class="detail__progress">
@@ -718,6 +751,11 @@ function Hero(props: {
             <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
           </svg>
         </Button>
+        <Show when={clamped()}>
+          <Button id={MORE} index={props.buttons.length + 1} variant="secondary" onOk={props.onMore}>
+            {t("detail.more")}
+          </Button>
+        </Show>
       </div>
     </div>
   );

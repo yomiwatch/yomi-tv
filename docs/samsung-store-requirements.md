@@ -85,7 +85,7 @@ Legend: ✅ in the app · ❌ missing · ❓ not checked · 📺 check on a real
 | --- | --- | --- |
 | 19 | No broken layout on any page | ✅ (📺) |
 | 22/23, UX150041 | Loading indicator while loading, gone afterwards | ✅ (📺) |
-| 21, UX150014/15 | Long text scrolls, with a scroll bar | ❌ the detail synopsis is clamped to 4 lines; a long one cannot be read in full |
+| 21, UX150014/15 | Long text scrolls, with a scroll bar | ✅ a cut-off synopsis gets a More button: the full text in a dialog, Up/Down scroll, with a drawn scroll bar (📺) |
 | UX150042 | Errors say why and what to do | ✅ error codes with translated texts |
 | 43 | Popups are on top | ✅ |
 | 44, IM150006 | Text input (add, delete, special characters, spaces) works | 📺 search with the Samsung on-screen keyboard |
@@ -93,7 +93,6 @@ Legend: ✅ in the app · ❌ missing · ❓ not checked · 📺 check on a real
 
 ## 4. Still to do
 
-1. The full synopsis on the detail page (UX150014/15).
-2. Signing: a Samsung certificate profile in Tizen Studio, then `npm run package:tizen -- --version 1.0.0 --profile <name>` (see "Samsung Tizen package" in the README). Check on a TV which `Origin` the packaged app sends, and allow it in yomi-connect (`AllowedOrigins`); yomi-server already answers with `Access-Control-Allow-Origin: *`.
-3. Submission: App Description document, demo server with test accounts and the QA IPs allowlisted.
-4. Everything marked 📺, on a real Samsung TV.
+1. Signing: a Samsung certificate profile in Tizen Studio, then `npm run package:tizen -- --version 1.0.0 --profile <name>` (see "Samsung Tizen package" in the README). Check on a TV which `Origin` the packaged app sends, and allow it in yomi-connect (`AllowedOrigins`); yomi-server already answers with `Access-Control-Allow-Origin: *`.
+2. Submission: App Description document, demo server with test accounts and the QA IPs allowlisted.
+3. Everything marked 📺, on a real Samsung TV.
