@@ -18,7 +18,7 @@ name: Release
 # directories, switches `current` and rolls back if Caddy does not serve the
 # new index.html.
 #
-# Settings (see README, "Hosting and releases"):
+# Settings (see docs/operations.md, "Releasing"):
 #   environment "release-signing" with secret RELEASE_SIGNING_KEY (private SSH
 #     key whose public half is in TV_RELEASE_SIGNING_PUBKEYS on the VPS)
 #   environment "production" with secrets VPS_SSH_KEY (private key whose

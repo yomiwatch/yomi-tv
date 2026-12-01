@@ -1,6 +1,6 @@
 # Yomi TV app: design decisions
 
-Why the TV app is built the way it is. How to develop, host and release it is in the [README](../README.md); what the Titan OS store asks for is in [titan-store-requirements.md](titan-store-requirements.md); what still has to be checked on a real TV is in [tv-check.md](tv-check.md). Update this file when one of these decisions changes.
+Why the TV app is built the way it is. How to develop it is in the [README](../README.md), how to host and release it in [operations.md](operations.md); what the Titan OS store asks for is in [titan-store-requirements.md](titan-store-requirements.md); what still has to be checked on a real TV is in [tv-check.md](tv-check.md). Update this file when one of these decisions changes.
 
 The server and its TV API are [yomi-server](https://github.com/yomiwatch/yomi-server); pairing and server names are [yomi-connect](https://github.com/yomiwatch/yomi-connect) (its `docs/design.md` explains those decisions). The TV API in the yomi-server README is the contract: the app does not rely on undocumented behaviour.
 
@@ -70,7 +70,7 @@ The mark ("Ribbon Y") and the wordmark (the mark's Y followed by "omi" drawn as 
 ## Hosting and releases
 
 - **A static site on an own domain**, `https://tv-app.yomi.watch`, served by Caddy on the Yomi Connect VPS. The URL is what Titan registers and pairing is stored per origin, so it must stay stable; an own domain survives a change of host.
-- **Signed releases.** A GitHub release builds, signs (in a separate environment from the deploy key) and deploys over SSH to a user that can only run an activate command; the VPS accepts only signed tarballs of plain files and rolls back if Caddy does not serve the new version. The same mechanism as Connect's. Details in the README.
+- **Signed releases.** A GitHub release builds, signs (in a separate environment from the deploy key) and deploys over SSH to a user that can only run an activate command; the VPS accepts only signed tarballs of plain files and rolls back if Caddy does not serve the new version. The same mechanism as Connect's. Details in [operations.md](operations.md).
 
 ## Not done on purpose
 
