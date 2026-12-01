@@ -2,3 +2,6 @@
 tools/brand/node_modules/
 node_modules/
 dist/
+
+# Superpowers specs and plans stay local; lasting decisions go in docs/design.md.
+docs/superpowers/

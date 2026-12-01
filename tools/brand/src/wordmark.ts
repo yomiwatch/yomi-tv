@@ -1,5 +1,5 @@
 // The Yomi wordmark: the mark's Y followed by "omi" drawn as ribbons.
-// Geometry in mark units; see docs/superpowers/specs/2026-11-27-wordmark-design.md.
+// Geometry in mark units; the decisions are in assets/brand/README.md.
 import { COLORS, markGroup } from './mark.ts';
 
 /** Tight ink box of the wordmark (the i's dot is the top, the baseline the bottom). */

@@ -1,5 +1,5 @@
-// The Yomi "Ribbon Y" mark. Geometry in mark units; see
-// docs/superpowers/specs/2026-11-23-brand-mark-design.md.
+// The Yomi "Ribbon Y" mark. Geometry in mark units; the decisions are in
+// assets/brand/README.md.
 
 export const COLORS = { bg: '#0B0D10', amber: '#F2B544' } as const;
 
