@@ -5,8 +5,6 @@ import { createTvApi } from "./tv";
 import { createConnectApi } from "./connect";
 import { imageUrl } from "./images";
 
-declare const __APP_VERSION__: string;
-
 type Call = { url: string; init: RequestInit };
 let calls: Call[];
 let respond: (url: string, init: RequestInit) => Promise<Response>;
@@ -139,14 +137,20 @@ describe("tv api", () => {
     expect(header(calls[0], "Authorization")).toBe("Bearer DEV");
   });
 
-  it("sends X-Yomi-Client on every request", async () => {
-    const api = createTvApi(BASE, tokens);
+  it("sends the client version on the server-info call", async () => {
+    const api = createTvApi(BASE, tokens, "tv/1.2.3");
     await api.server();
     await api.home();
     await api.selectProfile(1);
     expect(calls).toHaveLength(3);
-    for (const c of calls) expect(header(c, "X-Yomi-Client")).toBe(`tv/${__APP_VERSION__}`);
-    expect(__APP_VERSION__).toMatch(/^\d+\.\d+\.\d+/);
+    expect(calls[0].url).toBe(`${BASE}/api/v1/server?client=tv%2F1.2.3`);
+    expect(calls[1].url).toBe(`${BASE}/api/v1/home`);
+    for (const c of calls) expect(header(c, "X-Yomi-Client")).toBeNull();
+  });
+
+  it("sends no client query without a client (the web app)", async () => {
+    await createTvApi(BASE, tokens).server();
+    expect(calls[0].url).toBe(`${BASE}/api/v1/server`);
   });
 
   it("home uses the session token", async () => {

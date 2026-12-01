@@ -5,16 +5,20 @@ import "@fontsource/inter/600.css";
 import "@fontsource/inter/700.css";
 import "./theme/tokens.css";
 import "./theme/global.css";
-import { createTvApi } from "./core/api/tv";
+import { createTvApi, type TokenSource } from "./core/api/tv";
 import { App } from "./App";
 import { browserCapsEnv, detectCapabilities } from "./core/caps/detect";
 import { platform } from "./platform";
 import { applyMotion } from "./theme/motion";
 import { applyStage } from "./theme/stage";
 
+/** The app version from package.json, injected by Vite `define` (vite.config.ts). */
+declare const __APP_VERSION__: string;
+const CLIENT = `tv/${__APP_VERSION__}`;
+
 const deps = {
   platform,
-  makeApi: createTvApi,
+  makeApi: (base: string, tokens: TokenSource) => createTvApi(base, tokens, CLIENT),
   detectCaps: () => detectCapabilities(browserCapsEnv()),
 };
 

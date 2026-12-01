@@ -4,8 +4,6 @@ export interface RequestOptions {
   method?: string;
   body?: unknown;
   token?: string | null;
-  /** Extra request headers (the TV client sends X-Yomi-Client). */
-  headers?: Record<string, string>;
   signal?: AbortSignal;
   timeoutMs?: number;
 }
@@ -22,7 +20,7 @@ function networkError(e: unknown, signal: AbortSignal | undefined): NetworkError
 /** JSON in, JSON out. Failures are ApiError (server answered) or NetworkError (it did not). */
 export async function request<T>(base: string, path: string, opts: RequestOptions = {}): Promise<T> {
   const { method = "GET", body, token, signal, timeoutMs = 15000 } = opts;
-  const headers: Record<string, string> = { ...opts.headers };
+  const headers: Record<string, string> = {};
   if (method !== "GET" && method !== "HEAD") headers["Content-Type"] = "application/json";
   if (token) headers["Authorization"] = `Bearer ${token}`;
 

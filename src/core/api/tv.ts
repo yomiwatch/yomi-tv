@@ -1,4 +1,4 @@
-import { joinUrl, request as rawRequest, type RequestOptions } from "./http";
+import { joinUrl, request } from "./http";
 import type {
   Capabilities,
   Detail,
@@ -11,21 +11,16 @@ import type {
   ServerInfo,
 } from "./types";
 
-/** The app's version, injected from package.json by Vite `define` (vite.config.ts); "dev" where it is not defined. */
-declare const __APP_VERSION__: string;
-const CLIENT = `tv/${typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "dev"}`;
-
-/** Every request of the TV client says which app version sends it; the web client never does. */
-function request<T>(base: string, path: string, opts: RequestOptions = {}): Promise<T> {
-  return rawRequest<T>(base, path, { ...opts, headers: { ...opts.headers, "X-Yomi-Client": CLIENT } });
-}
-
 export interface TokenSource {
   device: () => string | null;
   session: () => string | null;
 }
 
-export function createTvApi(baseUrl: string, tokens: TokenSource) {
+/**
+ * `client` ("tv/<version>") is sent only as a query on the server-info call, never as a header (a custom header
+ * would need a CORS preflight allowance old servers lack). The web app, which shares this client, omits it.
+ */
+export function createTvApi(baseUrl: string, tokens: TokenSource, client?: string) {
   const base = baseUrl.replace(/\/+$/, "");
   const asDevice = () => tokens.device();
   const asSession = () => tokens.session();
@@ -44,7 +39,7 @@ export function createTvApi(baseUrl: string, tokens: TokenSource) {
         body: { code, deviceName, secret },
         timeoutMs,
       }),
-    server: (timeoutMs?: number) => request<ServerInfo>(base, "/api/v1/server", { token: asDevice(), timeoutMs }),
+    server: (timeoutMs?: number) => request<ServerInfo>(base, client ? `/api/v1/server?client=${encodeURIComponent(client)}` : "/api/v1/server", { token: asDevice(), timeoutMs }),
     selectProfile: (id: number, pin?: string) =>
       request<{ sessionToken: string }>(base, `/api/v1/profiles/${id}/select`, {
         method: "POST",
