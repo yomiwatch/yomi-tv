@@ -97,7 +97,9 @@ jobs:
             exit 0
           fi
           npm ci
-          npm run build
+          # The version the app reports to the server (vite.config.ts); the
+          # checkout has no tags, so git describe would not find it.
+          YOMI_TV_VERSION="${VERSION#v}" npm run build
           test -f dist/index.html
           if [ -n "$(find dist ! -type f ! -type d)" ]; then
             echo "::error::dist/ holds something other than files and directories; the VPS refuses those"

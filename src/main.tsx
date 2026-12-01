@@ -12,7 +12,7 @@ import { platform } from "./platform";
 import { applyMotion } from "./theme/motion";
 import { applyStage } from "./theme/stage";
 
-/** The app version from package.json, injected by Vite `define` (vite.config.ts). */
+/** The release version (src/appVersion.ts), injected by Vite `define` (vite.config.ts). */
 declare const __APP_VERSION__: string;
 const CLIENT = `tv/${__APP_VERSION__}`;
 

@@ -1,7 +1,9 @@
 /// <reference types="vitest/config" />
 import { defineConfig, type Plugin } from "vite";
 import solid from "vite-plugin-solid";
-import pkg from "./package.json" with { type: "json" };
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { appVersion } from "./src/appVersion";
 
 /**
  * The packaged Tizen app (`vite build --mode tizen`, see scripts/package-tizen.mjs) loads from file://, where
@@ -22,12 +24,17 @@ function tizenHtml(): Plugin {
   };
 }
 
+/** The release version, see src/appVersion.ts (package.json's version is a placeholder). */
+const version = appVersion(process.env, () =>
+  execFileSync("git", ["describe", "--tags", "--abbrev=0"], { cwd: fileURLToPath(new URL(".", import.meta.url)), encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }),
+);
+
 export default defineConfig(({ mode }) => {
   const tizen = mode === "tizen";
   return {
     plugins: tizen ? [solid(), tizenHtml()] : [solid()],
     base: "./",
-    define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+    define: { __APP_VERSION__: JSON.stringify(version) },
     build: tizen
       ? {
           outDir: "build/tizen/www",

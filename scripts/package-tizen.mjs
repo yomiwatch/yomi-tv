@@ -52,7 +52,8 @@ if (!version) fail("no --version given and no git tag found");
 if (!validVersion(version)) fail(`version ${version} is not [0-255].[0-255].[0-65535]`);
 
 if (!values["no-build"]) {
-  execFileSync("npx", ["vite", "build", "--mode", "tizen"], { cwd: root, stdio: "inherit" });
+  // The app reports the packaged version to the server (vite.config.ts reads YOMI_TV_VERSION).
+  execFileSync("npx", ["vite", "build", "--mode", "tizen"], { cwd: root, stdio: "inherit", env: { ...process.env, YOMI_TV_VERSION: version } });
 }
 if (!existsSync(join(www, "index.html"))) fail("build/tizen/www/index.html is missing: build first");
 

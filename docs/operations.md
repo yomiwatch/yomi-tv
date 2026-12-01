@@ -18,7 +18,7 @@ How the TV app is hosted, released and packaged. Maintainers only; for developme
 Publish a GitHub release with a tag like `v0.1.0` (the format `v?MAJOR.MINOR.PATCH[-suffix]` is enforced, by the workflow and by the VPS). `.github/workflows/release.yml` then:
 
 1. runs `npm ci`, `npm test` and the typecheck on the tagged commit;
-2. builds (`npm run build`) and attaches `yomi-tv-<tag>.tar.gz` (a deterministic tarball of `dist/`), its `.sha256` and a build provenance attestation (`gh attestation verify yomi-tv-<tag>.tar.gz --repo yomiwatch/yomi-tv`);
+2. builds (`npm run build` with `YOMI_TV_VERSION` set to the tag: the version the app reports to the server as `tv/<version>`; a build without it takes the latest git tag, else `0.0.0`) and attaches `yomi-tv-<tag>.tar.gz` (a deterministic tarball of `dist/`), its `.sha256` and a build provenance attestation (`gh attestation verify yomi-tv-<tag>.tar.gz --repo yomiwatch/yomi-tv`);
 3. signs the tarball in the `release-signing` environment (`ssh-keygen -Y sign`, namespace `yomi-tv-release`) and attaches `<asset>.sig`;
 4. deploys in the `production` environment: streams `"<version> <sha256> <signature>"` and the tarball over SSH to `deploy-tv@<VPS>`, whose only command is `yomi-tv-activate`. The VPS checks the checksum and the signature (only keys in `TV_RELEASE_SIGNING_PUBKEYS`), unpacks only plain files and directories, switches `current` and checks that Caddy serves the new `index.html`; if not it switches back and the job fails.
 
