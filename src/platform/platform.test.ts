@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { captureKeys, detectPlatform, onKey } from "./index";
 import { storage } from "../core/storage";
+import { createTizen, TIZEN_KEYS, type TizenGlobals } from "./tizen";
 
 const TITAN_UA =
   "Mozilla/5.0 (Linux; Andr0id 9; TitanOS/3.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/112.0.0.0 Safari/537.36 Philips, OLED760";
 const TITAN_NO_BRAND = "Mozilla/5.0 (Linux) Chrome/112.0.0.0 TitanOS/3.0";
+const TIZEN_UA =
+  "Mozilla/5.0 (SMART-TV; LINUX; Tizen 7.0) AppleWebKit/537.36 (KHTML, like Gecko) 94.0.4606.31/7.0 TV Safari/537.36";
 const DESKTOP_UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
@@ -14,6 +17,7 @@ const ev = (init: { key?: string; keyCode?: number }) =>
 describe("detectPlatform", () => {
   it("detects Titan OS and desktop", () => {
     expect(detectPlatform(TITAN_UA).name).toBe("titan");
+    expect(detectPlatform(TIZEN_UA).name).toBe("tizen");
     expect(detectPlatform(DESKTOP_UA).name).toBe("desktop");
   });
 
@@ -41,6 +45,9 @@ describe("titan mapKey", () => {
     [179, "playPause"],
     [415, "play"],
     [19, "pause"],
+    [413, "stop"],
+    [417, "fastForward"],
+    [412, "rewind"],
     [457, "info"],
     [48, "digit0"],
     [57, "digit9"],
@@ -48,12 +55,83 @@ describe("titan mapKey", () => {
     expect(p.mapKey(ev({ keyCode }))).toBe(key);
   });
 
-  it("maps MediaPlayPause by key name", () => {
-    expect(p.mapKey(ev({ key: "MediaPlayPause" }))).toBe("playPause");
+  it.each([
+    ["MediaPlayPause", "playPause"],
+    ["MediaStop", "stop"],
+    ["MediaFastForward", "fastForward"],
+    ["MediaRewind", "rewind"],
+  ])("maps %s by key name", (key, expected) => {
+    expect(p.mapKey(ev({ key }))).toBe(expected);
   });
 
   it("returns null for unknown keys", () => {
     expect(p.mapKey(ev({ keyCode: 65 }))).toBeNull();
+  });
+});
+
+describe("tizen", () => {
+  const fake = () => {
+    const g = {
+      registerKeyBatch: vi.fn(),
+      exit: vi.fn(),
+      setScreenSaver: vi.fn(),
+    };
+    const globals: TizenGlobals = {
+      tizen: {
+        tvinputdevice: { registerKeyBatch: g.registerKeyBatch },
+        application: { getCurrentApplication: () => ({ exit: g.exit }) },
+      },
+      webapis: { appcommon: { setScreenSaver: g.setScreenSaver, AppCommonScreenSaverState: { SCREEN_SAVER_OFF: 0, SCREEN_SAVER_ON: 1 } } },
+    };
+    return { g, p: createTizen(globals) };
+  };
+
+  it.each([
+    [10009, "back"],
+    [13, "ok"],
+    [37, "left"],
+    [10252, "playPause"],
+    [415, "play"],
+    [19, "pause"],
+    [413, "stop"],
+    [417, "fastForward"],
+    [412, "rewind"],
+    [457, "info"],
+    [403, "red"],
+    [53, "digit5"],
+  ])("keyCode %i -> %s", (keyCode, key) => {
+    expect(fake().p.mapKey(ev({ keyCode }))).toBe(key);
+  });
+
+  it("does not map Backspace (8) as back: Return is 10009 on Tizen", () => {
+    expect(fake().p.mapKey(ev({ keyCode: 8 }))).toBeNull();
+  });
+
+  it("registers the media, color, Info and digit keys, never Exit", () => {
+    const { g } = fake();
+    expect(g.registerKeyBatch).toHaveBeenCalledWith(TIZEN_KEYS);
+    expect(TIZEN_KEYS).toContain("MediaStop");
+    expect(TIZEN_KEYS).not.toContain("Exit");
+  });
+
+  it("exits through the Tizen application API", () => {
+    const { g, p } = fake();
+    p.exit();
+    expect(g.exit).toHaveBeenCalledOnce();
+  });
+
+  it("turns the screensaver off while awake and on again after", () => {
+    const { g, p } = fake();
+    p.keepAwake(true);
+    expect(g.setScreenSaver).toHaveBeenLastCalledWith(0, undefined, expect.any(Function));
+    p.keepAwake(false);
+    expect(g.setScreenSaver).toHaveBeenLastCalledWith(1, undefined, expect.any(Function));
+  });
+
+  it("works without the Tizen APIs (a browser that only claims Tizen)", () => {
+    const p = createTizen({});
+    expect(() => p.keepAwake(true)).not.toThrow();
+    expect(p.mapKey(ev({ keyCode: 10009 }))).toBe("back");
   });
 });
 
@@ -71,6 +149,9 @@ describe("desktop mapKey", () => {
     ["i", "info"],
     ["0", "digit0"],
     ["7", "digit7"],
+    ["MediaStop", "stop"],
+    ["MediaFastForward", "fastForward"],
+    ["MediaRewind", "rewind"],
   ])("%s -> %s", (key, expected) => {
     expect(p.mapKey(ev({ key }))).toBe(expected);
   });

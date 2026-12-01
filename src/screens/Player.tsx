@@ -323,6 +323,13 @@ export function Player(props: PlayerProps): JSX.Element {
     tree.focus("player/playPause");
     void playback.start(itemId, at);
   }
+  // Failed on the network: start again by itself when the TV reports the connection is back.
+  const onOnline = () => {
+    const code = errorCode();
+    if (code === "network" || code === "playback_stalled") retry();
+  };
+  window.addEventListener("online", onOnline);
+  onCleanup(() => window.removeEventListener("online", onOnline));
 
   // ---- next episode ----
   // A memo: pos() changes every tick, the effects below must run only when this flips.
@@ -362,6 +369,28 @@ export function Player(props: PlayerProps): JSX.Element {
     app.replace({ name: "player", itemId: n.id, startSeconds: 0 });
   }
 
+  // ---- screensaver and background ----
+  // The TV's screensaver stays off while video plays or is about to (Samsung requires this).
+  createEffect(on(kind, (k) => platform.keepAwake(k === "playing" || k === "loading" || k === "retrying")));
+  onCleanup(() => platform.keepAwake(false));
+  // Sent to the background (another app, the TV's home): pause, and play on when the app is back.
+  let pausedInBackground = false;
+  const onVisibility = () => {
+    if (document.hidden) {
+      if (kind() === "playing") {
+        playback.togglePause();
+        pausedInBackground = true;
+      }
+      return;
+    }
+    if (!pausedInBackground) return;
+    pausedInBackground = false;
+    if (kind() === "paused") playback.togglePause();
+    showControls();
+  };
+  document.addEventListener("visibilitychange", onVisibility);
+  onCleanup(() => document.removeEventListener("visibilitychange", onVisibility));
+
   // ---- keys ----
   onCleanup(
     onKeyFirst((k, e) => {
@@ -371,7 +400,18 @@ export function Player(props: PlayerProps): JSX.Element {
         else finish();
         return true;
       }
+      if (k === "stop") {
+        finish();
+        return true;
+      }
       if (s === "failed") return false; // the error buttons
+      if (k === "fastForward" || k === "rewind") {
+        if (panel()) return true; // no seeking behind a panel
+        showControls();
+        // Repeated presses build on the pending preview and speed up like a held arrow.
+        stepPreview(k === "rewind" ? -1 : 1, e.repeat || preview() !== null);
+        return true;
+      }
       if (k === "playPause" || k === "play" || k === "pause") {
         if (k === "playPause" || (k === "play" && s === "paused") || (k === "pause" && s === "playing")) playback.togglePause();
         showControls();

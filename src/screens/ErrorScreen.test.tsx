@@ -30,6 +30,26 @@ describe("ErrorScreen", () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
+  it("a network error retries when the connection is back, once per event", () => {
+    const { onRetry } = mount();
+    window.dispatchEvent(new Event("online"));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    cleanup();
+    window.dispatchEvent(new Event("online"));
+    expect(onRetry).toHaveBeenCalledTimes(1); // unmounted: no listener left
+  });
+
+  it("other errors do not retry on online", () => {
+    const onRetry = vi.fn();
+    render(() => (
+      <FocusRoot>
+        <ErrorScreen code="server_error" onRetry={onRetry} onBack={() => {}} />
+      </FocusRoot>
+    ));
+    window.dispatchEvent(new Event("online"));
+    expect(onRetry).not.toHaveBeenCalled();
+  });
+
   it("shows the detail line only when given", () => {
     render(() => (
       <FocusRoot>

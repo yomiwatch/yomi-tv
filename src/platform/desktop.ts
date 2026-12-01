@@ -1,4 +1,4 @@
-import { digitKey, type Key, type Platform } from "./keys";
+import { digitKey, MEDIA_KEY_NAMES, type Key, type Platform } from "./keys";
 import { storage } from "../core/storage";
 
 const KEYS: Record<string, Key> = {
@@ -18,9 +18,10 @@ export function createDesktop(): Platform {
     name: "desktop",
     mapKey(e) {
       if (/^[0-9]$/.test(e.key)) return digitKey(Number(e.key));
-      return KEYS[e.key] ?? null;
+      return KEYS[e.key] ?? MEDIA_KEY_NAMES[e.key] ?? null;
     },
     exit() {},
+    keepAwake() {},
     deviceName: () => "Browser",
     storage,
   };

@@ -1,12 +1,15 @@
 import { createDesktop } from "./desktop";
 import type { Key, Platform } from "./keys";
 import { createTitan } from "./titan";
+import { createTizen } from "./tizen";
 
 export type { Key, Platform } from "./keys";
 export type { KeyValueStore } from "../core/storage";
 
 export function detectPlatform(userAgent: string): Platform {
-  return /TitanOS/i.test(userAgent) ? createTitan(userAgent) : createDesktop();
+  if (/TitanOS/i.test(userAgent)) return createTitan(userAgent);
+  if (/Tizen/i.test(userAgent)) return createTizen();
+  return createDesktop();
 }
 
 export const platform: Platform = detectPlatform(navigator.userAgent);

@@ -1,4 +1,4 @@
-import { digitKey, type Key, type Platform } from "./keys";
+import { digitKey, MEDIA_KEY_NAMES, type Key, type Platform } from "./keys";
 import { storage } from "../core/storage";
 
 // NOTE: arrows, OK and media keys (keyCodes below) are unconfirmed until the DevView round on a real TV.
@@ -13,6 +13,9 @@ const CODES: Record<number, Key> = {
   19: "pause",
   179: "playPause",
   415: "play",
+  413: "stop",
+  417: "fastForward",
+  412: "rewind",
   457: "info",
   403: "red",
   404: "green",
@@ -24,7 +27,8 @@ export function createTitan(userAgent: string): Platform {
   return {
     name: "titan",
     mapKey(e) {
-      if (e.key === "MediaPlayPause") return "playPause";
+      const named = MEDIA_KEY_NAMES[e.key];
+      if (named) return named;
       const code = e.keyCode;
       if (code >= 48 && code <= 57) return digitKey(code - 48);
       return CODES[code] ?? null;
@@ -32,6 +36,7 @@ export function createTitan(userAgent: string): Platform {
     exit() {
       window.close();
     },
+    keepAwake() {},
     deviceName: () => (userAgent.includes("Philips") ? "Philips TV" : "TV"),
     storage,
   };

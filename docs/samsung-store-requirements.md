@@ -2,7 +2,7 @@
 
 Source: Samsung's Self Checklist v3.048 (`Self_Checklist_3.048.xlsx`, downloaded from Samsung Seller Office, 2026-12-01), sheet "List" (218 items). The other sheets are Samsung's internal bookkeeping. Many items carry model groups from 2015–2016 TVs; the checklist is old, but it shows what Samsung QA tests. Items for games, slideshows, quizzes, payments, advertising, 3D, keyboard/mouse and Samsung IME are left out: they do not apply to Yomi (or are only recommended).
 
-Status in this document reflects the code on 2026-12-01 and has not been checked on a Samsung TV.
+Status in this document reflects the code on 2026-12-01 and has not been checked on a Samsung TV. `src/platform/tizen.ts` holds the Tizen side: key codes, key registration, exit and the screensaver.
 
 ## 1. Submission
 
@@ -49,12 +49,12 @@ Legend: ✅ in the app · ❌ missing · ❓ not checked · 📺 check on a real
 
 | Item | Requirement | Status |
 | --- | --- | --- |
-| VI150003–VI150007, UX160044, VI150023 | Play, Pause, Stop, FF and RW keys on the remote work, also during loading and when pressed repeatedly; FF/RW at 2× or more, or skip | ❌ `src/platform/keys.ts` knows only `play`, `pause` and `playPause`. Tizen also needs `tizen.tvinputdevice.registerKey` for media keys, or they never reach the app |
+| VI150003–VI150007, UX160044, VI150023 | Play, Pause, Stop, FF and RW keys on the remote work, also during loading and when pressed repeatedly; FF/RW at 2× or more, or skip | ✅ FF/RW skip like the timeline (10 s, growing to 30 and 60 s on repeated presses); Stop leaves the player. Tizen registers the keys with `tizen.tvinputdevice.registerKeyBatch` (📺) |
 | UX150036 | On-screen playback controls | ✅ |
 | 41, VI150019, VI150018 | Progress bar correct, starts at the start; played, remaining and total time correct | ✅ (📺 for remuxed resume, see `docs/tv-check.md`) |
 | 34, VI150002 | Content plays without frequent buffering; the app exits cleanly during playback | 📺 |
 | 42, VI150011, VI150021/22 | No lip sync problem; subtitles in sync and stop on pause | 📺 |
-| 9, VI150001 | Screensaver does not start during playback | ❌ Tizen: `webapis.appcommon.setScreenSaver(SCREEN_SAVER_OFF)` while playing |
+| 9, VI150001 | Screensaver does not start during playback | ✅ `platform.keepAwake`; on Tizen `webapis.appcommon.setScreenSaver`, which needs `webapis.js` in a packaged app (📺) |
 | VI150009/10, 28, 40 | Volume and mute work during playback, mute survives trick-play keys | 📺 (the TV handles volume for web apps) |
 | 38 | Aspect ratio kept | 📺 |
 
@@ -62,11 +62,11 @@ Legend: ✅ in the app · ❌ missing · ❓ not checked · 📺 check on a real
 
 | Item | Requirement | Status |
 | --- | --- | --- |
-| 24, NE150002 | A message when the network is gone while the app loads data | ❌ no `offline` / `navigator.onLine` handling |
-| 35, VI150014 | A message when the network drops during streaming | ❌ (hls.js errors end in the error screen; not checked against a network drop) |
+| 24, NE150002 | A message when the network is gone while the app loads data | ✅ a failed request shows the network error screen |
+| 35, VI150014 | A message when the network drops during streaming | ✅ the player shows "retrying", then the error with Try again (📺 with a real network drop) |
 | 25 | Back and Exit still leave the app while offline | 📺 |
-| 26, NE150001 | The app works again after the network returns | ❌ |
-| MU150001 (mandatory), MU150002/3 | Multitasking: Smart Hub key sends the app to the background; playback pauses and resumes correctly | ❌ no `visibilitychange` handling |
+| 26, NE150001 | The app works again after the network returns | ✅ Try again, and a network error (also in the player) retries by itself on the `online` event |
+| MU150001 (mandatory), MU150002/3 | Multitasking: Smart Hub key sends the app to the background; playback pauses and resumes correctly | ✅ the player pauses on `visibilitychange` and plays on when the app is back; a session that expired meanwhile restarts at the position (📺) |
 | 7 | TV features (channel, volume, signal) work after leaving the app | 📺 |
 | PE150001 | First screen fully loaded within 10 seconds, thumbnails included | 📺 |
 
@@ -75,8 +75,8 @@ Legend: ✅ in the app · ❌ missing · ❓ not checked · 📺 check on a real
 | Item | Requirement | Status |
 | --- | --- | --- |
 | 47, AC150007 | Login and logout work; wrong credentials are handled | ✅ pairing and PIN (📺) |
-| AC150008 (mandatory) | Parental control is applied (age ratings or on/off) | ❓ `rating` is in `src/core/api/types.ts`; whether profiles filter by age is not checked (server side) |
-| AC150013 | Deactivating the device on the server takes effect on the device | ❓ check what the app does when its pairing is revoked |
+| AC150008 (mandatory) | Parental control is applied (age ratings or on/off) | ✅ server side: an age limit per profile (`age_restricted`), profiles with a PIN (📺 with a restricted profile) |
+| AC150013 | Deactivating the device on the server takes effect on the device | ✅ a 401 on the device token clears the pairing and shows the pairing screen with a notice |
 | 11 | Language follows the TV menu language | ✅ `navigator.language` (📺 on Tizen) |
 
 ### UI
@@ -85,16 +85,15 @@ Legend: ✅ in the app · ❌ missing · ❓ not checked · 📺 check on a real
 | --- | --- | --- |
 | 19 | No broken layout on any page | ✅ (📺) |
 | 22/23, UX150041 | Loading indicator while loading, gone afterwards | ✅ (📺) |
-| 21, UX150014/15 | Long text scrolls, with a scroll bar | ❓ check long synopses on the detail page |
+| 21, UX150014/15 | Long text scrolls, with a scroll bar | ❌ the detail synopsis is clamped to 4 lines; a long one cannot be read in full |
 | UX150042 | Errors say why and what to do | ✅ error codes with translated texts |
 | 43 | Popups are on top | ✅ |
 | 44, IM150006 | Text input (add, delete, special characters, spaces) works | 📺 search with the Samsung on-screen keyboard |
-| UX160046 | App icon 1920×1080 | ❌ not in `assets/brand` |
+| UX160046 | App icon 1920×1080 | ✅ `assets/brand/samsung-icon-1920x1080.png` |
 
-## 4. Order of work
+## 4. Still to do
 
-1. Network loss and recovery, and background/resume (`visibilitychange`). These also help on Titan.
-2. Stop, FF and RW keys, behind the platform layer.
-3. Parental control: check the server.
-4. Tizen platform: `platform/tizen.ts` (key registration, screensaver, exit via `tizen.application`), the `.wgt` build with `config.xml` and signing.
-5. Submission: App Description document, 1920×1080 icon, demo server with test accounts and the QA IPs allowlisted.
+1. The full synopsis on the detail page (UX150014/15).
+2. The `.wgt` package: `config.xml`, `webapis.js`, signing with a Samsung certificate from Tizen Studio. A packaged app has its own origin: yomi-connect must allow it (`AllowedOrigins`); yomi-server already answers with `Access-Control-Allow-Origin: *`.
+3. Submission: App Description document, demo server with test accounts and the QA IPs allowlisted.
+4. Everything marked 📺, on a real Samsung TV.

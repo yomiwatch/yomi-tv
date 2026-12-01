@@ -17,7 +17,7 @@ function deps(stored: Record<string, string>, server: () => Promise<unknown>) {
     set: (k, v) => void data.set(k, v),
     remove: (k) => void data.delete(k),
   };
-  const platform: Platform = { name: "desktop", mapKey: () => null, exit: vi.fn(), deviceName: () => "Browser", storage };
+  const platform: Platform = { name: "desktop", mapKey: () => null, exit: vi.fn(), keepAwake: () => {}, deviceName: () => "Browser", storage };
   const api = { server: vi.fn(server), putCapabilities: vi.fn(async () => undefined) };
   return {
     platform,

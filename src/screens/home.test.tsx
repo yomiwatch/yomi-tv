@@ -268,7 +268,7 @@ describe("Home in the app", () => {
       set: (k, v) => void data.set(k, v),
       remove: (k) => void data.delete(k),
     };
-    const platform: Platform = { name: "desktop", mapKey: () => null, exit: vi.fn(), deviceName: () => "Browser", storage };
+    const platform: Platform = { name: "desktop", mapKey: () => null, exit: vi.fn(), keepAwake: () => {}, deviceName: () => "Browser", storage };
     const api = {
       server: vi.fn(async () => ({ name: "S", version: "1", profiles: [{ id: 1, name: "Jesse", color: "amber", hasPin: false }] })),
       putCapabilities: vi.fn(async () => undefined),
@@ -316,7 +316,7 @@ describe("Home in the app", () => {
       set: (k, v) => void data.set(k, v),
       remove: (k) => void data.delete(k),
     };
-    const platform: Platform = { name: "desktop", mapKey: () => null, exit: vi.fn(), deviceName: () => "Browser", storage };
+    const platform: Platform = { name: "desktop", mapKey: () => null, exit: vi.fn(), keepAwake: () => {}, deviceName: () => "Browser", storage };
     const api = {
       server: vi.fn(async () => ({ name: "S", version: "1", profiles: [{ id: 1, name: "Jesse", color: "amber", hasPin: false }] })),
       putCapabilities: vi.fn(async () => undefined),

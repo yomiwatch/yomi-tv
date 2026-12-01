@@ -29,6 +29,7 @@ function setup(opts: { stored?: Record<string, string>; profiles?: Profile[] } =
     name: "desktop",
     mapKey: () => null,
     exit: vi.fn(),
+    keepAwake: () => {},
     deviceName: () => "Browser",
     storage: store,
   };

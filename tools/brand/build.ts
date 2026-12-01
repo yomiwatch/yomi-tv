@@ -15,6 +15,7 @@ export async function build(outDir: string): Promise<string[]> {
     'yomi-mark-flat.svg': markSvg({ flat: true }),
     'titan-icon-1024.png': renderPng(iconSvg(1024, { flat: false, rounded: false }), { width: 1024, opaque: true }),
     'titan-store-960x540.png': renderPng(storeSvg(), { width: 960, opaque: true }),
+    'samsung-icon-1920x1080.png': renderPng(storeSvg(), { width: 1920, opaque: true }),
     'web-icon-192.png': renderPng(iconSvg(192, { flat: false, rounded: false }), { width: 192, opaque: true }),
     'web-icon-512.png': renderPng(iconSvg(512, { flat: false, rounded: false }), { width: 512, opaque: true }),
     'apple-touch-icon-180.png': renderPng(iconSvg(180, { flat: false, rounded: false }), { width: 180, opaque: true }),

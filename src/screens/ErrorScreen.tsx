@@ -14,7 +14,10 @@ export interface ErrorScreenProps {
   onBack: () => void;
 }
 
-/** Full-screen error with "Try again" (focused) and "Back". The back key also goes back. */
+/**
+ * Full-screen error with "Try again" (focused) and "Back". The back key also goes back. A network error
+ * also retries on the window's "online" event.
+ */
 export function ErrorScreen(props: ErrorScreenProps): JSX.Element {
   const tree = useFocusTree();
   onMount(() => tree.focus(props.onRetry ? "error/retry" : "error/back"));
@@ -23,6 +26,12 @@ export function ErrorScreen(props: ErrorScreenProps): JSX.Element {
       if (k === "back") props.onBack();
     }),
   );
+  // A network error retries by itself when the TV reports the connection is back.
+  const online = () => {
+    if (props.code === "network") props.onRetry?.();
+  };
+  window.addEventListener("online", online);
+  onCleanup(() => window.removeEventListener("online", online));
   return (
     <div
       style={{

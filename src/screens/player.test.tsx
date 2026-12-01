@@ -5,6 +5,7 @@ import { ApiError } from "../core/api/errors";
 import type { Decision, Detail, Item } from "../core/api/types";
 import { errorText, t } from "../i18n";
 import { FocusRoot, useFocusTree } from "../nav/solid";
+import { platform } from "../platform";
 import type { Playback, PlaybackApi, PlaybackState } from "../core/player/session";
 import { AppContext, type AppState, type Screen } from "../state/app";
 import { Player, type PlayerProps } from "./Player";
@@ -238,6 +239,84 @@ describe("Player", () => {
     expect(playback.seekTo).toHaveBeenLastCalledWith(140);
   });
 
+  it("fast-forward and rewind seek in steps, also with the controls hidden; repeated presses add up", async () => {
+    const { playback, clock } = await mount();
+    await tick(5000);
+    expect(hidden()).toBe(true);
+    press("MediaFastForward");
+    expect(hidden()).toBe(false);
+    press("MediaFastForward");
+    await tick(800);
+    expect(playback.seekTo).toHaveBeenLastCalledWith(120);
+    clock.pos = 120;
+    press("MediaRewind");
+    await tick(800);
+    expect(playback.seekTo).toHaveBeenLastCalledWith(110);
+  });
+
+  it("fast-forward does nothing behind an open panel", async () => {
+    const { playback } = await mount();
+    press("ArrowRight");
+    press("Enter"); // Audio & subtitles
+    await tick(0);
+    press("MediaFastForward");
+    await tick(800);
+    expect(playback.seekTo).not.toHaveBeenCalled();
+  });
+
+  it("stop leaves the player, also from the error state", async () => {
+    const a = await mount();
+    press("MediaStop");
+    expect(a.playback.stop).toHaveBeenCalledOnce();
+    expect(a.app.back).toHaveBeenCalledOnce();
+    cleanup();
+    const b = await mount({ pb: fakePlayback({ kind: "failed", code: "network" }) });
+    press("MediaStop");
+    expect(b.app.back).toHaveBeenCalledOnce();
+  });
+
+  it("pauses in the background and plays on when the app is back", async () => {
+    let isHidden = false;
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => isHidden });
+    try {
+      const { playback, setState } = await mount();
+      isHidden = true;
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(playback.togglePause).toHaveBeenCalledTimes(1);
+      expect(playback.state().kind).toBe("paused");
+      isHidden = false;
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(playback.togglePause).toHaveBeenCalledTimes(2);
+      expect(playback.state().kind).toBe("playing");
+
+      // Paused by the user: the app stays paused when it comes back.
+      setState({ kind: "paused" });
+      isHidden = true;
+      document.dispatchEvent(new Event("visibilitychange"));
+      isHidden = false;
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(playback.togglePause).toHaveBeenCalledTimes(2);
+    } finally {
+      delete (document as { hidden?: boolean }).hidden; // back to Document.prototype's getter
+    }
+  });
+
+  it("keeps the screensaver off while playing, and allows it when paused or gone", async () => {
+    const keepAwake = vi.spyOn(platform, "keepAwake");
+    try {
+      const { setState } = await mount();
+      expect(keepAwake).toHaveBeenLastCalledWith(true);
+      setState({ kind: "paused" });
+      expect(keepAwake).toHaveBeenLastCalledWith(false);
+      setState({ kind: "playing" });
+      expect(keepAwake).toHaveBeenLastCalledWith(true);
+      cleanup();
+      expect(keepAwake).toHaveBeenLastCalledWith(false);
+    } finally {
+      keepAwake.mockRestore();
+    }
+  });
+
   it("does not seek before 0", async () => {
     const pb = fakePlayback();
     pb.clock.pos = 5;
@@ -394,6 +473,16 @@ describe("Player", () => {
     press("Enter");
     expect(app.back).toHaveBeenCalled();
     expect(playback.stop).toHaveBeenCalled();
+  });
+
+  it("failed on the network: retries at the position when the connection is back", async () => {
+    const { playback, setState } = await mount({ pb: fakePlayback({ kind: "failed", code: "network" }) });
+    window.dispatchEvent(new Event("online"));
+    expect(playback.start).toHaveBeenLastCalledWith(7, 100);
+    const calls = playback.start.mock.calls.length;
+    setState({ kind: "failed", code: "cannot_play" });
+    window.dispatchEvent(new Event("online"));
+    expect(playback.start).toHaveBeenCalledTimes(calls); // not a network failure: only Try again
   });
 
   it("failed: unauthorized goes to the session-loss handling", async () => {

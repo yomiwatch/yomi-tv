@@ -560,6 +560,7 @@ describe("Detail · errors", () => {
       name: "desktop",
       mapKey: () => null,
       exit: vi.fn(),
+      keepAwake: () => {},
       deviceName: () => "Browser",
       storage,
     };
