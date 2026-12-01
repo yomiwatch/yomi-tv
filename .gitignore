@@ -5,3 +5,6 @@ dist/
 
 # Superpowers specs and plans stay local; lasting decisions go in docs/design.md.
 docs/superpowers/
+
+# Tizen package build (scripts/package-tizen.mjs)
+build/

@@ -67,6 +67,20 @@ deploy/deploy-tv.sh --host <VPS IP> --switch <version>   # rollback
 
 The working tree must be clean (or `--force-dirty`); the version defaults to `git describe` plus `manual.<UTC time>`, e.g. `v0.1.0-manual.20261126T190400Z`.
 
+## Samsung Tizen package
+
+Samsung wants a signed `.wgt` with the app inside (like Jellyfin and Emby), not a URL. `npm run package:tizen -- --version 1.0.0 --profile <name>` builds it:
+
+1. `vite build --mode tizen` into `build/tizen/www`: one classic script (no module scripts or `crossorigin`, which are unsafe on `file://`), Samsung's `webapis.js` before it, code and CSS for Chromium 85, and file names of only letters, digits and `_` (Samsung's rule).
+2. `tizen/config.xml` (with the version) and the icon go next to it.
+3. With the Tizen CLI (Tizen Studio) and a certificate profile (`--profile` or `TIZEN_PROFILE`), it signs and packs `build/tizen/Yomi.wgt`; without them it stops after step 2 and prints the command.
+
+- **Tizen 6.5 and later (Samsung TVs from 2022):** older Tizen runs Chromium 76, which lacks flexbox `gap`.
+- **Package ID `ZaCtB37GiK`, app ID `ZaCtB37GiK.Yomi`:** never change them after the first store release. Keep the author certificate safe too: every update must be signed with it.
+- **Version:** `[0-255].[0-255].[0-65535]`, higher with every update; it defaults to the latest git tag.
+- **Origin:** the packaged app runs from `file://`, so its pairing requests to yomi-connect come from another origin than `https://tv-app.yomi.watch`; yomi-connect must allow it. yomi-server answers every origin.
+- Requirements and status: [docs/samsung-store-requirements.md](docs/samsung-store-requirements.md).
+
 ## TV check
 
 See [docs/tv-check.md](docs/tv-check.md).

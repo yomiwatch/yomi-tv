@@ -22,7 +22,7 @@ Status in this document reflects the code on 2026-12-01 and has not been checked
 
 ## 2. Package (Tizen web app)
 
-Samsung wants a signed `.wgt`, not only a URL. This is a new build step next to the hosted build.
+Samsung wants a signed `.wgt`, not only a URL. `scripts/package-tizen.mjs` builds it from `tizen/config.xml` (package ID `ZaCtB37GiK`, Tizen 6.5 and later); the steps are in the README.
 
 - Files `author-signature.xml`, `config.xml` and `signature1.xml` must exist (PA150001); file names only letters, digits, spaces and `_` (PA150002).
 - `config.xml` has the required tags (PA150003), a version in `[0-255].[0-255].[0-65535]` form such as `1.0.0` (PA150004), and no ticker category or unavailable privileges (PA150008, PA160009).
@@ -94,6 +94,6 @@ Legend: ✅ in the app · ❌ missing · ❓ not checked · 📺 check on a real
 ## 4. Still to do
 
 1. The full synopsis on the detail page (UX150014/15).
-2. The `.wgt` package: `config.xml`, `webapis.js`, signing with a Samsung certificate from Tizen Studio. A packaged app has its own origin: yomi-connect must allow it (`AllowedOrigins`); yomi-server already answers with `Access-Control-Allow-Origin: *`.
+2. Signing: a Samsung certificate profile in Tizen Studio, then `npm run package:tizen -- --version 1.0.0 --profile <name>` (see "Samsung Tizen package" in the README). Check on a TV which `Origin` the packaged app sends, and allow it in yomi-connect (`AllowedOrigins`); yomi-server already answers with `Access-Control-Allow-Origin: *`.
 3. Submission: App Description document, demo server with test accounts and the QA IPs allowlisted.
 4. Everything marked 📺, on a real Samsung TV.

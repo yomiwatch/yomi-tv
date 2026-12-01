@@ -124,7 +124,7 @@ export function ManualAddress(props: ManualAddressProps): JSX.Element {
   return (
     <div
       data-testid="screen-manualAddress"
-      style={{ position: "absolute", inset: "0", background: "var(--bg)", color: "var(--text)" }}
+      style={{ position: "absolute", top: "0", right: "0", bottom: "0", left: "0", background: "var(--bg)", color: "var(--text)" }}
     >
       <div style={{ position: "absolute", top: "72px", left: "162px" }}>
         <Logo height={56} />
