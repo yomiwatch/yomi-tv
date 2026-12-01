@@ -31,7 +31,7 @@ Boundary rule: `src/core` imports only from itself, `solid-js` and `hls.js` (`sr
 ## Hosting
 
 - The app is a static site (`npm run build` → `dist/`); the TV loads it from an https URL.
-- The repository is private, so GitHub Pages is not used. The built `dist/` is served over https by Caddy on the Yomi Connect VPS (`TV_APP_HOST` in yomi-connect's `deploy/vps.env`): see "TV app (optional)" under Deployment in the yomi-connect README for the VPS side (the `deploy-tv` user, `yomi-tv-activate`, the keys).
+- The repository is private, so GitHub Pages is not used. The built `dist/` is served over https by Caddy on the Yomi Connect VPS (`TV_APP_HOST` in yomi-connect's `deploy/vps.env`): see "TV app" in yomi-connect's `docs/operations.md` for the VPS side (the `deploy-tv` user, `yomi-tv-activate`, the keys).
 - `index.html` is served with `Cache-Control: no-cache` and `assets/` (hashed names) as immutable for a year, so keep Vite's hashed asset names. There is no fallback to `index.html`: the app must stay at `/` (query strings are fine). `dist/` may only hold regular files and directories (no symlinks); the VPS refuses anything else.
 - **Production URL: `https://tv-app.yomi.watch`** (decided 2026-11-25). This is the URL registered with Titan; because it is an own domain, it survives a change of host. Keep it stable: pairing is stored per origin.
 - Titan also asks for a test URL; it is not chosen yet (a separate subdomain keeps test pairings apart from production).
