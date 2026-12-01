@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../core/api/errors";
-import type { Profile } from "../core/api/types";
+import type { Profile, ServerInfo } from "../core/api/types";
 import { errorText, t } from "../i18n";
 import { FocusRoot } from "../nav/solid";
 import { AppContext, type AppState, type Screen } from "../state/app";
@@ -15,7 +15,10 @@ const jesse: Profile = { id: 1, name: "Jesse", color: "amber", hasPin: false };
 const daan: Profile = { id: 3, name: "Daan", color: "blue", hasPin: true };
 const sanne: Profile = { id: 2, name: "Sanne", color: "green", hasPin: false };
 
-function fakeApp(selectProfile: (id: number, pin?: string) => Promise<{ sessionToken: string }> = async () => ({ sessionToken: "s" })) {
+function fakeApp(
+  selectProfile: (id: number, pin?: string) => Promise<{ sessionToken: string }> = async () => ({ sessionToken: "s" }),
+  notice: ServerInfo["notice"] = null,
+) {
   const select = vi.fn(selectProfile);
   const go = vi.fn<(s: Screen) => void>();
   const back = vi.fn();
@@ -23,7 +26,7 @@ function fakeApp(selectProfile: (id: number, pin?: string) => Promise<{ sessionT
   const handleError = vi.fn();
   const app = {
     api: () => ({ selectProfile: select }),
-    server: () => ({ name: "Living room", version: "1", profiles: [jesse, sanne, daan] }),
+    server: () => ({ name: "Living room", version: "1", profiles: [jesse, sanne, daan], notice }),
     go,
     back,
     replace: vi.fn(),
@@ -189,5 +192,20 @@ describe("Pin", () => {
     await flush();
     press("Escape");
     expect(f.back).toHaveBeenCalled();
+  });
+});
+
+describe("update notice", () => {
+  it("shows the update notice on the profile screen", () => {
+    const { app } = fakeApp(undefined, { kind: "server_too_old_soon", date: "2027-01-15" });
+    mount(() => <Profiles />, app);
+    const el = screen.getByTestId("update-notice");
+    expect(el.textContent).toMatch(/^Yomi needs an update before .*2027.*\. Ask the owner\.$/);
+  });
+
+  it("shows nothing without a notice", () => {
+    const { app } = fakeApp();
+    mount(() => <Profiles />, app);
+    expect(screen.queryByTestId("update-notice")).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { defineConfig, type Plugin } from "vite";
 import solid from "vite-plugin-solid";
+import pkg from "./package.json" with { type: "json" };
 
 /**
  * The packaged Tizen app (`vite build --mode tizen`, see scripts/package-tizen.mjs) loads from file://, where
@@ -26,6 +27,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: tizen ? [solid(), tizenHtml()] : [solid()],
     base: "./",
+    define: { __APP_VERSION__: JSON.stringify(pkg.version) },
     build: tizen
       ? {
           outDir: "build/tizen/www",

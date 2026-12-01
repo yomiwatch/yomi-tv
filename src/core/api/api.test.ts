@@ -5,6 +5,8 @@ import { createTvApi } from "./tv";
 import { createConnectApi } from "./connect";
 import { imageUrl } from "./images";
 
+declare const __APP_VERSION__: string;
+
 type Call = { url: string; init: RequestInit };
 let calls: Call[];
 let respond: (url: string, init: RequestInit) => Promise<Response>;
@@ -135,6 +137,16 @@ describe("tv api", () => {
     expect(calls[0].init.method).toBe("POST");
     expect(calls[0].init.body).toBe('{"pin":"1234"}');
     expect(header(calls[0], "Authorization")).toBe("Bearer DEV");
+  });
+
+  it("sends X-Yomi-Client on every request", async () => {
+    const api = createTvApi(BASE, tokens);
+    await api.server();
+    await api.home();
+    await api.selectProfile(1);
+    expect(calls).toHaveLength(3);
+    for (const c of calls) expect(header(c, "X-Yomi-Client")).toBe(`tv/${__APP_VERSION__}`);
+    expect(__APP_VERSION__).toMatch(/^\d+\.\d+\.\d+/);
   });
 
   it("home uses the session token", async () => {

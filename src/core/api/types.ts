@@ -112,6 +112,16 @@ export interface ServerInfo {
   lanUrl?: string;
   /** The profile this TV is locked to (it lists only that profile); null or absent when not locked. */
   lockedProfileId?: number | null;
+  /** The server's API level; absent on an older server, which counts as 1 (see core/compat.ts). */
+  apiLevel?: number;
+  /** A heads-up from the server; null or absent when there is none. */
+  notice?: ServerNotice | null;
+}
+
+/** This TV app stops working with the server from `date` (YYYY-MM-DD); the owner has to update Yomi first. */
+export interface ServerNotice {
+  kind: "server_too_old_soon";
+  date: string;
 }
 
 export interface Capabilities {

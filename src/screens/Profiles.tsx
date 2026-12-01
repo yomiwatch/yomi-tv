@@ -1,6 +1,6 @@
 import { createSignal, For, onCleanup, Show, type JSX } from "solid-js";
 import type { Profile } from "../core/api/types";
-import { t } from "../i18n";
+import { lang, t } from "../i18n";
 import { FocusNode, useFocused } from "../nav/solid";
 import { onKey } from "../platform";
 import { useApp } from "../state/app";
@@ -38,6 +38,13 @@ export function initial(name: string): string {
     first = Array.from(name)[0];
   }
   return (first ?? "").toLocaleUpperCase();
+}
+
+/** "2027-01-15" in the UI language; anything unparsable is shown as the server sent it. */
+function formatDate(iso: string): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat(lang(), { dateStyle: "long", timeZone: "UTC" }).format(d);
 }
 
 /** "Who's watching?": the server's profiles in one row. */
@@ -88,6 +95,13 @@ export function Profiles(): JSX.Element {
           <For each={profiles()}>{(p, i) => <ProfileTile profile={p} index={i()} onOk={() => void choose(p)} />}</For>
         </div>
       </FocusNode>
+      <Show when={app.server()?.notice}>
+        {(n) => (
+          <p class="profiles__notice" data-testid="update-notice">
+            {t("profiles.updateNotice", { date: formatDate(n().date) })}
+          </p>
+        )}
+      </Show>
       <div class="profiles__foot">
         <div class="profiles__server">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A3A8B3" stroke-width="2" aria-hidden="true">

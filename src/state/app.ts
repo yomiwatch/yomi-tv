@@ -2,6 +2,7 @@
 // the in-memory screen stack with per-entry focus snapshots, a small cache, startup and error
 // routing. No DOM here: the focus tree reaches this module only through `deps.currentFocus`.
 import { createContext, createSignal, useContext } from "solid-js";
+import { serverTooOld } from "../core/compat";
 import { ApiError, NetworkError, isUnauthorized } from "../core/api/errors";
 import { nextServerUrl, pickBase, serverCandidates } from "../core/api/pickBase";
 import type { createTvApi, TvApi } from "../core/api/tv";
@@ -259,6 +260,11 @@ export function createAppState(deps: AppDeps): AppState {
       if (next !== url) store.set(KEY_URL, next);
       if (info.lanUrl && info.lanUrl !== store.get(KEY_LAN)) store.set(KEY_LAN, info.lanUrl);
       else if (info.lanUrl === "") store.remove(KEY_LAN);
+      if (serverTooOld(info)) {
+        // This app needs a newer server: no profiles; the owner updates Yomi, then "Try again".
+        reset({ name: "error", code: "server_too_old", retry: () => void start() });
+        return;
+      }
       deps
         .detectCaps()
         .then((caps) => tv.putCapabilities(caps))

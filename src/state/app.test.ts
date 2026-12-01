@@ -138,6 +138,27 @@ describe("start with a LAN address", () => {
   });
 });
 
+describe("minimum server API level", () => {
+  it("shows the too-old screen, with a retry that starts again", async () => {
+    const { app, api } = setup();
+    api.server.mockResolvedValueOnce({ ...info([anna, ben]), apiLevel: 0 });
+    await app.start();
+    await flush();
+    const s = app.screen();
+    expect(s).toMatchObject({ name: "error", code: "server_too_old" });
+    expect(api.selectProfile).not.toHaveBeenCalled();
+    (s as { retry?: () => void }).retry!();
+    await flush();
+    expect(app.screen().name).toBe("profiles");
+  });
+
+  it("lets a server without apiLevel through", async () => {
+    const { app } = setup();
+    await app.start();
+    expect(app.screen().name).toBe("profiles");
+  });
+});
+
 describe("start", () => {
   it("goes to pairing without a stored pairing", async () => {
     const { app, api } = setup({ stored: {} });
