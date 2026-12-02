@@ -31,15 +31,17 @@ Repository settings (once):
 - Protect both environments: Deployment branches and tags, "Selected branches and tags", only tags matching `v*`, plus required reviewers. Add a tag ruleset (Settings, Rules, Rulesets) for `v*` so that only maintainers can create, move or delete release tags: GitHub runs the workflow file from the tagged commit.
 - Let Dependabot open pull requests (`.github/dependabot.yml`: the pinned actions and npm packages, weekly).
 
-Manual deploy (emergencies), from a yomi-connect checkout next to this one, with your own manual deploy key and signing key (no sudo password):
+Manual deploy (emergencies) and rollback, from this checkout, with your own manual deploy key and signing key (no sudo password for a deploy):
 
 ```
-deploy/deploy-tv.sh --host <VPS IP> --build          # npm test + npm run build here, sign, deploy
-deploy/deploy-tv.sh --host <VPS IP> --list           # releases, * = live (as the admin, with sudo)
-deploy/deploy-tv.sh --host <VPS IP> --switch <version>   # rollback
+scripts/deploy-tv.sh --host <VPS IP> --build          # npm test + npm run build, sign, deploy
+scripts/deploy-tv.sh --host <VPS IP> --list           # releases, * = live (as the admin, with sudo)
+scripts/deploy-tv.sh --host <VPS IP> --switch <version>   # rollback (as the admin, with sudo)
 ```
 
-The working tree must be clean (or `--force-dirty`); the version defaults to `git describe` plus `manual.<UTC time>`, e.g. `v0.1.0-manual.20261126T190400Z`.
+The working tree must be clean (or `--force-dirty`); the version defaults to `git describe` plus `manual.<UTC time>`, e.g. `v0.1.0-manual.20261126T190400Z`, so it never collides with a release tag, and `--build` passes it to the build as `YOMI_TV_VERSION`. Defaults: login key `~/.ssh/yomi-tv-manual-deploy`, signing key `~/.ssh/yomi-connect-release`, host keys `~/.ssh/yomi-connect-known_hosts`, admin your local user name (see the comment at the top of the script for the options and environment variables). The VPS keeps every installed release, so `--switch` goes back to any of them.
+
+What lives where: this repository builds, signs and sends a release (`release.yml`, `scripts/deploy-tv.sh`, tested by `npm run test:deploy`); yomi-connect sets up the VPS (`deploy/setup-vps.sh`: the `deploy-tv` user, Caddy, the trusted keys) and receives it (`deploy/tv-activate.sh`, installed as `yomi-tv-activate`, which defines the archive and header format). A change to that format needs both repositories.
 
 ## Samsung Tizen package
 
