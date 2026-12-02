@@ -33,3 +33,10 @@ See [docs/operations.md](docs/operations.md): the hosting on the Yomi Connect VP
 ## TV check
 
 See [docs/tv-check.md](docs/tv-check.md).
+
+## License
+
+The Yomi TV app is licensed under the [Mozilla Public License 2.0](LICENSE) (MPL-2.0), like the
+shared core in [yomi-sdk-typescript](https://github.com/yomiwatch/yomi-sdk-typescript). The
+license covers the code; the Yomi name and logo (`assets/brand`) are not licensed for use in
+other apps.
