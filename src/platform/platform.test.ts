@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { captureKeys, detectPlatform, onKey } from "./index";
-import { storage } from "../core/storage";
+import { storage } from "@yomiwatch/sdk/storage";
 import { createTizen, TIZEN_KEYS, type TizenGlobals } from "./tizen";
 
 const TITAN_UA =

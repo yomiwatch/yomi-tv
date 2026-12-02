@@ -1,7 +1,7 @@
 import { createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
-import { imageUrl } from "../core/api/images";
-import type { TvApi } from "../core/api/tv";
-import type { Home as HomeData, Item } from "../core/api/types";
+import { imageUrl } from "@yomiwatch/sdk/api/images";
+import type { TvApi } from "@yomiwatch/sdk/api/tv";
+import type { Home as HomeData, Item } from "@yomiwatch/sdk/api/types";
 import { t } from "../i18n";
 import { FocusNode, useFocusTree } from "../nav/solid";
 import { onKey } from "../platform";
@@ -11,7 +11,7 @@ import { Button } from "../ui/Button";
 import { Loading } from "../ui/Loading";
 import { MenuRail } from "../ui/MenuRail";
 import { Row } from "../ui/Row";
-import { backdropPath, displayTitle, minutesLeft } from "../core/api/items";
+import { backdropPath, displayTitle, minutesLeft } from "@yomiwatch/sdk/api/items";
 import { toBlock } from "./blockData";
 import "./Home.css";
 

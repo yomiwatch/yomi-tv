@@ -11,7 +11,7 @@ How the TV app is hosted, released and packaged. Maintainers only; for developme
 - Titan also asks for a test URL; it is not chosen yet (a separate subdomain keeps test pairings apart from production).
 - Pairing is stored in `localStorage`, which is per origin: moving to another URL means pairing once more.
 - The pairing service URL defaults to `https://connect.yomi.watch`; override it at build time with `VITE_CONNECT_URL`.
-- `src/core/i18n/codes.generated.ts` is committed, so the build does not need the server repository.
+- The error codes come with the SDK (`@yomiwatch/sdk/i18n/codes.generated`), so the build does not need the server repository.
 
 ## Releasing
 

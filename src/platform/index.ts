@@ -4,7 +4,7 @@ import { createTitan } from "./titan";
 import { createTizen } from "./tizen";
 
 export type { Key, Platform } from "./keys";
-export type { KeyValueStore } from "../core/storage";
+export type { KeyValueStore } from "@yomiwatch/sdk/storage";
 
 export function detectPlatform(userAgent: string): Platform {
   if (/TitanOS/i.test(userAgent)) return createTitan(userAgent);

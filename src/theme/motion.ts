@@ -1,4 +1,4 @@
-import type { KeyValueStore } from "../core/storage";
+import type { KeyValueStore } from "@yomiwatch/sdk/storage";
 
 const KEY = "motion";
 

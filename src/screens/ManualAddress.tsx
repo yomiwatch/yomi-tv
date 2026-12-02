@@ -1,8 +1,8 @@
 import { createEffect, createSignal, Match, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
-import { createTvApi } from "../core/api/tv";
+import { createTvApi } from "@yomiwatch/sdk/api/tv";
 import { errorText, t } from "../i18n";
 import { FocusNode, useFocusTree } from "../nav/solid";
-import { createLocalFlow, validateAddress, type LocalState } from "../core/pairing/localFlow";
+import { createLocalFlow, validateAddress, type LocalState } from "@yomiwatch/sdk/pairing/localFlow";
 import { onKey, platform } from "../platform";
 import { useApp } from "../state/app";
 import { Button } from "../ui/Button";

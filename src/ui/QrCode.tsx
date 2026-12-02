@@ -1,5 +1,5 @@
 import { Show, type JSX } from "solid-js";
-import { qrMatrix, qrPath } from "../core/qr";
+import { qrMatrix, qrPath } from "@yomiwatch/sdk/qr";
 
 const QUIET = 4;
 

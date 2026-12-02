@@ -1,5 +1,5 @@
 import { Show, type JSX } from "solid-js";
-import type { Decision } from "../../core/api/types";
+import type { Decision } from "@yomiwatch/sdk/api/types";
 import { t } from "../../i18n";
 import { FocusNode, useFocused } from "../../nav/solid";
 import { playbackInfo, speedLabel } from "./format";

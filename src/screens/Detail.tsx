@@ -12,10 +12,10 @@ import {
   type JSX,
   type Setter,
 } from "solid-js";
-import { ApiError, isUnauthorized } from "../core/api/errors";
-import { imageUrl } from "../core/api/images";
-import type { TvApi } from "../core/api/tv";
-import type { Detail as DetailData, Item, Progress } from "../core/api/types";
+import { ApiError, isUnauthorized } from "@yomiwatch/sdk/api/errors";
+import { imageUrl } from "@yomiwatch/sdk/api/images";
+import type { TvApi } from "@yomiwatch/sdk/api/tv";
+import type { Detail as DetailData, Item, Progress } from "@yomiwatch/sdk/api/types";
 import { errorText, t } from "../i18n";
 import { FocusNode, useFocused, useFocusTree } from "../nav/solid";
 import { onKey } from "../platform";
@@ -28,7 +28,7 @@ import { OverviewDialog } from "../ui/OverviewDialog";
 import { Row } from "../ui/Row";
 import { createToast, Toast } from "../ui/Toast";
 import { Backdrop } from "../ui/Backdrop";
-import { backdropPath, displayTitle, minutesLeft, resumeAt } from "../core/api/items";
+import { backdropPath, displayTitle, minutesLeft, resumeAt } from "@yomiwatch/sdk/api/items";
 import { episodeTitle, toBlock } from "./blockData";
 import "./Detail.css";
 

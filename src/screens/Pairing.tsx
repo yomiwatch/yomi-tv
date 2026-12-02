@@ -1,13 +1,13 @@
 import { createEffect, createSignal, Match, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
-import { createConnectApi, type ConnectApi } from "../core/api/connect";
-import { createTvApi } from "../core/api/tv";
+import { createConnectApi, type ConnectApi } from "@yomiwatch/sdk/api/connect";
+import { createTvApi } from "@yomiwatch/sdk/api/tv";
 import { errorText, t } from "../i18n";
 import { FocusNode, useFocusTree } from "../nav/solid";
-import { createConnectFlow, type ConnectState } from "../core/pairing/connectFlow";
+import { createConnectFlow, type ConnectState } from "@yomiwatch/sdk/pairing/connectFlow";
 import { onKey, platform } from "../platform";
 import { useApp } from "../state/app";
 import { Button } from "../ui/Button";
-import { pairUrl } from "../core/pairing/code";
+import { pairUrl } from "@yomiwatch/sdk/pairing/code";
 import { CodeBoxes } from "../ui/CodeBoxes";
 import { Logo } from "../ui/Logo";
 import { QrCode } from "../ui/QrCode";

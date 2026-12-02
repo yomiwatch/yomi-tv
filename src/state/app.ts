@@ -2,11 +2,11 @@
 // the in-memory screen stack with per-entry focus snapshots, a small cache, startup and error
 // routing. No DOM here: the focus tree reaches this module only through `deps.currentFocus`.
 import { createContext, createSignal, useContext } from "solid-js";
-import { serverTooOld } from "../core/compat";
-import { ApiError, NetworkError, isUnauthorized } from "../core/api/errors";
-import { nextServerUrl, pickBase, serverCandidates } from "../core/api/pickBase";
-import type { createTvApi, TvApi } from "../core/api/tv";
-import type { Capabilities, Profile, ServerInfo } from "../core/api/types";
+import { serverTooOld } from "@yomiwatch/sdk/compat";
+import { ApiError, NetworkError, isUnauthorized } from "@yomiwatch/sdk/api/errors";
+import { nextServerUrl, pickBase, serverCandidates } from "@yomiwatch/sdk/api/pickBase";
+import type { createTvApi, TvApi } from "@yomiwatch/sdk/api/tv";
+import type { Capabilities, Profile, ServerInfo } from "@yomiwatch/sdk/api/types";
 import { t } from "../i18n";
 import type { Platform } from "../platform";
 

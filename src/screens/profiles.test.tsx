@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "../core/api/errors";
-import type { Profile, ServerInfo } from "../core/api/types";
+import { ApiError } from "@yomiwatch/sdk/api/errors";
+import type { Profile, ServerInfo } from "@yomiwatch/sdk/api/types";
 import { errorText, t } from "../i18n";
 import { FocusRoot } from "../nav/solid";
 import { AppContext, type AppState, type Screen } from "../state/app";

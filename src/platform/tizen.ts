@@ -1,5 +1,5 @@
 import { digitKey, MEDIA_KEY_NAMES, type Key, type Platform } from "./keys";
-import { storage } from "../core/storage";
+import { storage } from "@yomiwatch/sdk/storage";
 
 // Samsung Tizen TV. Arrows, OK and Return always reach the app; the media, color, Info and digit keys only
 // after tizen.tvinputdevice registration (names from the Tizen TV key list). Exit is never registered: the TV

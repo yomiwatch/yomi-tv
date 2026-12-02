@@ -1,8 +1,8 @@
 import { cleanup, render, screen } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NetworkError } from "../core/api/errors";
-import type { TvApi } from "../core/api/tv";
-import type { Home as HomeData, Item } from "../core/api/types";
+import { NetworkError } from "@yomiwatch/sdk/api/errors";
+import type { TvApi } from "@yomiwatch/sdk/api/tv";
+import type { Home as HomeData, Item } from "@yomiwatch/sdk/api/types";
 import { App } from "../App";
 import { t } from "../i18n";
 import { FocusRoot } from "../nav/solid";

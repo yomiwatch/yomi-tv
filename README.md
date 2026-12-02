@@ -16,7 +16,7 @@ npm install
 npm run dev
 ```
 
-Run a local yomi-server in custom-URL mode and point the app at it on `http://localhost:8443`. After changing error codes in the server, run `npm run gen-codes` (set `YOMI_SERVER_DIR` if the server is not at `../yomi-server`) and commit the regenerated `src/core/i18n/codes.generated.ts`.
+Run a local yomi-server in custom-URL mode and point the app at it on `http://localhost:8443`. The error codes the app translates come from the SDK (`@yomiwatch/sdk/i18n/codes.generated`, see [yomi-sdk-typescript](https://github.com/yomiwatch/yomi-sdk-typescript)); after a new code, update the SDK version and add the translations in `src/i18n/en.json` and `nl.json`.
 
 Motion: add `?motion=<factor>` to the URL (0–3; 0 turns motion off, 1 is the default). The value is remembered in `localStorage`.
 
@@ -24,9 +24,7 @@ Checks: `npm test`, `npm run typecheck`, `npm run build`.
 
 ## Shared core
 
-`src/core` holds the non-UI code: the API client, playback session, capabilities, pairing flows, storage and the i18n logic with the error codes.
-`yomi-server/web/app` builds it too, so a change here must also pass `cd ../yomi-server/web/app && npm test && npm run build`.
-Boundary rule: `src/core` imports only from itself, `solid-js` and `hls.js` (`src/core/boundary.test.ts` checks this).
+The shared core (API client, pairing, playback, i18n logic) is the SDK `@yomiwatch/sdk` ([yomi-sdk-typescript](https://github.com/yomiwatch/yomi-sdk-typescript), MPL-2.0), also used by the web version in yomi-server. It imports only `solid-js` and `hls.js`; the SDK's own `src/boundary.test.ts` checks this. A change to the core is made in the SDK, released as a new version, and then taken up here and in yomi-server.
 
 ## Hosting, releases and store packages
 

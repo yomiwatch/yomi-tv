@@ -1,8 +1,8 @@
 // Item → BlockData for the Home rows (and the detail pages' rows, Task 11).
-import { imageUrl } from "../core/api/images";
-import type { TvApi } from "../core/api/tv";
-import { backdropPath, displayTitle, minutesLeft } from "../core/api/items";
-import type { Item } from "../core/api/types";
+import { imageUrl } from "@yomiwatch/sdk/api/images";
+import type { TvApi } from "@yomiwatch/sdk/api/tv";
+import { backdropPath, displayTitle, minutesLeft } from "@yomiwatch/sdk/api/items";
+import type { Item } from "@yomiwatch/sdk/api/types";
 import { t } from "../i18n";
 import type { BlockData } from "../ui/Block";
 

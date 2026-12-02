@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it } from "vitest";
-import { qrMatrix, qrPath } from "../core/qr";
+import { qrMatrix, qrPath } from "@yomiwatch/sdk/qr";
 import { QrCode } from "./QrCode";
 
 afterEach(cleanup);

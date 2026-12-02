@@ -1,5 +1,5 @@
 import { For, Show, type JSX } from "solid-js";
-import type { AudioTrack, SubtitleTrack } from "../../core/api/types";
+import type { AudioTrack, SubtitleTrack } from "@yomiwatch/sdk/api/types";
 import { t } from "../../i18n";
 import { FocusNode, useFocused } from "../../nav/solid";
 import { audioDetail, languageName, subtitleDetail } from "./format";

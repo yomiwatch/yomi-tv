@@ -1,12 +1,12 @@
 import { cleanup, render, screen } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "../core/api/errors";
-import type { Decision, Detail, Item } from "../core/api/types";
+import { ApiError } from "@yomiwatch/sdk/api/errors";
+import type { Decision, Detail, Item } from "@yomiwatch/sdk/api/types";
 import { errorText, t } from "../i18n";
 import { FocusRoot, useFocusTree } from "../nav/solid";
 import { platform } from "../platform";
-import type { Playback, PlaybackApi, PlaybackState } from "../core/player/session";
+import type { Playback, PlaybackApi, PlaybackState } from "@yomiwatch/sdk/player/session";
 import { AppContext, type AppState, type Screen } from "../state/app";
 import { Player, type PlayerProps } from "./Player";
 

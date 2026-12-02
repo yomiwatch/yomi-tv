@@ -1,7 +1,7 @@
 import { createRoot } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
-import { NetworkError } from "../core/api/errors";
-import type { Item, ListResult } from "../core/api/types";
+import { NetworkError } from "@yomiwatch/sdk/api/errors";
+import type { Item, ListResult } from "@yomiwatch/sdk/api/types";
 import { createPagedList } from "./pagedList";
 
 const mk = (offset: number, n: number): Item[] =>

@@ -1,6 +1,6 @@
 import { createSignal, onCleanup, Show, untrack, type Component, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { NetworkError } from "./core/api/errors";
+import { NetworkError } from "@yomiwatch/sdk/api/errors";
 import { FocusNode, FocusRoot, useFocusTree } from "./nav/solid";
 import { onKey } from "./platform";
 import { ErrorScreen } from "./screens/ErrorScreen";

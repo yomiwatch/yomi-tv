@@ -1,7 +1,7 @@
 import { batch, createSignal, untrack } from "solid-js";
-import { NetworkError } from "../core/api/errors";
+import { NetworkError } from "@yomiwatch/sdk/api/errors";
 import { gridWindow } from "../ui/gridLayout";
-import type { Item, ListResult } from "../core/api/types";
+import type { Item, ListResult } from "@yomiwatch/sdk/api/types";
 
 export interface PagedSnapshot {
   total: number | null;

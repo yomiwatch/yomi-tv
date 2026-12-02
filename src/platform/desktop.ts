@@ -1,5 +1,5 @@
 import { digitKey, MEDIA_KEY_NAMES, type Key, type Platform } from "./keys";
-import { storage } from "../core/storage";
+import { storage } from "@yomiwatch/sdk/storage";
 
 const KEYS: Record<string, Key> = {
   ArrowUp: "up",

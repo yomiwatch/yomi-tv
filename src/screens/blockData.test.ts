@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Item } from "../core/api/types";
-import { minutesLeft } from "../core/api/items";
+import type { Item } from "@yomiwatch/sdk/api/types";
+import { minutesLeft } from "@yomiwatch/sdk/api/items";
 import { toBlock } from "./blockData";
 import { posterData } from "./posterData";
 

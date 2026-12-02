@@ -1,7 +1,7 @@
 // Item → PosterData for the poster grids (Movies, Series, Favorites, Search).
-import { imageUrl } from "../core/api/images";
-import type { TvApi } from "../core/api/tv";
-import type { Item } from "../core/api/types";
+import { imageUrl } from "@yomiwatch/sdk/api/images";
+import type { TvApi } from "@yomiwatch/sdk/api/tv";
+import type { Item } from "@yomiwatch/sdk/api/types";
 import { t } from "../i18n";
 import type { PosterData } from "../ui/Poster";
 

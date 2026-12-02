@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { KeyValueStore } from "../core/storage";
+import type { KeyValueStore } from "@yomiwatch/sdk/storage";
 import { applyMotion, parseMotion } from "./motion";
 
 function memoryStore(): KeyValueStore & { data: Map<string, string> } {

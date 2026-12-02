@@ -1,5 +1,5 @@
 import { digitKey, MEDIA_KEY_NAMES, type Key, type Platform } from "./keys";
-import { storage } from "../core/storage";
+import { storage } from "@yomiwatch/sdk/storage";
 
 // NOTE: arrows, OK and media keys (keyCodes below) are unconfirmed until the DevView round on a real TV.
 const CODES: Record<number, Key> = {

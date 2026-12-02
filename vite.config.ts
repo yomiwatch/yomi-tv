@@ -65,6 +65,8 @@ export default defineConfig(({ mode }) => {
       environment: "jsdom",
       globals: true,
       setupFiles: ["./src/test-setup.ts"],
+      // The SDK ships TypeScript source: let Vite transform it in tests too.
+      server: { deps: { inline: ["@yomiwatch/sdk"] } },
       // Agent worktrees live under .claude/worktrees; never collect their tests.
       exclude: ["**/node_modules/**", "**/dist/**", ".claude/**", "tools/**", "build/**"],
     },

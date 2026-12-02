@@ -1,7 +1,7 @@
 // Favorites: all favorites are fetched at once; the kind filter and sort are applied in the app.
 // Same layout as Movies/Series (GridScreen); the screen state lives in browse memory.
 import { createEffect, createMemo, createSignal, on, onCleanup, onMount, Show, untrack, type JSX } from "solid-js";
-import type { Item } from "../core/api/types";
+import type { Item } from "@yomiwatch/sdk/api/types";
 import { lang, t } from "../i18n";
 import { useFocusTree } from "../nav/solid";
 import { useApp } from "../state/app";
