@@ -6,10 +6,15 @@ export const COLORS = { bg: '#0B0D10', amber: '#F2B544' } as const;
 /** Tight bounding box of the mark (strokes include their round caps). */
 export const MARK_BOX = { x: 15.5, y: 7.5, w: 69, h: 74 } as const;
 
+// Along the right arm, from its end (0) to the junction (1). The arm goes
+// under the top ribbon between 0.65 and 0.8 (the edge crosses it at a slant),
+// so the shading is darkest at 0.8: the arm reads as tucking under, and the
+// end stays full amber.
 const FOLD_STOPS: ReadonlyArray<[number, string]> = [
   [0, '#F2B544'],
-  [0.55, '#D8982F'],
-  [1, '#8C5F1B'],
+  [0.2, '#F2B544'],
+  [0.5, '#D49530'],
+  [0.8, '#7A5016'],
 ];
 
 /** The mark as `<defs>` + `<g>` in mark coordinates, without an `<svg>` wrapper. */

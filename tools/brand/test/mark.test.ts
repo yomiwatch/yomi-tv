@@ -9,9 +9,10 @@ test('markSvg uses the tight viewBox and round 21-wide strokes', () => {
   assert.match(svg, /stroke-linecap="round"/);
 });
 
-test('markSvg carries the three fold gradient colors', () => {
+test('the fold keeps the end of the arm amber and is darkest where it goes under', () => {
   const svg = markSvg({ flat: false });
-  for (const c of ['#F2B544', '#D8982F', '#8C5F1B']) assert.ok(svg.includes(c), c);
+  const stops = [...svg.matchAll(/<stop offset="([\d.]+)" stop-color="(#[0-9A-F]{6})"\/>/g)].map((m) => [Number(m[1]), m[2]]);
+  assert.deepEqual(stops, [[0, '#F2B544'], [0.2, '#F2B544'], [0.5, '#D49530'], [0.8, '#7A5016']]);
 });
 
 test('right arm is drawn before (underneath) the left arm', () => {
@@ -22,7 +23,7 @@ test('right arm is drawn before (underneath) the left arm', () => {
 test('flat variant has no gradient', () => {
   const svg = markSvg({ flat: true });
   assert.ok(!svg.includes('linearGradient'));
-  assert.ok(!svg.includes('#8C5F1B'));
+  assert.ok(!svg.includes('#7A5016'));
 });
 
 test('markGroup gradient ids follow the prefix', () => {
