@@ -12,7 +12,8 @@
     "test": "vitest run src",
     "typecheck": "tsc --noEmit",
     "package:tizen": "node scripts/package-tizen.mjs",
-    "test:deploy": "bash scripts/test/deploy_tv_test.sh"
+    "test:deploy": "bash scripts/test/deploy_tv_test.sh",
+    "test:release-notes": "bash scripts/test/release_notes_test.sh"
   },
   "dependencies": {
     "@fontsource/inter": "5.3.0",

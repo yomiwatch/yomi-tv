@@ -31,3 +31,4 @@ jobs:
           persist-credentials: false
       - run: shellcheck -x scripts/*.sh scripts/test/*.sh
       - run: bash scripts/test/deploy_tv_test.sh
+      - run: bash scripts/test/release_notes_test.sh

@@ -22,6 +22,8 @@ Publish a GitHub release with a tag like `v0.1.0` (the format `v?MAJOR.MINOR.PAT
 3. signs the tarball in the `release-signing` environment (`ssh-keygen -Y sign`, namespace `yomi-tv-release`) and attaches `<asset>.sig`;
 4. deploys in the `production` environment: streams `"<version> <sha256> <signature>"` and the tarball over SSH to `deploy-tv@<VPS>`, whose only command is `yomi-tv-activate`. The VPS checks the checksum and the signature (only keys in `TV_RELEASE_SIGNING_PUBKEYS`), unpacks only plain files and directories, switches `current` and checks that Caddy serves the new `index.html`; if not it switches back and the job fails.
 
+GitHub's "Generate release notes" lists merged pull requests only, and this repository commits to `main` directly, so the release workflow drafts them from the commits instead: publish a release with an empty description and its `notes` job fills it in with the output of `scripts/release-notes.sh` (Markdown, grouped by the `Area:` prefix of the commit subjects, since the previous release tag; prereleases do not count as one). Edit the description afterwards if you like (a few plain sentences on what changed for viewers on top help). A description you wrote yourself is left alone; to start from the draft, run `scripts/release-notes.sh --tag v0.3.0 > notes.md` locally and publish with `gh release create v0.3.0 --notes-file notes.md`.
+
 Prereleases are built and signed but not deployed; promoting a prerelease to a release deploys the assets already attached to it. Release assets are never overwritten, and a version that is already on the VPS is refused: publish a new version. `ci.yml` runs the tests, the typecheck and the build on every push to `main` and on pull requests.
 
 Repository settings (once):
