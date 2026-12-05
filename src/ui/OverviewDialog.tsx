@@ -66,7 +66,7 @@ export function OverviewDialog(props: OverviewDialogProps): JSX.Element {
             )}
           </Show>
         </div>
-        <button type="button" tabIndex={-1} class="btn btn--primary btn--ring btn--focused" onClick={() => props.onClose()}>
+        <button type="button" tabIndex={-1} class="btn btn--focused" onClick={() => props.onClose()}>
           {t("common.close")}
         </button>
       </div>

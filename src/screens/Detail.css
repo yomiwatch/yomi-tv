@@ -139,7 +139,7 @@
 }
 .detail__heart {
   fill: none;
-  stroke: #fff;
+  stroke: currentColor;
 }
 .detail__heart--on {
   fill: var(--amber);

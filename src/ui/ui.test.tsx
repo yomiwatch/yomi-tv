@@ -22,15 +22,15 @@ describe("Loading", () => {
 });
 
 describe("Button", () => {
-  it("renders the variant, the focus ring only when wanted, and calls onOk", async () => {
+  it("marks only the focused button (white fill, no ring) and calls onOk", async () => {
     const ok = vi.fn();
     render(() => (
       <FocusRoot>
         <FocusNode id="r" kind="row" index={0}>
-          <Button id="a" index={0} onOk={ok} ring={false}>
+          <Button id="a" index={0} onOk={ok}>
             Play
           </Button>
-          <Button id="b" index={1} variant="secondary">
+          <Button id="b" index={1}>
             More info
           </Button>
         </FocusNode>
@@ -40,11 +40,8 @@ describe("Button", () => {
     await Promise.resolve();
     const a = screen.getByText("Play");
     const b = screen.getByText("More info");
-    expect(a.classList.contains("btn--primary")).toBe(true);
-    expect(b.classList.contains("btn--secondary")).toBe(true);
     expect(a.classList.contains("btn--focused")).toBe(true);
-    expect(a.classList.contains("btn--ring")).toBe(false);
-    expect(b.classList.contains("btn--ring")).toBe(true);
+    expect(b.classList.contains("btn--focused")).toBe(false);
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
     expect(ok).toHaveBeenCalledTimes(1);
   });

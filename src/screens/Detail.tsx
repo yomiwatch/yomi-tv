@@ -717,13 +717,11 @@ function Hero(props: {
             <Button
               id={i() === 0 ? PRIMARY : "hero/secondary"}
               index={i()}
-              variant={b.primary ? "primary" : "secondary"}
-              ring={!b.primary}
               onOk={b.onOk}
             >
               <Show when={b.primary}>
                 <svg class="detail__play" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M7 4.5v15l12-7.5z" fill="#0B0D10" />
+                  <path d="M7 4.5v15l12-7.5z" fill="currentColor" />
                 </svg>
               </Show>
               {b.label}
@@ -733,7 +731,6 @@ function Hero(props: {
         <Button
           id={FAVORITE}
           index={props.buttons.length}
-          variant="secondary"
           round
           label={t(props.favorite ? "detail.favoriteRemove" : "detail.favoriteAdd")}
           onOk={props.onFavorite}
@@ -752,7 +749,7 @@ function Hero(props: {
           </svg>
         </Button>
         <Show when={clamped()}>
-          <Button id={MORE} index={props.buttons.length + 1} variant="secondary" onOk={props.onMore}>
+          <Button id={MORE} index={props.buttons.length + 1} onOk={props.onMore}>
             {t("detail.more")}
           </Button>
         </Show>

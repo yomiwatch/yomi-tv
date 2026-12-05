@@ -66,7 +66,7 @@ export function ErrorScreen(props: ErrorScreenProps): JSX.Element {
               </Button>
             )}
           </Show>
-          <Button id="error/back" index={1} variant="secondary" onOk={() => props.onBack()}>
+          <Button id="error/back" index={1} onOk={() => props.onBack()}>
             {t("common.back")}
           </Button>
         </FocusNode>

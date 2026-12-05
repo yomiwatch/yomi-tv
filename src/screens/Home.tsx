@@ -280,13 +280,13 @@ function Hero(props: { item: Item; api: TvApi; fromContinue: boolean; onPrimary:
       </div>
       <Show when={item.overview}>{(o) => <p class="home__overview">{o()}</p>}</Show>
       <div class="home__buttons">
-        <Button id="hero/continue" index={0} variant="primary" ring={false} onOk={props.onPrimary}>
+        <Button id="hero/continue" index={0} onOk={props.onPrimary}>
           <svg class="home__play" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M7 4.5v15l12-7.5z" fill="#0B0D10" />
+            <path d="M7 4.5v15l12-7.5z" fill="currentColor" />
           </svg>
           {label}
         </Button>
-        <Button id="hero/info" index={1} variant="secondary" onOk={props.onInfo}>
+        <Button id="hero/info" index={1} onOk={props.onInfo}>
           {t("home.moreInfo")}
         </Button>
       </div>

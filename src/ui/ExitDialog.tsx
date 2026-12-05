@@ -33,7 +33,7 @@ export function ExitDialog(props: ExitDialogProps): JSX.Element {
           <button
             type="button"
             tabIndex={-1}
-            class="btn btn--secondary btn--ring"
+            class="btn"
             classList={{ "btn--focused": !onExit() }}
             onClick={() => props.onCancel()}
           >
@@ -42,7 +42,7 @@ export function ExitDialog(props: ExitDialogProps): JSX.Element {
           <button
             type="button"
             tabIndex={-1}
-            class="btn btn--primary btn--ring"
+            class="btn"
             classList={{ "btn--focused": onExit() }}
             onClick={() => props.onConfirm()}
           >

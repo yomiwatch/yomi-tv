@@ -492,7 +492,7 @@ export function Player(props: PlayerProps): JSX.Element {
                   <Button id="player/error/retry" index={0} onOk={retry}>
                     {t("common.tryAgain")}
                   </Button>
-                  <Button id="player/error/back" index={1} variant="secondary" onOk={finish}>
+                  <Button id="player/error/back" index={1} onOk={finish}>
                     {t("common.back")}
                   </Button>
                 </FocusNode>

@@ -276,7 +276,7 @@ export function ManualAddress(props: ManualAddressProps): JSX.Element {
                   {t("manual.connect")}
                 </Button>
               </Show>
-              <Button id="manual/back" index={1} variant="secondary" onOk={() => app.back()}>
+              <Button id="manual/back" index={1} onOk={() => app.back()}>
                 {t("common.back")}
               </Button>
             </div>
