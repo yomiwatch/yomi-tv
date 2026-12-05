@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Tizen manifest of the packaged Samsung app. scripts/package-tizen.mjs fills in the version and copies it next
-  to the Tizen build (build/tizen/www). The package ID (ZaCtB37GiK) and the application ID must never change
-  once the app is in the Samsung store: an update needs the same ID and the same author certificate.
+  to the Tizen build (build/tizen/www). The package ID (Roundhay88, after Roundhay Garden Scene, 1888, the oldest
+  surviving film) and the application ID must never change once the app is in the Samsung store: an update needs
+  the same ID and the same author certificate.
 -->
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="https://yomi.watch/tv" version="@VERSION@" viewmodes="maximized">
-  <tizen:application id="ZaCtB37GiK.Yomi" package="ZaCtB37GiK" required_version="6.5"/>
+  <tizen:application id="Roundhay88.Yomi" package="Roundhay88" required_version="6.5"/>
   <tizen:profile name="tv-samsung"/>
   <content src="index.html"/>
   <icon src="icon.png"/>

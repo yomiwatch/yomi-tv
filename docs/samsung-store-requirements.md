@@ -22,7 +22,7 @@ Status in this document reflects the code on 2026-12-01 and has not been checked
 
 ## 2. Package (Tizen web app)
 
-Samsung wants a signed `.wgt`, not only a URL. `scripts/package-tizen.mjs` builds it from `tizen/config.xml` (package ID `ZaCtB37GiK`, Tizen 6.5 and later); the steps are in [operations.md](operations.md).
+Samsung wants a signed `.wgt`, not only a URL. `scripts/package-tizen.mjs` builds it from `tizen/config.xml` (package ID `Roundhay88`, Tizen 6.5 and later); the steps are in [operations.md](operations.md).
 
 - Files `author-signature.xml`, `config.xml` and `signature1.xml` must exist (PA150001); file names only letters, digits, spaces and `_` (PA150002).
 - `config.xml` has the required tags (PA150003), a version in `[0-255].[0-255].[0-65535]` form such as `1.0.0` (PA150004), and no ticker category or unavailable privileges (PA150008, PA160009).

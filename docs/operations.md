@@ -54,7 +54,7 @@ Samsung wants a signed `.wgt` with the app inside (like Jellyfin and Emby), not 
 3. With the Tizen CLI (Tizen Studio) and a certificate profile (`--profile` or `TIZEN_PROFILE`), it signs and packs `build/tizen/Yomi.wgt`; without them it stops after step 2 and prints the command.
 
 - **Tizen 6.5 and later (Samsung TVs from 2022):** older Tizen runs Chromium 76, which lacks flexbox `gap`.
-- **Package ID `ZaCtB37GiK`, app ID `ZaCtB37GiK.Yomi`:** never change them after the first store release. Keep the author certificate safe too: every update must be signed with it.
+- **Package ID `Roundhay88`, app ID `Roundhay88.Yomi`:** never change them after the first store release. Keep the author certificate safe too: every update must be signed with it.
 - **Version:** `[0-255].[0-255].[0-65535]`, higher with every update; it defaults to the latest git tag.
 - **Origin:** the packaged app runs from `file://`, so its pairing requests to yomi-connect come from another origin than `https://tv-app.yomi.watch`; yomi-connect must allow it. yomi-server answers every origin.
 - Requirements and status: [samsung-store-requirements.md](samsung-store-requirements.md).
