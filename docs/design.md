@@ -66,7 +66,7 @@ The app lets a household watch its own library from its own Yomi server on a TV:
 
 ## Brand
 
-The mark ("Ribbon Y") and the wordmark (the mark's Y followed by "omi" drawn as ribbons) are generated from geometry by `tools/brand`; [assets/brand/README.md](../assets/brand/README.md) has the files and the decisions behind them. In the app the wordmark is on the pairing screens and the mark alone in persistent places (menu bar, profile picker), never next to a typed "Yomi".
+The mark ("Ribbon Y") and the wordmark (the mark's Y followed by "omi" drawn as ribbons) are generated from geometry by `tools/brand`; [assets/brand/README.md](../assets/brand/README.md) has the files and the decisions behind them. In the app the wordmark is on the pairing screens and in the open menu (where it fades in over the mark: both share one coordinate system, so only "omi" appears); the mark alone is in the closed menu bar and the profile picker. Never next to a typed "Yomi".
 
 ## Hosting and releases
 
