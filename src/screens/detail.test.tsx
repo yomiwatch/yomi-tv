@@ -132,7 +132,7 @@ function mount(
 
 const wide = (c: HTMLElement) => c.querySelector(".block--wide")?.getAttribute("data-key");
 const buttons = (c: HTMLElement) =>
-  Array.from(c.querySelectorAll(".detail__hero button:not(.btn--round)")).map((b) => b.textContent?.trim());
+  Array.from(c.querySelectorAll(".detail__hero button:not(.btn--icon)")).map((b) => b.textContent?.trim());
 const focusedButton = (c: HTMLElement) => c.querySelector(".detail__hero .btn--focused")?.textContent?.trim();
 
 describe("Detail · movie", () => {
@@ -612,7 +612,7 @@ describe("Detail · errors", () => {
 
 const menuOpen = (c: HTMLElement) => c.querySelector(".menu")!.classList.contains("menu--open");
 const focusedMenu = (c: HTMLElement) => c.querySelector(".menu__item--focused");
-const heart = (c: HTMLElement) => c.querySelector<HTMLButtonElement>(".detail__hero button.btn--round")!;
+const heart = (c: HTMLElement) => c.querySelector<HTMLButtonElement>(".detail__hero button.btn--icon")!;
 const heartOn = (c: HTMLElement) => heart(c).querySelector(".detail__heart--on") !== null;
 /** Opens the menu from the hero and moves to `label` (from the top: the menu remembers its place). */
 function menuTo(c: HTMLElement, label: string): void {

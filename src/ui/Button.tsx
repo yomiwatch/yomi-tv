@@ -6,8 +6,8 @@ export interface ButtonProps {
   /** Focus id of the button's leaf. */
   id: string;
   index: number;
-  /** Round icon button (72 px); give it a `label`. */
-  round?: boolean;
+  /** Icon button: square, as tall as a text button; give it a `label`. */
+  icon?: boolean;
   /** Accessible name, for a button without text. */
   label?: string;
   onOk?: () => void;
@@ -31,7 +31,7 @@ function ButtonView(props: ButtonProps): JSX.Element {
       type="button"
       tabIndex={-1}
       class="btn"
-      classList={{ "btn--focused": focused(), "btn--round": !!props.round }}
+      classList={{ "btn--focused": focused(), "btn--icon": !!props.icon }}
       aria-label={props.label}
       onClick={() => props.onOk?.()}
     >
