@@ -11,11 +11,11 @@ import { platform, type Key } from "../platform";
 import { createHlsEngine } from "@yomiwatch/sdk/player/hlsAdapter";
 import { createPlayback, type Playback, type PlaybackApi } from "@yomiwatch/sdk/player/session";
 import { seekStep } from "@yomiwatch/sdk/player/timeline";
-import { rememberTracks } from "@yomiwatch/sdk/player/tracks";
 import { AudioPanel, audioOptionId, AUDIO_PANEL } from "../player/ui/AudioPanel";
 import { Controls } from "../player/ui/Controls";
 import { playerTitle } from "../player/ui/format";
 import { NextEpisode, NEXT_ID } from "../player/ui/NextEpisode";
+import { trackChoice } from "../player/trackChoice";
 import { SettingsPanel, SUBTITLE_SIZES, type SubtitleSize } from "../player/ui/SettingsPanel";
 import "../player/ui/player.css";
 import { useApp } from "../state/app";
@@ -254,11 +254,10 @@ export function Player(props: PlayerProps): JSX.Element {
     if (audio === currentAudio() && sub === currentSub()) return;
     setPending({ audio, sub });
     void playback.changeTracks(audio, sub);
-    const d = detail();
-    rememberTracks(profileId, {
-      audioLang: d?.audio?.find((a) => a.index === audio)?.language,
-      subtitleLang: sub === null ? "off" : d?.subtitles?.find((s) => s.index === sub)?.language,
-    });
+    // The server remembers the choice per title as languages; an untagged subtitle is not stored
+    // (the switch above still happens). Best effort: playback goes on.
+    const choice = trackChoice(detail(), audio, sub);
+    if (choice) tv.trackChoice(itemId, choice).catch(() => toast.show([t("player.trackChoiceFailed")]));
   }
 
   // ---- panels ----

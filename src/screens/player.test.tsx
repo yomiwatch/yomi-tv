@@ -84,8 +84,9 @@ function fakePlayback(init: PlaybackState = { kind: "playing" }, dec: Decision |
 
 function fakeApp(detail: Detail = episode) {
   const item = vi.fn(async (_id: number) => detail);
+  const trackChoice = vi.fn(async (_id: number, _c: { audioLanguage: string; subtitleLanguage: string }) => {});
   const app = {
-    api: () => ({ item, absolute: (p: string) => `http://srv${p}` }),
+    api: () => ({ item, trackChoice, absolute: (p: string) => `http://srv${p}` }),
     profile: () => ({ id: 1, name: "Jesse", color: "amber", hasPin: false }),
     back: vi.fn(),
     go: vi.fn<(s: Screen) => void>(),
@@ -94,7 +95,7 @@ function fakeApp(detail: Detail = episode) {
     invalidate: vi.fn(),
     markStale: vi.fn(),
   } as unknown as AppState;
-  return { app, item };
+  return { app, item, trackChoice };
 }
 
 let focusTree: ReturnType<typeof useFocusTree> | null = null;
@@ -327,8 +328,8 @@ describe("Player", () => {
     expect(playback.seekTo).toHaveBeenCalledWith(0);
   });
 
-  it("Audio & subtitles: choosing the second audio track restarts with it and remembers the languages", async () => {
-    const { playback } = await mount();
+  it("Audio & subtitles: choosing the second audio track restarts with it and saves the languages on the server", async () => {
+    const { playback, trackChoice } = await mount();
     press("ArrowRight");
     expect(focused()).toBe("player/audio");
     press("Enter");
@@ -339,12 +340,13 @@ describe("Player", () => {
     press("ArrowDown");
     press("Enter");
     expect(playback.changeTracks).toHaveBeenCalledWith(2, 3);
-    expect(JSON.parse(localStorage.getItem("yomi.tracks.1")!)).toEqual({ audioLang: "nld", subtitleLang: "nld" });
+    expect(trackChoice).toHaveBeenCalledWith(7, { audioLanguage: "nld", subtitleLanguage: "nld" });
+    expect(localStorage.getItem("yomi.tracks.1")).toBeNull();
     expect(screen.getByText("AUDIO")).toBeTruthy(); // stays open
   });
 
-  it("Audio & subtitles: Off turns subtitles off and is remembered as off", async () => {
-    const { playback } = await mount();
+  it("Audio & subtitles: Off turns subtitles off and saves an empty subtitle language", async () => {
+    const { playback, trackChoice } = await mount();
     press("ArrowRight");
     press("Enter");
     await tick(0);
@@ -352,7 +354,56 @@ describe("Player", () => {
     press("ArrowDown"); // Off
     press("Enter");
     expect(playback.changeTracks).toHaveBeenCalledWith(1, null);
-    expect(JSON.parse(localStorage.getItem("yomi.tracks.1")!)).toEqual({ audioLang: "eng", subtitleLang: "off" });
+    expect(trackChoice).toHaveBeenCalledWith(7, { audioLanguage: "eng", subtitleLanguage: "" });
+  });
+
+  it("Audio & subtitles: an untagged subtitle switches but is not saved; untagged audio is saved as Original", async () => {
+    const detail = {
+      ...episode,
+      audio: [episode.audio![0], { ...episode.audio![1], language: "MUL" }],
+      subtitles: [{ ...episode.subtitles![0], language: "und" }],
+    };
+    const m = await mount({ detail });
+    press("ArrowRight");
+    press("Enter");
+    await tick(0);
+    press("ArrowDown"); // a2
+    press("ArrowDown"); // Off
+    press("Enter");
+    expect(m.trackChoice).toHaveBeenCalledTimes(1);
+    press("ArrowDown"); // s3 (und)
+    press("Enter");
+    expect(m.playback.changeTracks).toHaveBeenLastCalledWith(1, 3);
+    expect(m.trackChoice).toHaveBeenCalledTimes(1);
+    press("ArrowUp"); // Off
+    press("Enter");
+    press("ArrowUp"); // a2 (mul)
+    press("Enter");
+    expect(m.playback.changeTracks).toHaveBeenLastCalledWith(2, null);
+    expect(m.trackChoice).toHaveBeenLastCalledWith(7, { audioLanguage: "", subtitleLanguage: "" });
+  });
+
+  it("saves the choice against the item being played (the server maps an episode to its series)", async () => {
+    const m = await mount({ detail: movie });
+    press("ArrowRight");
+    press("Enter");
+    await tick(0);
+    press("ArrowDown");
+    press("Enter");
+    expect(m.trackChoice.mock.calls[0][0]).toBe(9);
+  });
+
+  it("shows a short notice when saving the choice fails, and playback is unaffected", async () => {
+    const m = await mount();
+    m.trackChoice.mockRejectedValueOnce(new Error("down"));
+    press("ArrowRight");
+    press("Enter");
+    await tick(0);
+    press("ArrowDown");
+    press("Enter");
+    await tick(0);
+    expect(m.playback.changeTracks).toHaveBeenCalledWith(2, 3);
+    expect(screen.getByText(t("player.trackChoiceFailed"))).toBeTruthy();
   });
 
   it("Back closes a panel first, then stops before going back", async () => {
