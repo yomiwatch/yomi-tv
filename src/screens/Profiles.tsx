@@ -102,17 +102,6 @@ export function Profiles(): JSX.Element {
           </p>
         )}
       </Show>
-      <div class="profiles__foot">
-        <div class="profiles__server">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A3A8B3" stroke-width="2" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="7" rx="1.5" />
-            <rect x="3" y="13" width="18" height="7" rx="1.5" />
-            <path d="M7 7.5h.01M7 16.5h.01" />
-          </svg>
-          <span>{t("profiles.connected", { server: app.server()?.name ?? "" })}</span>
-        </div>
-        <div class="profiles__tmdb">{t("tmdb.attribution")}</div>
-      </div>
     </div>
   );
 }

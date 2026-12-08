@@ -70,14 +70,14 @@ describe("Profiles", () => {
     expect(screen.queryByText("Yomi")).toBeNull();
   });
 
-  it("shows the profiles, the server line and the TMDB line, no Add tile", async () => {
+  it("shows the profiles, no Add tile, no server line, no TMDB line", async () => {
     const { app } = fakeApp();
     mount(() => <Profiles />, app);
     await flush();
     for (const n of ["Jesse", "Sanne", "Daan"]) expect(screen.getByText(n)).toBeTruthy();
     expect(screen.queryByText(/add/i)).toBeNull();
-    expect(screen.getByText(t("profiles.connected", { server: "Living room" }))).toBeTruthy();
-    expect(screen.getByText(t("tmdb.attribution"))).toBeTruthy();
+    expect(screen.queryByText(/Living room/)).toBeNull();
+    expect(screen.queryByText(/TMDB/)).toBeNull();
   });
 
   it("OK on a profile without PIN selects it and goes home", async () => {
