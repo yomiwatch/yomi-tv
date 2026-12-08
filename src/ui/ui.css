@@ -74,11 +74,34 @@
   flex-direction: column;
   gap: 10px;
 }
+/*
+ * The mark, and over it the wordmark, which fades in while the menu is open. Both SVGs share one coordinate
+ * system (yomi-mark viewBox 15.5 7.5 69 74, yomi-logo 13.13 0.13 236.24 83.74), so at the mark's scale
+ * (56 px for 74 units) the wordmark's Y lies exactly on the mark and only "omi" appears. The mark (69 × 74
+ * units) is centred in its 56 px square, so its Y starts 1.89 px in; the wordmark's offsets count from there.
+ * Once the wordmark is fully in, the mark hides, so the two Y's are never drawn on top of each other at rest;
+ * on close the mark is back at once, before the wordmark fades out.
+ */
 .menu__app {
+  position: relative;
   width: 56px;
   height: 56px;
   margin-left: 12px;
   flex: 0 0 auto;
+}
+.menu__wordmark {
+  position: absolute;
+  left: 0.1px; /* (56 - 69 × 56/74) / 2 + (13.13 - 15.5) × 56/74 */
+  top: -5.58px; /* (0.13 - 7.5) × 56/74 */
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+}
+.menu--open .menu__wordmark {
+  opacity: 1;
+}
+.menu--open .menu__app > img {
+  opacity: 0;
+  transition: opacity 0s var(--dur);
 }
 .menu__item {
   display: flex;
@@ -102,9 +125,19 @@
 .menu__item--active svg {
   stroke: var(--amber);
 }
+/* Focus is a white fill with dark text and icon, as in the design (Main.dc.html, menu open); no ring. */
 .menu__item--focused {
-  outline: 5px solid #fff;
-  outline-offset: 5px;
+  background: #fff;
+  color: #0b0d10;
+}
+.menu__item--focused svg {
+  stroke: #0b0d10;
+}
+.menu__item--focused .menu__profile-name {
+  color: #0b0d10;
+}
+.menu__item--focused .menu__profile-sub {
+  color: #4b5563;
 }
 .menu__profile {
   gap: 20px;
