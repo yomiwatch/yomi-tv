@@ -16,14 +16,12 @@
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  outline: 4px solid transparent;
-  outline-offset: 4px;
+  outline: none;
 }
 
 .kbd__key--focused {
   background: #fff;
   color: var(--bg);
-  outline-color: #fff;
 }
 
 .kbd__key--focused svg {
