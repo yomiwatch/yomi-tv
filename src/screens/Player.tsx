@@ -15,6 +15,7 @@ import { AudioPanel, audioOptionId, AUDIO_PANEL } from "../player/ui/AudioPanel"
 import { Controls } from "../player/ui/Controls";
 import { playerTitle } from "../player/ui/format";
 import { NextEpisode, NEXT_ID } from "../player/ui/NextEpisode";
+import { trackChoice } from "../player/trackChoice";
 import { SettingsPanel, SUBTITLE_SIZES, type SubtitleSize } from "../player/ui/SettingsPanel";
 import "../player/ui/player.css";
 import { useApp } from "../state/app";
@@ -253,12 +254,10 @@ export function Player(props: PlayerProps): JSX.Element {
     if (audio === currentAudio() && sub === currentSub()) return;
     setPending({ audio, sub });
     void playback.changeTracks(audio, sub);
-    const d = detail();
-    // The server remembers the choice per title as languages ("" = untagged or off). Best effort: playback goes on.
-    tv.trackChoice(itemId, {
-      audioLanguage: d?.audio?.find((a) => a.index === audio)?.language ?? "",
-      subtitleLanguage: sub === null ? "" : (d?.subtitles?.find((x) => x.index === sub)?.language ?? ""),
-    }).catch(() => toast.show([t("player.trackChoiceFailed")]));
+    // The server remembers the choice per title as languages; an untagged subtitle is not stored
+    // (the switch above still happens). Best effort: playback goes on.
+    const choice = trackChoice(detail(), audio, sub);
+    if (choice) tv.trackChoice(itemId, choice).catch(() => toast.show([t("player.trackChoiceFailed")]));
   }
 
   // ---- panels ----

@@ -357,6 +357,32 @@ describe("Player", () => {
     expect(trackChoice).toHaveBeenCalledWith(7, { audioLanguage: "eng", subtitleLanguage: "" });
   });
 
+  it("Audio & subtitles: an untagged subtitle switches but is not saved; untagged audio is saved as Original", async () => {
+    const detail = {
+      ...episode,
+      audio: [episode.audio![0], { ...episode.audio![1], language: "MUL" }],
+      subtitles: [{ ...episode.subtitles![0], language: "und" }],
+    };
+    const m = await mount({ detail });
+    press("ArrowRight");
+    press("Enter");
+    await tick(0);
+    press("ArrowDown"); // a2
+    press("ArrowDown"); // Off
+    press("Enter");
+    expect(m.trackChoice).toHaveBeenCalledTimes(1);
+    press("ArrowDown"); // s3 (und)
+    press("Enter");
+    expect(m.playback.changeTracks).toHaveBeenLastCalledWith(1, 3);
+    expect(m.trackChoice).toHaveBeenCalledTimes(1);
+    press("ArrowUp"); // Off
+    press("Enter");
+    press("ArrowUp"); // a2 (mul)
+    press("Enter");
+    expect(m.playback.changeTracks).toHaveBeenLastCalledWith(2, null);
+    expect(m.trackChoice).toHaveBeenLastCalledWith(7, { audioLanguage: "", subtitleLanguage: "" });
+  });
+
   it("saves the choice against the item being played (the server maps an episode to its series)", async () => {
     const m = await mount({ detail: movie });
     press("ArrowRight");
