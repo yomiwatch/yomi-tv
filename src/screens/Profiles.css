@@ -77,26 +77,6 @@
 .profile--focused .profile__name {
   color: #fff;
 }
-.profiles__foot {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 72px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  color: var(--text-3);
-}
-.profiles__server {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  font-size: 22px;
-}
-.profiles__tmdb {
-  font-size: 18px;
-}
 .profiles__notice {
   position: absolute;
   left: 0;
