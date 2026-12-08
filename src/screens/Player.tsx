@@ -11,7 +11,6 @@ import { platform, type Key } from "../platform";
 import { createHlsEngine } from "@yomiwatch/sdk/player/hlsAdapter";
 import { createPlayback, type Playback, type PlaybackApi } from "@yomiwatch/sdk/player/session";
 import { seekStep } from "@yomiwatch/sdk/player/timeline";
-import { rememberTracks } from "@yomiwatch/sdk/player/tracks";
 import { AudioPanel, audioOptionId, AUDIO_PANEL } from "../player/ui/AudioPanel";
 import { Controls } from "../player/ui/Controls";
 import { playerTitle } from "../player/ui/format";
@@ -255,10 +254,11 @@ export function Player(props: PlayerProps): JSX.Element {
     setPending({ audio, sub });
     void playback.changeTracks(audio, sub);
     const d = detail();
-    rememberTracks(profileId, {
-      audioLang: d?.audio?.find((a) => a.index === audio)?.language,
-      subtitleLang: sub === null ? "off" : d?.subtitles?.find((s) => s.index === sub)?.language,
-    });
+    // The server remembers the choice per title as languages ("" = untagged or off). Best effort: playback goes on.
+    tv.trackChoice(itemId, {
+      audioLanguage: d?.audio?.find((a) => a.index === audio)?.language ?? "",
+      subtitleLanguage: sub === null ? "" : (d?.subtitles?.find((x) => x.index === sub)?.language ?? ""),
+    }).catch(() => toast.show([t("player.trackChoiceFailed")]));
   }
 
   // ---- panels ----
