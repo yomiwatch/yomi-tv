@@ -190,21 +190,6 @@ export function Pairing(props: PairingProps): JSX.Element {
           </div>
         </FocusNode>
       </div>
-
-      <div
-        style={{
-          position: "absolute",
-          right: "162px",
-          bottom: "104px",
-          width: "560px",
-          "font-size": "22px",
-          "line-height": 1.5,
-          color: "#A3A8B3",
-          "text-align": "right",
-        }}
-      >
-        {t("pairing.installHint")}
-      </div>
     </div>
   );
 }
