@@ -21,9 +21,7 @@
   color: var(--bg);
 }
 
-.btn--round {
-  width: 72px;
-  height: 72px;
-  padding: 0;
-  border-radius: 50%;
+/* An icon (32 px) instead of text: as tall as a text button (26 px × 1.2 + 2 × 18 = 67.2 px), square, same corners. */
+.btn--icon {
+  padding: 17.6px;
 }

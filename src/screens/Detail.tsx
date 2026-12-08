@@ -731,7 +731,7 @@ function Hero(props: {
         <Button
           id={FAVORITE}
           index={props.buttons.length}
-          round
+          icon
           label={t(props.favorite ? "detail.favoriteRemove" : "detail.favoriteAdd")}
           onOk={props.onFavorite}
         >
