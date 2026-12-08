@@ -17,12 +17,14 @@ export interface ManualAddressProps {
 }
 
 const DELETE = "⌫";
+const LEFT = "←";
+const RIGHT = "→";
 const LAYOUT: string[][] = [
+  "1234567890".split(""),
   "abcdefghij".split(""),
   "klmnopqrst".split(""),
-  "uvwxyz0123".split(""),
-  "456789./:-".split(""),
-  ["https://", ".nl", ".com", DELETE],
+  "uvwxyz./:-".split(""),
+  ["https://", ".nl", ".com", LEFT, RIGHT, DELETE],
 ];
 const SPANS = { "https://": 2, [DELETE]: 2 };
 const FONT_SIZES = { "https://": 22, ".nl": 22, ".com": 22 };
@@ -51,6 +53,8 @@ export function ManualAddress(props: ManualAddressProps): JSX.Element {
   const app = useApp();
   const tree = useFocusTree();
   const [address, setAddress] = createSignal("");
+  /** Where typing goes: the number of characters before the cursor. */
+  const [cursor, setCursor] = createSignal(0);
   const [state, setState] = createSignal<LocalState>({ kind: "idle" });
   /** The address that was sent to the flow (the field may be edited afterwards). */
   const [target, setTarget] = createSignal("");
@@ -68,7 +72,7 @@ export function ManualAddress(props: ManualAddressProps): JSX.Element {
     onState: setState,
   });
 
-  onMount(() => tree.focus("manual/kbd/0/0"));
+  onMount(() => tree.focus("manual/kbd/1/0")); // "a": an address starts with letters
   onCleanup(() => flow.stop());
   onCleanup(
     onKey((k) => {
@@ -88,8 +92,32 @@ export function ManualAddress(props: ManualAddressProps): JSX.Element {
     if (state().kind === "connecting") return;
     setInvalid(false);
     setStale(true);
-    setAddress((a) => (k === DELETE ? a.slice(0, -1) : a + k));
+    const a = address();
+    const c = cursor();
+    if (k === LEFT) setCursor(Math.max(0, c - 1));
+    else if (k === RIGHT) setCursor(Math.min(a.length, c + 1));
+    else if (k === DELETE) {
+      if (c === 0) return;
+      setAddress(a.slice(0, c - 1) + a.slice(c));
+      setCursor(c - 1);
+    } else {
+      setAddress(a.slice(0, c) + k + a.slice(c));
+      setCursor(c + k.length);
+    }
   };
+
+  // A long address scrolls in the field so the cursor stays in view.
+  let scroller: HTMLDivElement | undefined;
+  let caret: HTMLSpanElement | undefined;
+  createEffect(() => {
+    address();
+    cursor();
+    if (!scroller || !caret) return;
+    const margin = 48;
+    const x = caret.offsetLeft;
+    if (x - scroller.scrollLeft > scroller.clientWidth - margin) scroller.scrollLeft = x - scroller.clientWidth + margin;
+    else if (x - scroller.scrollLeft < margin) scroller.scrollLeft = Math.max(0, x - margin);
+  });
   const connect = () => {
     if (state().kind === "waiting") return;
     const url = validateAddress(address(), import.meta.env.DEV);
@@ -163,20 +191,32 @@ export function ManualAddress(props: ManualAddressProps): JSX.Element {
                 gap: "4px",
               }}
             >
-              <span
-                data-testid="manual-address"
-                style={{
-                  "font-size": "36px",
-                  "font-weight": 600,
-                  color: "#FFFFFF",
-                  "font-family": "ui-monospace, Menlo, monospace",
-                  "white-space": "nowrap",
-                  overflow: "hidden",
-                }}
+              <div
+                ref={scroller}
+                style={{ position: "relative", flex: "1 1 auto", "min-width": "0", overflow: "hidden", display: "flex", "align-items": "center" }}
               >
-                {address()}
-              </span>
-              <span style={{ width: "3px", height: "44px", background: "#F2B544", flex: "0 0 auto" }} />
+                <span
+                  data-testid="manual-address"
+                  style={{
+                    display: "flex",
+                    "align-items": "center",
+                    "font-size": "36px",
+                    "font-weight": 600,
+                    color: "#FFFFFF",
+                    "font-family": "ui-monospace, Menlo, monospace",
+                    "white-space": "pre",
+                    "padding-left": "2px", // the cursor at the start is not clipped
+                    "padding-right": "48px", // room for the cursor at the end of a long address
+                  }}
+                >
+                  <span>{address().slice(0, cursor())}</span>
+                  {/* Zero width in the text, so the letters stay put when the cursor moves. */}
+                  <span ref={caret} style={{ position: "relative", width: "0", height: "44px", flex: "0 0 auto" }}>
+                    <span style={{ position: "absolute", top: "0", left: "-1.5px", width: "3px", height: "44px", background: "#F2B544" }} />
+                  </span>
+                  <span>{address().slice(cursor())}</span>
+                </span>
+              </div>
             </div>
           }
         >
@@ -234,43 +274,18 @@ export function ManualAddress(props: ManualAddressProps): JSX.Element {
               layout={LAYOUT}
               spans={SPANS}
               fontSizes={FONT_SIZES}
-              names={{ [DELETE]: t("manual.deleteLast") }}
-              labels={{ [DELETE]: <DeleteIcon /> }}
+              names={{ [LEFT]: t("manual.cursorLeft"), [RIGHT]: t("manual.cursorRight"), [DELETE]: t("manual.deleteLast") }}
+              labels={{ [LEFT]: <ArrowIcon dir="left" />, [RIGHT]: <ArrowIcon dir="right" />, [DELETE]: <DeleteIcon /> }}
               onKey={onChar}
             />
           </div>
         </Show>
 
-        <Show when={!waiting()}>
-          <div
-            style={{
-              position: "absolute",
-              top: "550px",
-              left: "1060px",
-              right: "96px",
-              background: "#15181E",
-              "border-radius": "16px",
-              padding: "32px",
-              display: "flex",
-              "flex-direction": "column",
-              gap: "16px",
-              "font-size": "22px",
-              "line-height": 1.5,
-              color: "#C9CDD5",
-            }}
-          >
-            <div style={{ "font-size": "20px", "font-weight": 700, "letter-spacing": "0.08em", color: "#A3A8B3", "text-transform": "uppercase" }}>
-              {t("manual.notesTitle")}
-            </div>
-            <div>{t("manual.note1")}</div>
-            <div>{t("manual.note2")}</div>
-            <div>{t("manual.note3")}</div>
-          </div>
-        </Show>
-
-        <div style={{ position: "absolute", left: "1060px", bottom: "120px" }}>
-          <FocusNode id="manual/actions" kind="row" index={1}>
-            <div style={{ display: "flex", gap: "20px", "white-space": "nowrap" }}>
+        {/* Next to the keyboard, level with its top row (keyboard: 10 keys of 72 + 9 gaps of 10 = 810 px);
+            under the status line while the code is shown. */}
+        <div style={waiting() ? { position: "absolute", top: "620px", left: "162px" } : { position: "absolute", top: "550px", left: "1012px" }}>
+          <FocusNode id="manual/actions" kind="column" index={1}>
+            <div style={{ display: "flex", "flex-direction": "column", "align-items": "stretch", gap: "16px", "white-space": "nowrap" }}>
               <Show when={!waiting()}>
                 <Button id="manual/connect" index={0} onOk={connect}>
                   {t("manual.connect")}
@@ -292,6 +307,14 @@ function ErrorIcon(): JSX.Element {
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={ERROR} stroke-width="2.2" aria-hidden="true" style={{ "flex-shrink": 0 }}>
       <circle cx="12" cy="12" r="9" />
       <path d="M12 7v6M12 16.5v.5" />
+    </svg>
+  );
+}
+
+function ArrowIcon(props: { dir: "left" | "right" }): JSX.Element {
+  return (
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#E5E7EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d={props.dir === "left" ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"} />
     </svg>
   );
 }

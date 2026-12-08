@@ -65,6 +65,24 @@ describe("ManualAddress", () => {
     expect(field()).toBe("https://mx.co.nl");
   });
 
+  it("moves the cursor with the arrow keys: typing and delete work at the cursor", () => {
+    mount();
+    press("m", "x", ".nl");
+    press("←", "←", "←"); // m x | . n l
+    press("y");
+    expect(field()).toBe("mxy.nl");
+    press("⌫", "⌫");
+    expect(field()).toBe("m.nl");
+    press("⌫", "⌫"); // at the start: nothing more to delete
+    expect(field()).toBe(".nl");
+    press("←"); // stays at the start
+    press("a");
+    expect(field()).toBe("a.nl");
+    press("→", "→", "→", "→"); // stops at the end
+    press("x");
+    expect(field()).toBe("a.nlx");
+  });
+
   it("shows a red message for an invalid address and does not connect", () => {
     const { makeTvApi } = mount();
     press("m", "x");
