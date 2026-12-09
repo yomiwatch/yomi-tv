@@ -3,9 +3,9 @@
 // next-episode card hide it.
 import type { Item, Profile } from "@yomiwatch/sdk/api/types";
 
-/** The profile's "hide spoilers" setting (the server sends it; newer than the SDK's Profile type). */
+/** The profile's "hide spoilers" setting; absent (an older server) means off. */
 export function hidesSpoilers(p: Profile | null | undefined): boolean {
-  return (p as (Profile & { hideSpoilers?: boolean }) | null | undefined)?.hideSpoilers === true;
+  return p?.hideSpoilers === true;
 }
 
 /** With the setting on: an episode not watched and not started keeps its still to itself. */
