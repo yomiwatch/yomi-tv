@@ -4,6 +4,8 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-09
+
 ### New Features
 
 - **Mark as watched.** On a movie or series page the check button next to the heart marks it watched or not watched. Hold OK on an episode for a menu that marks that episode or its whole season.
