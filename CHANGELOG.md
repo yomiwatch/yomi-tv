@@ -1,6 +1,75 @@
 # Changelog
 
-What changed in each release of the Yomi TV app, for the people who watch Yomi on their TV. New
-entries go under [Unreleased]; a release moves them under its version (`docs/operations.md`).
+What changed in each release of the Yomi TV app, for the people who watch Yomi on their TV. New entries go under [Unreleased]; a release moves them under its version (`docs/operations.md`).
 
 ## [Unreleased]
+
+### Changes & Improvements
+
+#### Look and navigation
+
+- **Focused keys and menu items turn white.** Like the buttons, the key you are on in the on-screen keyboard (also on Search) and the item you are on in the menu, your profile too, turn white with dark text instead of getting a white ring.
+- **The open menu shows the Yomi wordmark.** When you open the menu, the full "Yomi" name fades in next to the logo.
+- **The favorite heart is a square button.** On a movie or series page the heart has the same height and corners as the other buttons, instead of being round.
+
+#### Pairing and profiles
+
+- **Easier to type the server address.** The keyboard for entering an address by hand starts with a row of digits and has cursor keys, so you can fix a typo in the middle; Connect and Back sit next to the keyboard. The "What to look out for" notes and the install hint are gone.
+- **A cleaner Who's watching screen.** The "Connected to …" line and the TMDB line at the bottom are gone.
+
+## [0.5.0] - 2026-12-08
+
+### New Features
+
+- **Your audio and subtitle choices are remembered per title.** The audio track and subtitles you pick are saved on your server, so a movie or series plays with them again next time. Audio without a language is remembered as Original; picking a subtitle without a language does not turn subtitles off for the whole title.
+
+## [0.4.1] - 2026-12-05
+
+### Changes & Improvements
+
+- **Focused buttons turn white.** The button you are on turns white with dark text instead of getting a white ring; the play icon and the heart stay visible either way.
+
+## [0.4.0] - 2026-12-03
+
+### Changes & Improvements
+
+- **A finer Yomi logo.** The fold in the logo's Y is shaded so the right arm clearly tucks under the top ribbon.
+
+## [0.3.0] - 2026-12-02
+
+### Changes & Improvements
+
+- **Open source under MPL-2.0.** The Yomi TV app is licensed under the Mozilla Public License 2.0, like the shared core it uses.
+
+## [0.2.0] - 2026-12-02
+
+No changes in the app: the same build as 0.1.0.
+
+## [0.1.0] - 2026-12-02
+
+The first release of the Yomi TV app: watch your Yomi library on a TV that runs web apps (Titan OS first, with a Samsung Tizen package), served at `https://tv-app.yomi.watch`.
+
+### New Features
+
+#### Pairing and profiles
+
+- **Pair with a code or a QR code.** The TV shows a code and a QR code to pair it with your server through Yomi Connect; each code is bound to this TV, so someone who only sees it on screen cannot use it first. You can also type the server address by hand.
+- **Finds your server at home and away.** The TV tries your server's local address first and falls back to its public address.
+- **Profiles with a PIN.** Pick who's watching on the Who's watching screen and enter the PIN when a profile has one. A TV locked to a profile goes straight to it and cannot switch.
+
+#### Browsing
+
+- **Home, Movies, Series, Favorites and Search.** Home shows your rows; Movies and Series are poster grids that load as you scroll; Favorites lists what you saved; Search uses an on-screen keyboard. The menu remembers where you were in each section.
+- **Movie and series pages.** Details, seasons and episodes, a heart to add a favorite, and More to read the full synopsis when it does not fit.
+
+#### Playback
+
+- **A player for the remote.** Choose audio, subtitles and quality, seek with the timeline or the FF and RW keys, and Stop to leave. Playback starts where you asked, even when the stream starts at an earlier point.
+- **Quality that fits your connection.** The app measures the stream's speed, steps down after a long stall and says when the quality is matched to your connection.
+- **Keeps going.** Playback restarts by itself after a stall, pauses when the app goes to the background and resumes when it comes back, and retries when the network is back.
+
+#### On the TV
+
+- **Fits any screen** and **asks before exiting** with Back from the main screen.
+- **English and Dutch.**
+- **Update notice.** The app says so when your server is too old for it.
