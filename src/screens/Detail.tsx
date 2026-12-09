@@ -440,25 +440,32 @@ function DetailView(props: {
     if (marking) return;
     marking = true;
     try {
-      await api.setWatched(id, on);
-    } catch (e) {
+      try {
+        await api.setWatched(id, on);
+      } catch (e) {
+        if (!alive) return;
+        if (isUnauthorized(e)) app.handleError(e, props.retry);
+        else toast.show([e instanceof ApiError ? errorText(e.code) : t("errors.network")]);
+        return;
+      }
+      app.markStale();
+      app.invalidate("home");
       if (!alive) return;
-      if (isUnauthorized(e)) app.handleError(e, props.retry);
-      else toast.show([e instanceof ApiError ? errorText(e.code) : t("errors.network")]);
-      return;
+      toast.show([t(on ? "detail.marked.watched" : "detail.marked.unwatched", { name })]);
+      // Until the page shows the new state, a second change would go by the old one: hold them off till then.
+      await Promise.all([
+        api.item(item.id).then((d) => {
+          if (!alive) return;
+          // New play buttons replace the old ones: keep focus on the same button (or wherever it was).
+          const cur = tree.current();
+          setPage(d);
+          if (cur !== null && tree.current() !== cur) tree.focus(cur);
+        }),
+        ...reload.map((m) => m.reload?.()),
+      ]).catch((e: unknown) => console.warn("detail: refresh after marking failed", e));
     } finally {
       marking = false;
     }
-    app.markStale();
-    app.invalidate("home");
-    if (!alive) return;
-    toast.show([t(on ? "detail.marked.watched" : "detail.marked.unwatched", { name })]);
-    await Promise.all([
-      api.item(item.id).then((d) => {
-        if (alive) setPage(d);
-      }),
-      ...reload.map((m) => m.reload?.()),
-    ]).catch((e: unknown) => console.warn("detail: refresh after marking failed", e));
   }
   const loadedRows = () => models.filter((m) => m.reload && m.items() !== null);
 

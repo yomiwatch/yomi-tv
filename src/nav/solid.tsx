@@ -70,10 +70,11 @@ export function FocusRoot(props: { children?: JSX.Element }): JSX.Element {
       if (k === "up" || k === "down" || k === "left" || k === "right") tree.move(k);
       else if (k === "ok") {
         if (press) return; // a repeat while held
-        if (!tree.hasLongOk() || e.repeat) {
-          if (!e.repeat) tree.ok();
+        if (!tree.hasLongOk()) {
+          tree.ok(); // repeats too: a held OK keeps acting (the keyboard's delete key)
           return;
         }
+        if (e.repeat) return; // a hold that began on another leaf
         const p = {
           leaf: tree.current(),
           used: false,

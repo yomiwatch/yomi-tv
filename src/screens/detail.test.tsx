@@ -1040,4 +1040,43 @@ describe("Detail · mark as watched", () => {
     expect(wide(container)).toBe("304");
     expect(container.querySelector(".detail--rows")).not.toBeNull();
   });
+
+  it("focus on the play button survives the hero refresh after a change", async () => {
+    const { container, api } = mount(1, { 1: base(1, { durationS: 2040, progress: movieProgress }) });
+    await flush();
+    let answer!: () => void;
+    const original = api.item.getMockImplementation()!;
+    api.item.mockImplementationOnce((id: number) => new Promise((r) => (answer = () => r(original(id)))));
+    press("ArrowRight");
+    press("ArrowRight");
+    press("Enter");
+    await flush();
+    press("ArrowLeft");
+    press("ArrowLeft");
+    expect(focusedButton(container)).toBe("Continue watching");
+    answer();
+    await settle();
+    expect(buttons(container)).toEqual(["Play"]);
+    expect(focusedButton(container)).toBe("Play");
+  });
+
+  it("OK on the check button again before the page has refreshed does nothing (no second mark the same way)", async () => {
+    const { api } = mount(1, { 1: base(1, { progress: movieProgress }) });
+    await flush();
+    let answer!: () => void;
+    const original = api.item.getMockImplementation()!;
+    api.item.mockImplementationOnce((id: number) => new Promise((r) => (answer = () => r(original(id)))));
+    press("ArrowRight");
+    press("ArrowRight");
+    press("Enter");
+    await flush(); // the PUT is answered, the page refresh is not
+    press("Enter");
+    await flush();
+    expect(api.setWatched.mock.calls).toEqual([[1, true]]);
+    answer();
+    await settle();
+    press("Enter");
+    await settle();
+    expect(api.setWatched.mock.calls).toEqual([[1, true], [1, false]]);
+  });
 });

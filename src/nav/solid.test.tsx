@@ -207,4 +207,28 @@ describe("long press OK", () => {
     expect(long).not.toHaveBeenCalled();
     expect(bOk).not.toHaveBeenCalled();
   });
+
+  it("held OK on a leaf without onLongOk keeps repeating, as before", async () => {
+    const bOk = vi.fn();
+    mountRow({ aOk: vi.fn(), aLong: vi.fn(), bOk });
+    await Promise.resolve();
+    press("ArrowRight");
+    down();
+    down(true);
+    down(true);
+    expect(bOk).toHaveBeenCalledTimes(3);
+  });
+
+  it("repeats of a hold that began elsewhere do nothing on a leaf with onLongOk", async () => {
+    vi.useFakeTimers();
+    const ok = vi.fn();
+    const long = vi.fn();
+    mountRow({ aOk: ok, aLong: long });
+    await Promise.resolve();
+    down(true);
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    up();
+    expect(ok).not.toHaveBeenCalled();
+    expect(long).not.toHaveBeenCalled();
+  });
 });
