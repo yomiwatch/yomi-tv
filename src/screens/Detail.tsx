@@ -30,6 +30,7 @@ import { createToast, Toast } from "../ui/Toast";
 import { Backdrop } from "../ui/Backdrop";
 import { backdropPath, displayTitle, minutesLeft, resumeAt } from "@yomiwatch/sdk/api/items";
 import { episodeTitle, toBlock } from "./blockData";
+import { hidesSpoilers, safeStillPath } from "./spoilers";
 import "./Detail.css";
 
 const HOME_TTL_MS = 60000; // same cache entry as the Home screen
@@ -100,7 +101,7 @@ function durationText(durationS: number): string {
 }
 
 /** Episode block: still as backdrop, number, watched check, progress, `S1 · E4 · …` line. */
-export function episodeBlock(ep: Item, api: Pick<TvApi, "absolute">): BlockData {
+export function episodeBlock(ep: Item, api: Pick<TvApi, "absolute">, hide = false): BlockData {
   const se = { season: ep.season ?? "", episode: ep.episode ?? "" };
   const p = ep.progress;
   const durationS = (ep as DetailData).durationS;
@@ -117,7 +118,7 @@ export function episodeBlock(ep: Item, api: Pick<TvApi, "absolute">): BlockData 
     title: episodeTitle(ep),
     line1: episodeTitle(ep),
     line2,
-    backdrop: imageUrl(api, ep.images.still, 960),
+    backdrop: imageUrl(api, safeStillPath(ep, hide), 960),
     logo: null,
     progress,
     watched: !!p?.watched,
@@ -195,6 +196,7 @@ function DetailView(props: {
   const app = useApp();
   const tree = useFocusTree();
   const api = props.api;
+  const hide = hidesSpoilers(app.profile());
   const item = props.data.item;
   const isSeries = item.kind === "series";
   let alive = true;
@@ -212,7 +214,7 @@ function DetailView(props: {
   if (isSeries) {
     const next = item.nextEpisode;
     const target = props.data.target;
-    models = (item.seasons ?? []).map((season) => seasonRow(season, api, play, onError, () => alive));
+    models = (item.seasons ?? []).map((season) => seasonRow(season, api, hide, play, onError, () => alive));
     const seasonOf = (ep: Item | undefined) =>
       ep
         ? (item.seasons ?? []).findIndex((s) =>
@@ -492,6 +494,7 @@ function DetailView(props: {
 function seasonRow(
   season: Item,
   api: TvApi,
+  hide: boolean,
   play: (it: Item, at: number) => void,
   onError: (e: unknown) => void,
   alive: () => boolean,
@@ -505,7 +508,7 @@ function seasonRow(
     id: `season-${season.id}`,
     title: season.title || t("detail.seasonN", { n: season.season ?? "" }),
     items,
-    block: (ep) => episodeBlock(ep, api),
+    block: (ep) => episodeBlock(ep, api, hide),
     entry,
     setEntry,
     onOk: (ep) => play(ep, resumeAt(ep.progress)),

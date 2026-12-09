@@ -82,12 +82,12 @@ function fakePlayback(init: PlaybackState = { kind: "playing" }, dec: Decision |
   return { playback, setState, setDecision, clock };
 }
 
-function fakeApp(detail: Detail = episode) {
+function fakeApp(detail: Detail = episode, hideSpoilers = false) {
   const item = vi.fn(async (_id: number) => detail);
   const trackChoice = vi.fn(async (_id: number, _c: { audioLanguage: string; subtitleLanguage: string }) => {});
   const app = {
     api: () => ({ item, trackChoice, absolute: (p: string) => `http://srv${p}` }),
-    profile: () => ({ id: 1, name: "Jesse", color: "amber", hasPin: false }),
+    profile: () => ({ id: 1, name: "Jesse", color: "amber", hasPin: false, hideSpoilers }),
     back: vi.fn(),
     go: vi.fn<(s: Screen) => void>(),
     replace: vi.fn<(s: Screen) => void>(),
@@ -104,9 +104,11 @@ function Probe() {
   return null;
 }
 
-async function mount(opts: { detail?: Detail; pb?: ReturnType<typeof fakePlayback>; props?: Partial<PlayerProps> } = {}) {
+async function mount(
+  opts: { detail?: Detail; pb?: ReturnType<typeof fakePlayback>; props?: Partial<PlayerProps>; hideSpoilers?: boolean } = {},
+) {
   const pb = opts.pb ?? fakePlayback();
-  const f = fakeApp(opts.detail ?? episode);
+  const f = fakeApp(opts.detail ?? episode, opts.hideSpoilers);
   const makePlayback = vi.fn((_deps: { api: PlaybackApi; video: HTMLVideoElement; profileId: number }) => pb.playback);
   render(() => (
     <AppContext.Provider value={f.app}>
@@ -564,6 +566,20 @@ describe("Player", () => {
     await tick(2500);
     expect(playback.stop).toHaveBeenCalled();
     expect(app.replace).toHaveBeenCalledWith({ name: "player", itemId: 8, startSeconds: 0 });
+  });
+
+  it("next episode: the card shows its still, but not with hide spoilers on", async () => {
+    for (const hideSpoilers of [false, true]) {
+      const pb = fakePlayback();
+      pb.clock.pos = 2970;
+      await mount({ pb, hideSpoilers });
+      await tick(1000);
+      const img = document.querySelector("img.player__nextStill");
+      if (hideSpoilers) expect(img).toBeNull();
+      else expect(img!.getAttribute("src")).toBe("http://srv/images/still8?w=960");
+      expect(screen.getByText("Half Loop")).toBeTruthy();
+      cleanup();
+    }
   });
 
   it("next episode: with a moving position the countdown still runs and focus can leave the card", async () => {

@@ -22,6 +22,7 @@ import { useApp } from "../state/app";
 import { Button } from "../ui/Button";
 import { Loading } from "../ui/Loading";
 import { createToast, Toast } from "../ui/Toast";
+import { hidesSpoilers, safeStillPath } from "./spoilers";
 
 export const HIDE_CONTROLS_MS = 5000;
 export const SEEK_COMMIT_MS = 800;
@@ -88,6 +89,7 @@ export function Player(props: PlayerProps): JSX.Element {
   const tv = api;
   const itemId = props.itemId;
   const profileId = app.profile()?.id ?? 0;
+  const hideSpoilers = hidesSpoilers(app.profile());
   const store = platform.storage;
 
   // ---- the item: one request, shared with the session's start() ----
@@ -475,7 +477,7 @@ export function Player(props: PlayerProps): JSX.Element {
             <NextEpisode
               item={n()}
               index={1}
-              stillUrl={imageUrl(api, n().images.still, 960)}
+              stillUrl={imageUrl(api, safeStillPath(n(), hideSpoilers), 960)}
               countdown={autoplay() ? countdown() : null}
               onPlay={playNext}
             />
