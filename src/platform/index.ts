@@ -41,13 +41,13 @@ export function onKeyUp(handler: (k: Key, e: KeyboardEvent) => void): () => void
  * Takes every mapped key before the onKey handlers (a modal, e.g. the exit question): a capture listener on
  * window that stops the event, so screens and the focus tree do not see it. Returns a stop function.
  */
-export function captureKeys(handler: (k: Key) => void): () => void {
+export function captureKeys(handler: (k: Key, e: KeyboardEvent) => void): () => void {
   const listener = (e: KeyboardEvent) => {
     const k = platform.mapKey(e);
     if (k === null) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    handler(k);
+    handler(k, e);
   };
   window.addEventListener("keydown", listener, true);
   return () => window.removeEventListener("keydown", listener, true);
