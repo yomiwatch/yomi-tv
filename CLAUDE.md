@@ -1,5 +1,18 @@
 # yomi-tv
 
+## SDK first
+
+This app talks to the server through `@yomiwatch/sdk` (repo `../yomi-sdk-typescript`), which the web
+app in yomi-server (`web/app`) uses too. Before you build a new feature, check whether part of it
+belongs in the SDK, and do that part there first:
+
+- **In the SDK:** every server route and its JSON types, and logic another client needs as well
+  (pairing, playback, track choice, items). Add it there with its changelog entry, tag a new version,
+  then move this app to that version.
+- **Never a local copy** of a route, a type or a cast for a field that the SDK has or should have.
+  Found one? Move it into the SDK.
+- **Here:** only what is this app's own: TV screens, focus and remote keys, platform code.
+
 ## Changelog
 
 `CHANGELOG.md` is the source of the release notes (`docs/operations.md`, "Release notes"). Keep it
