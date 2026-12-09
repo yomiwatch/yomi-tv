@@ -29,6 +29,7 @@ import { Row } from "../ui/Row";
 import { createToast, Toast } from "../ui/Toast";
 import { Backdrop } from "../ui/Backdrop";
 import { backdropPath, displayTitle, minutesLeft, resumeAt } from "@yomiwatch/sdk/api/items";
+import { EpisodeMenu } from "../ui/EpisodeMenu";
 import { episodeTitle, toBlock } from "./blockData";
 import { hidesSpoilers, safeStillPath } from "./spoilers";
 import "./Detail.css";
@@ -36,6 +37,11 @@ import "./Detail.css";
 const HOME_TTL_MS = 60000; // same cache entry as the Home screen
 const PRIMARY = "hero/primary";
 const FAVORITE = "hero/favorite";
+const WATCHED = "hero/watched";
+/** Hero focus indices: the play buttons (at most two) first, then these, whatever the play buttons become. */
+const WATCHED_INDEX = 10;
+const FAVORITE_INDEX = 11;
+const MORE_INDEX = 12;
 const MORE = "hero/more";
 /** Rows column top in the hero step (a dimmed sliver under the hero) and the rows step. */
 const ROWS_TOP_HERO_MOVIE = 960;
@@ -70,6 +76,10 @@ interface RowModel {
   entry: Accessor<number>;
   setEntry: Setter<number>;
   onOk: (it: Item) => void;
+  /** Holding OK on an item (the episode menu). */
+  onLongOk?: (it: Item) => void;
+  /** Fetch the items again and show them in place (after a watched change). */
+  reload?: () => Promise<void>;
   /** Background for the rows step while one of its items has focus; null: the hero backdrop. */
   bg?: (it: Item) => string | null;
   /**
@@ -87,6 +97,8 @@ interface RowModel {
   onLoaded?: (list: Item[]) => void;
   /** Set by RowView while mounted: swaps the items in and keeps focus in the row if its placeholder had it. */
   arrive?: (list: Item[], set: Setter<Item[] | null>) => void;
+  /** Set by RowView while mounted: swaps new items in (a reload) and keeps focus on the item it was on. */
+  swap?: (list: Item[], set: Setter<Item[] | null>) => void;
 }
 
 function hasResume(p: Progress | undefined): p is Progress {
@@ -198,6 +210,8 @@ function DetailView(props: {
   const api = props.api;
   const hide = hidesSpoilers(app.profile());
   const item = props.data.item;
+  // The episode menu (OK held on an episode): the episode and its season row.
+  const [menu, setMenu] = createSignal<{ ep: Item; row: RowModel } | null>(null);
   const isSeries = item.kind === "series";
   let alive = true;
   onCleanup(() => (alive = false));
@@ -214,7 +228,7 @@ function DetailView(props: {
   if (isSeries) {
     const next = item.nextEpisode;
     const target = props.data.target;
-    models = (item.seasons ?? []).map((season) => seasonRow(season, api, hide, play, onError, () => alive));
+    models = (item.seasons ?? []).map((season) => seasonRow(season, api, hide, play, onError, () => alive, (ep, m) => setMenu({ ep, row: m })));
     const seasonOf = (ep: Item | undefined) =>
       ep
         ? (item.seasons ?? []).findIndex((s) =>
@@ -327,38 +341,43 @@ function DetailView(props: {
   const heroBg = imageUrl(api, item.images.backdrop, 1920);
   const bgUrl = () => (step() === "hero" ? heroBg : (bg() ?? heroBg));
 
-  // Hero buttons.
-  const buttons: HeroButton[] = [];
-  if (isSeries) {
-    const next = item.nextEpisode;
-    if (next) {
-      const se = { season: next.season ?? "", episode: next.episode ?? "" };
-      if (hasResume(next.progress)) {
-        buttons.push({
-          label: t("detail.continueEpisode", se),
-          primary: true,
-          onOk: () => play(next, resumeAt(next.progress)),
-        });
-        buttons.push({ label: t("detail.fromStart"), primary: false, onOk: () => play(next, 0) });
+  // Hero buttons, from the page item as it is now (a watched change moves them on).
+  let starting: Promise<void> | null = null; // one start at a time: OK pressed again while season 1 loads
+  function heroButtons(it: DetailData): HeroButton[] {
+    const buttons: HeroButton[] = [];
+    if (isSeries) {
+      const next = it.nextEpisode;
+      if (next) {
+        const se = { season: next.season ?? "", episode: next.episode ?? "" };
+        if (hasResume(next.progress)) {
+          buttons.push({
+            label: t("detail.continueEpisode", se),
+            primary: true,
+            onOk: () => play(next, resumeAt(next.progress)),
+          });
+          buttons.push({ label: t("detail.fromStart"), primary: false, onOk: () => play(next, 0) });
+        } else {
+          buttons.push({ label: t("detail.playEpisode", se), primary: true, onOk: () => play(next, 0) });
+        }
       } else {
-        buttons.push({ label: t("detail.playEpisode", se), primary: true, onOk: () => play(next, 0) });
+        buttons.push({
+          label: t("detail.playFirst"),
+          primary: true,
+          onOk: () => {
+            starting ??= playFirst().finally(() => (starting = null));
+          },
+        });
       }
+    } else if (hasResume(it.progress)) {
+      buttons.push({ label: t("detail.continue"), primary: true, onOk: () => play(it, resumeAt(it.progress)) });
+      buttons.push({ label: t("detail.fromStart"), primary: false, onOk: () => play(item, 0) });
     } else {
-      let starting: Promise<void> | null = null; // one start at a time: OK pressed again while season 1 loads
-      buttons.push({
-        label: t("detail.playFirst"),
-        primary: true,
-        onOk: () => {
-          starting ??= playFirst().finally(() => (starting = null));
-        },
-      });
+      buttons.push({ label: t("detail.play"), primary: true, onOk: () => play(item, 0) });
     }
-  } else if (hasResume(item.progress)) {
-    buttons.push({ label: t("detail.continue"), primary: true, onOk: () => play(item, resumeAt(item.progress)) });
-    buttons.push({ label: t("detail.fromStart"), primary: false, onOk: () => play(item, 0) });
-  } else {
-    buttons.push({ label: t("detail.play"), primary: true, onOk: () => play(item, 0) });
+    return buttons;
   }
+  const [page, setPage] = createSignal<DetailData>(item);
+  const buttons = createMemo(() => heroButtons(page()));
 
   /** S1·E1: the first episode of the first season (specials, season 0, only when there is nothing else). */
   async function playFirst(): Promise<void> {
@@ -405,6 +424,44 @@ function DetailView(props: {
     }
   }
 
+  // Watched: a movie by its progress, a series when every episode is.
+  const watched = () => {
+    const it = page();
+    if (it.kind !== "series") return it.progress?.watched === true;
+    const total = it.episodeCount ?? 0;
+    return total > 0 && (it.watchedCount ?? 0) >= total;
+  };
+  /**
+   * Mark `id` watched or not (one change at a time). Then: the toast, the grids and Home reload when shown
+   * again, and this page's hero and the given rows show the new state in place.
+   */
+  let marking = false;
+  async function mark(id: number, on: boolean, name: string, reload: RowModel[]): Promise<void> {
+    if (marking) return;
+    marking = true;
+    try {
+      await api.setWatched(id, on);
+    } catch (e) {
+      if (!alive) return;
+      if (isUnauthorized(e)) app.handleError(e, props.retry);
+      else toast.show([e instanceof ApiError ? errorText(e.code) : t("errors.network")]);
+      return;
+    } finally {
+      marking = false;
+    }
+    app.markStale();
+    app.invalidate("home");
+    if (!alive) return;
+    toast.show([t(on ? "detail.marked.watched" : "detail.marked.unwatched", { name })]);
+    await Promise.all([
+      api.item(item.id).then((d) => {
+        if (alive) setPage(d);
+      }),
+      ...reload.map((m) => m.reload?.()),
+    ]).catch((e: unknown) => console.warn("detail: refresh after marking failed", e));
+  }
+  const loadedRows = () => models.filter((m) => m.reload && m.items() !== null);
+
   props.setBack(() => {
     const cur = tree.current();
     if (cur !== null && cur.startsWith("menu")) tree.focus(PRIMARY); // close the menu: back to the hero
@@ -445,9 +502,11 @@ function DetailView(props: {
             }}
           >
             <Hero
-              item={item}
+              item={page()}
               api={api}
-              buttons={buttons}
+              buttons={buttons()}
+              watched={watched()}
+              onWatched={() => void mark(item.id, !watched(), displayTitle(item), loadedRows())}
               favorite={favorite()}
               onFavorite={toggleFavorite}
               onMore={() => setOverviewOpen(true)}
@@ -484,6 +543,35 @@ function DetailView(props: {
         </div>
       </FocusNode>
       <Toast lines={toast.lines()} />
+      <Show when={menu()}>
+        {(m) => {
+          const ep = m().ep;
+          const row = m().row;
+          const se = t("detail.episode", { season: ep.season ?? "", episode: ep.episode ?? "" });
+          const epWatched = ep.progress?.watched === true;
+          const list = row.items() ?? [];
+          const seasonWatched = list.length > 0 && list.every((e) => e.progress?.watched === true);
+          const seasonId = ep.parentId ?? Number(row.id.replace("season-", ""));
+          return (
+            <EpisodeMenu
+              heading={`${displayTitle(item)} · ${se}`}
+              title={episodeTitle(ep)}
+              episodeWatched={epWatched}
+              season={ep.season}
+              seasonWatched={seasonWatched}
+              onEpisode={() => {
+                setMenu(null);
+                void mark(ep.id, !epWatched, se, [row]);
+              }}
+              onSeason={() => {
+                setMenu(null);
+                void mark(seasonId, !seasonWatched, row.title, [row]);
+              }}
+              onClose={() => setMenu(null)}
+            />
+          );
+        }}
+      </Show>
       <Show when={overviewOpen() && item.overview}>
         {(text) => <OverviewDialog title={displayTitle(item)} text={text()} onClose={() => setOverviewOpen(false)} />}
       </Show>
@@ -498,6 +586,7 @@ function seasonRow(
   play: (it: Item, at: number) => void,
   onError: (e: unknown) => void,
   alive: () => boolean,
+  onHold: (ep: Item, row: RowModel) => void,
 ): RowModel {
   const [items, setItems] = createSignal<Item[] | null>(null);
   const [entry, setEntry] = createSignal(0);
@@ -512,6 +601,16 @@ function seasonRow(
     entry,
     setEntry,
     onOk: (ep) => play(ep, resumeAt(ep.progress)),
+    onLongOk: (ep) => onHold(ep, model),
+    reload: async () => {
+      const d = await api.item(season.id);
+      if (!alive()) return;
+      const list = d.episodes ?? [];
+      pending = Promise.resolve(list);
+      setFailed(false);
+      if (model.swap) model.swap(list, setItems);
+      else setItems(list);
+    },
     failed,
     load: (report) => {
       // A failed prefetch is not repeated on every move; only a reported (focused) load retries it.
@@ -569,9 +668,16 @@ function RowView(props: {
     set(list);
     if (had) tree.focus(list.length > 0 ? m.id : emptyId);
   };
+  // New item objects rebuild the row's leaves; put focus back on the same item (its leaf id is the same).
+  m.swap = (list, set) => {
+    const cur = tree.current();
+    set(list);
+    if (cur !== null && tree.current() !== cur) tree.focus(cur);
+  };
   onCleanup(() => {
     m.arrive = undefined;
     m.held = undefined;
+    m.swap = undefined;
   });
   return (
     <Switch>
@@ -607,6 +713,14 @@ function RowView(props: {
                 const it = list()[i];
                 if (it) m.onOk(it);
               }}
+              onLongOk={
+                m.onLongOk
+                  ? (i) => {
+                      const it = list()[i];
+                      if (it) m.onLongOk?.(it);
+                    }
+                  : undefined
+              }
               onFocusItem={(i) => {
                 m.setEntry(i);
                 // Background first: entering the rows step shows it at once, moves inside it are debounced.
@@ -650,6 +764,9 @@ function Hero(props: {
   item: DetailData;
   api: TvApi;
   buttons: HeroButton[];
+  /** The movie, or every episode of the series, is watched. */
+  watched: boolean;
+  onWatched: () => void;
   favorite: boolean;
   onFavorite: () => void;
   /** Opens the full synopsis; the More button shows only while the synopsis is cut off. */
@@ -677,7 +794,7 @@ function Hero(props: {
   } else if (item.durationS) {
     meta.push(durationText(item.durationS));
   }
-  const p = !isSeries && hasResume(item.progress) ? item.progress : undefined;
+  const p = () => (!isSeries && hasResume(props.item.progress) ? props.item.progress : undefined);
   return (
     <div class="detail__hero" classList={{ "detail__hero--series": isSeries }}>
       {logo ? (
@@ -704,7 +821,7 @@ function Hero(props: {
           </p>
         )}
       </Show>
-      <Show when={p}>
+      <Show when={p()}>
         {(pr) => (
           <div class="detail__progress">
             <div class="detail__bar">
@@ -732,8 +849,30 @@ function Hero(props: {
           )}
         </For>
         <Button
+          id={WATCHED}
+          index={WATCHED_INDEX}
+          icon
+          label={t(props.watched ? "detail.markUnwatched" : "detail.markWatched")}
+          onOk={props.onWatched}
+        >
+          <svg
+            class="detail__check"
+            classList={{ "detail__check--on": props.watched }}
+            width="32"
+            height="32"
+            viewBox="0 0 24 24"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M8 12.5l2.8 2.8L16.5 9.5" />
+          </svg>
+        </Button>
+        <Button
           id={FAVORITE}
-          index={props.buttons.length}
+          index={FAVORITE_INDEX}
           icon
           label={t(props.favorite ? "detail.favoriteRemove" : "detail.favoriteAdd")}
           onOk={props.onFavorite}
@@ -752,7 +891,7 @@ function Hero(props: {
           </svg>
         </Button>
         <Show when={clamped()}>
-          <Button id={MORE} index={props.buttons.length + 1} onOk={props.onMore}>
+          <Button id={MORE} index={MORE_INDEX} onOk={props.onMore}>
             {t("detail.more")}
           </Button>
         </Show>

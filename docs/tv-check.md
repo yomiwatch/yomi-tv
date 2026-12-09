@@ -11,6 +11,8 @@ Checklist for the TV browser now and for DevView later. Items marked (DevView) n
 - [ ] Profile selection and PIN entry with the digit keys work.
 - [ ] Movies, Series, Favorites and Search open from the menu; Back returns to where you were.
 - [ ] The heart on a detail page toggles a favorite; Favorites shows the change, and it survives reopening the app.
+- [ ] Hold OK on an episode: after about half a second the episode menu opens, and letting go does not pick an action. A short OK still plays the episode at once on release. Check on Tizen and on Titan that the remote sends a keyup for OK (without it every OK on an episode would open the menu). Note whether 500 ms feels right: ____.
+- [ ] The check button next to the heart marks a movie or series (not) watched; Home and Movies/Series show the change.
 
 ## Performance
 

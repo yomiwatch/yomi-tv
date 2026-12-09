@@ -5,7 +5,7 @@ import type { TvApi } from "@yomiwatch/sdk/api/tv";
 import type { Detail as DetailData, Home as HomeData } from "@yomiwatch/sdk/api/types";
 import { App } from "../App";
 import { errorText, t } from "../i18n";
-import { FocusRoot } from "../nav/solid";
+import { FocusRoot, LONG_PRESS_MS } from "../nav/solid";
 import type { KeyValueStore, Platform } from "../platform";
 import { AppContext, type AppState, type Section } from "../state/app";
 import { TOAST_MS } from "../ui/Toast";
@@ -13,6 +13,7 @@ import { Detail } from "./Detail";
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 const press = (key: string) => window.dispatchEvent(new KeyboardEvent("keydown", { key }));
+const release = () => window.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter" }));
 afterEach(cleanup);
 
 function base(id: number, over: Partial<DetailData> = {}): DetailData {
@@ -42,6 +43,27 @@ function episode(id: number, season: number, n: number, seasonId: number, over: 
     durationS: 3000,
     ...over,
   });
+}
+
+/** The server's side of setWatched on the test catalogue: progress, counts and the series' next episode. */
+function markIn(items: Record<number, DetailData>, id: number, watched: boolean): void {
+  const target = items[id];
+  if (!target) throw new ApiError(404, "item_not_found");
+  const set = (ep: DetailData) => {
+    ep.progress = watched ? { positionS: 0, durationS: ep.durationS ?? 0, watched: true } : undefined;
+  };
+  const episodesOf = (season: DetailData) => (season.episodes ?? []).map((e) => items[e.id] as DetailData);
+  if (target.kind === "movie" || target.kind === "episode") set(target);
+  if (target.kind === "season") episodesOf(target).forEach(set);
+  const series = Object.values(items).find((d) => d.kind === "series");
+  if (target.kind === "series") (target.seasons ?? []).forEach((s) => episodesOf(items[s.id]).forEach(set));
+  if (series && target.kind !== "movie") {
+    const all = (series.seasons ?? []).flatMap((s) => episodesOf(items[s.id]));
+    for (const s of series.seasons ?? []) items[s.id].episodes = episodesOf(items[s.id]);
+    series.episodeCount = all.length;
+    series.watchedCount = all.filter((e) => e.progress?.watched).length;
+    series.nextEpisode = all.find((e) => !e.progress?.watched);
+  }
 }
 
 const movieProgress = { positionS: 600, durationS: 2040, watched: false };
@@ -94,8 +116,9 @@ function fakeApp(
     item: vi.fn(async (id: number) => {
       const d = items[id];
       if (!d) throw new ApiError(404, "item_not_found");
-      return d;
+      return structuredClone(d); // a fresh object per answer, as from the server
     }),
+    setWatched: vi.fn(async (id: number, watched: boolean) => markIn(items, id, watched)),
     home: vi.fn(async () => opts.home ?? homeData),
     addFavorite: vi.fn(async (_id: number) => undefined as void),
     removeFavorite: vi.fn(async (_id: number) => undefined as void),
@@ -113,6 +136,7 @@ function fakeApp(
     cached: (_k: string, _ttl: number, load: () => Promise<unknown>) => load(),
     openSection: vi.fn(),
     markStale: vi.fn(),
+    invalidate: vi.fn(),
   };
   return { app, api };
 }
@@ -395,9 +419,11 @@ describe("Detail · series", () => {
     await flush();
     press("ArrowDown");
     press("Enter");
+    release(); // an episode acts on release (holding OK opens its menu)
     expect(app.go).toHaveBeenLastCalledWith({ name: "player", itemId: 304, startSeconds: 1560 });
     press("ArrowLeft");
     press("Enter");
+    release(); // an episode acts on release (holding OK opens its menu)
     expect(app.go).toHaveBeenLastCalledWith({ name: "player", itemId: 303, startSeconds: 0 });
   });
 });
@@ -627,7 +653,7 @@ describe("Detail · errors", () => {
 
 const menuOpen = (c: HTMLElement) => c.querySelector(".menu")!.classList.contains("menu--open");
 const focusedMenu = (c: HTMLElement) => c.querySelector(".menu__item--focused");
-const heart = (c: HTMLElement) => c.querySelector<HTMLButtonElement>(".detail__hero button.btn--icon")!;
+const heart = (c: HTMLElement) => c.querySelector(".detail__heart")!.closest("button")!;
 const heartOn = (c: HTMLElement) => heart(c).querySelector(".detail__heart--on") !== null;
 /** Opens the menu from the hero and moves to `label` (from the top: the menu remembers its place). */
 function menuTo(c: HTMLElement, label: string): void {
@@ -716,8 +742,8 @@ describe("Detail · favorite heart", () => {
     const { container } = mount(1, { 1: base(1, { progress: movieProgress }) });
     await flush();
     const all = Array.from(container.querySelectorAll(".detail__hero button"));
-    expect(all.length).toBe(3);
-    expect(all[2]).toBe(heart(container));
+    expect(all.length).toBe(4);
+    expect(all[3]).toBe(heart(container));
     expect(heartOn(container)).toBe(false);
     expect(heart(container).getAttribute("aria-label")).toBe(t("detail.favoriteAdd"));
     cleanup();
@@ -730,6 +756,7 @@ describe("Detail · favorite heart", () => {
   it("OK flips it at once, calls removeFavorite, marks the grids stale at once and again on success", async () => {
     const { container, api, app } = mount(1, { 1: base(1, { favorite: true }) });
     await flush();
+    press("ArrowRight"); // past the check button
     press("ArrowRight");
     expect(heart(container).classList.contains("btn--focused")).toBe(true);
     press("Enter");
@@ -753,6 +780,7 @@ describe("Detail · favorite heart", () => {
     await flush();
     let release: () => void = () => {};
     api.addFavorite.mockImplementation(() => new Promise<void>((r) => (release = r)));
+    press("ArrowRight"); // past the check button
     press("ArrowRight");
     press("Enter");
     press("Enter");
@@ -771,6 +799,7 @@ describe("Detail · favorite heart", () => {
     api.addFavorite.mockRejectedValue(new ApiError(500, "internal_error"));
     vi.useFakeTimers();
     try {
+      press("ArrowRight"); // past the check button
       press("ArrowRight");
       press("Enter");
       expect(heartOn(container)).toBe(true);
@@ -792,6 +821,7 @@ describe("Detail · favorite heart", () => {
     const { container, api } = mount(1, { 1: base(1, { favorite: true }) });
     await flush();
     api.removeFavorite.mockRejectedValue(new NetworkError());
+    press("ArrowRight"); // past the check button
     press("ArrowRight");
     press("Enter");
     await flush();
@@ -804,6 +834,7 @@ describe("Detail · favorite heart", () => {
     await flush();
     const err = new ApiError(401, "unauthorized");
     api.addFavorite.mockRejectedValue(err);
+    press("ArrowRight"); // past the check button
     press("ArrowRight");
     press("Enter");
     await flush();
@@ -819,6 +850,7 @@ describe("Detail · favorite heart", () => {
     await flush();
     expect(heartOn(container)).toBe(true);
     press("ArrowRight");
+    press("ArrowRight"); // past the check button
     press("ArrowRight");
     press("Enter");
     expect(api.removeFavorite).toHaveBeenCalledWith(100);
@@ -858,6 +890,7 @@ describe("Detail · More", () => {
       const { container, app } = mount(1, { 1: base(1, { overview: long }) });
       await flush();
       expect(buttons(container)).toEqual([t("detail.play"), t("detail.more")]);
+      press("ArrowRight"); // the check button
       press("ArrowRight"); // the heart
       press("ArrowRight"); // More
       expect(focusedButton(container)).toBe(t("detail.more"));
@@ -871,5 +904,140 @@ describe("Detail · More", () => {
     } finally {
       restore();
     }
+  });
+});
+
+describe("Detail · mark as watched", () => {
+  const tap = () => {
+    press("Enter");
+    release();
+  };
+  /** Hold OK on the focused leaf past the long press. */
+  const hold = async () => {
+    press("Enter");
+    await new Promise((r) => setTimeout(r, LONG_PRESS_MS + 20));
+    release();
+  };
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) await flush();
+  };
+  const focusedLabel = (c: HTMLElement) => c.querySelector(".detail__hero .btn--focused")?.getAttribute("aria-label");
+  const block = (c: HTMLElement, key: string) => c.querySelector(`.block[data-key="${key}"]`)!;
+  const toast = (c: HTMLElement) => c.querySelector(".toast")?.textContent;
+
+  it("the check button marks the movie watched, then reads Mark as not watched and the primary button becomes Play", async () => {
+    const { container, api, app } = mount(1, { 1: base(1, { durationS: 2040, progress: movieProgress }) });
+    await flush();
+    press("ArrowRight");
+    press("ArrowRight");
+    expect(focusedLabel(container)).toBe("Mark as watched");
+    press("Enter");
+    await settle();
+    expect(api.setWatched).toHaveBeenCalledWith(1, true);
+    expect(focusedLabel(container)).toBe("Mark as not watched");
+    expect(buttons(container)).toEqual(["Play"]);
+    expect(toast(container)).toBe("Title 1 marked as watched");
+    expect(app.markStale).toHaveBeenCalled();
+    expect(container.querySelector(".detail__check--on")).not.toBeNull();
+  });
+
+  it("a series with every episode watched offers Mark as not watched", async () => {
+    const items = seriesData();
+    items[100].episodeCount = 10;
+    items[100].watchedCount = 10;
+    const { container } = mount(100, items);
+    await flush();
+    const check = container.querySelector('.detail__hero button[aria-label="Mark as not watched"]');
+    expect(check).not.toBeNull();
+  });
+
+  it("holding OK on an episode opens the menu; the episode action marks it and the row shows it watched", async () => {
+    const { container, api, app } = mount(100, seriesData());
+    await settle();
+    press("ArrowDown");
+    press("ArrowRight");
+    expect(wide(container)).toBe("305");
+    await hold();
+    expect(container.querySelector(".epmenu__title")!.textContent).toBe("Episode title 5");
+    expect(container.querySelector(".epmenu__heading")!.textContent).toBe("MobLand · S1 · E5");
+    expect(app.go).not.toHaveBeenCalled();
+    tap();
+    await settle();
+    expect(api.setWatched).toHaveBeenCalledWith(305, true);
+    expect(container.querySelector(".epmenu__title")).toBeNull();
+    expect(block(container, "305").querySelector(".block__watched")).not.toBeNull();
+    expect(toast(container)).toBe("S1 · E5 marked as watched");
+    expect(wide(container)).toBe("305");
+  });
+
+  it("the season action marks season 1", async () => {
+    const { container, api } = mount(100, seriesData());
+    await settle();
+    press("ArrowDown");
+    await hold();
+    press("ArrowDown");
+    tap();
+    await settle();
+    expect(api.setWatched).toHaveBeenCalledWith(201, true);
+    expect(toast(container)).toBe("Season 1 marked as watched");
+    expect(block(container, "306").querySelector(".block__watched")).not.toBeNull();
+  });
+
+  it("a watched episode offers Mark episode as not watched; Back closes the menu", async () => {
+    const { container } = mount(100, seriesData());
+    await settle();
+    press("ArrowDown");
+    press("ArrowLeft");
+    expect(wide(container)).toBe("303");
+    await hold();
+    expect(screen.getByText("Mark episode as not watched")).toBeTruthy();
+    press("Escape");
+    expect(container.querySelector(".epmenu__title")).toBeNull();
+  });
+
+  it("a short OK on an episode still plays it", async () => {
+    const { app } = mount(100, seriesData());
+    await settle();
+    press("ArrowDown");
+    press("ArrowRight");
+    tap();
+    expect(app.go).toHaveBeenLastCalledWith({ name: "player", itemId: 305, startSeconds: 0 });
+  });
+
+  it("a failed setWatched shows the error toast and changes nothing", async () => {
+    const { container, api } = mount(1, { 1: base(1, { progress: movieProgress }) });
+    api.setWatched.mockRejectedValueOnce(new ApiError(500, "internal_error"));
+    await flush();
+    press("ArrowRight");
+    press("ArrowRight");
+    press("Enter");
+    await settle();
+    expect(toast(container)).toBe(errorText("internal_error"));
+    expect(focusedLabel(container)).toBe("Mark as watched");
+    expect(buttons(container)).toEqual(["Continue watching", "Play from start"]);
+  });
+
+  it("a 401 goes to the app's error handling", async () => {
+    const { api, app } = mount(1, { 1: base(1) });
+    const e = new ApiError(401, "unauthorized");
+    api.setWatched.mockRejectedValueOnce(e);
+    await flush();
+    press("ArrowRight");
+    press("Enter");
+    await settle();
+    expect(app.handleError).toHaveBeenCalledWith(e, expect.any(Function));
+  });
+
+  it("after marking the next episode watched the primary button names the following one; focus stays", async () => {
+    const { container } = mount(100, seriesData());
+    await settle();
+    press("ArrowDown");
+    expect(wide(container)).toBe("304");
+    await hold();
+    tap();
+    await settle();
+    expect(buttons(container)[0]).toBe("Play S1 · E5");
+    expect(wide(container)).toBe("304");
+    expect(container.querySelector(".detail--rows")).not.toBeNull();
   });
 });
