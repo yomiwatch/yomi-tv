@@ -20,7 +20,12 @@ export interface PosterGridProps {
 
 function GridPoster(props: { leafId: string; i: number; columns: number; focusRow: () => number; data: PosterData | undefined }): JSX.Element {
   const focused = useFocused(props.leafId);
-  return <Poster data={props.data} focused={focused()} rowActive={Math.floor(props.i / props.columns) === props.focusRow()} />;
+  // The focused row and the one below it are lit: the two rows fully on screen; the rest is dimmed.
+  const rowActive = () => {
+    const d = Math.floor(props.i / props.columns) - props.focusRow();
+    return d === 0 || d === 1;
+  };
+  return <Poster data={props.data} focused={focused()} rowActive={rowActive()} />;
 }
 
 /**
