@@ -37,7 +37,7 @@ export function Controls(props: ControlsProps): JSX.Element {
       <div class="player__shade player__shade--bottom" />
       <div class="player__top">
         <div class="player__backCircle" aria-label={t("player.back")}>
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" aria-hidden="true">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M15 5l-7 7 7 7" />
           </svg>
         </div>
@@ -107,7 +107,7 @@ function PlayPause(props: { playing: boolean; onOk: () => void }): JSX.Element {
       type="button"
       tabIndex={-1}
       class="player__playPause"
-      classList={{ "player__ring--focused": focused() }}
+      classList={{ "player__btn--focused": focused() }}
       aria-label={props.playing ? t("player.pause") : t("player.play")}
       onClick={() => props.onOk()}
     >
@@ -115,13 +115,13 @@ function PlayPause(props: { playing: boolean; onOk: () => void }): JSX.Element {
         when={props.playing}
         fallback={
           <svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M8 5v14l11-7z" fill="#0E1014" />
+            <path d="M8 5v14l11-7z" fill="currentColor" />
           </svg>
         }
       >
         <svg width="36" height="36" viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="6" y="4" width="4" height="16" rx="1" fill="#0E1014" />
-          <rect x="14" y="4" width="4" height="16" rx="1" fill="#0E1014" />
+          <rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" />
+          <rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" />
         </svg>
       </Show>
     </button>
@@ -135,10 +135,10 @@ function ControlButton(props: { id: string; label: string; onOk: () => void; chi
       type="button"
       tabIndex={-1}
       class="player__button"
-      classList={{ "player__ring--focused": focused() }}
+      classList={{ "player__btn--focused": focused() }}
       onClick={() => props.onOk()}
     >
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
         {props.children}
       </svg>
       {props.label}
