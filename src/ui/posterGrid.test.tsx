@@ -115,7 +115,7 @@ describe("PosterGrid", () => {
     expect(onOk).toHaveBeenCalledWith(7);
   });
 
-  it("dims rows other than the focused one and rings the focused poster", async () => {
+  it("dims rows other than the focused one and the one below it, and rings the focused poster", async () => {
     const { container } = mount(1000);
     await flush();
     press("ArrowDown");
@@ -124,7 +124,8 @@ describe("PosterGrid", () => {
     expect(byIndex(container, 7).classList.contains("poster--focused")).toBe(false);
     expect(byIndex(container, 7).classList.contains("poster--dim")).toBe(false);
     expect(byIndex(container, 0).classList.contains("poster--dim")).toBe(true);
-    expect(byIndex(container, 12).classList.contains("poster--dim")).toBe(true);
+    expect(byIndex(container, 12).classList.contains("poster--dim")).toBe(false);
+    expect(byIndex(container, 18).classList.contains("poster--dim")).toBe(true);
     expect(container.querySelectorAll(".poster--focused")).toHaveLength(1);
   });
 
