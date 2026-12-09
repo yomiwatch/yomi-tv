@@ -18,7 +18,7 @@ function ep(over: Partial<Item> = {}): Item {
 describe("spoilers", () => {
   it("reads the profile's setting; missing means off", () => {
     expect(hidesSpoilers({ id: 1, name: "A", color: "amber", hasPin: false })).toBe(false);
-    expect(hidesSpoilers({ id: 1, name: "A", color: "amber", hasPin: false, hideSpoilers: true } as never)).toBe(true);
+    expect(hidesSpoilers({ id: 1, name: "A", color: "amber", hasPin: false, hideSpoilers: true })).toBe(true);
     expect(hidesSpoilers(null)).toBe(false);
   });
 
