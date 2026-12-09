@@ -4,6 +4,8 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-09
+
 ### Changes & Improvements
 
 #### Look and navigation
