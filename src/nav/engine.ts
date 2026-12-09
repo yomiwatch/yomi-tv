@@ -13,6 +13,8 @@ export interface NodeOptions {
   /** Called when focus lands on this leaf or enters this container. */
   onFocus?: () => void;
   onOk?: () => void;
+  /** Holding OK on this leaf (see FocusRoot); a leaf with it acts on OK's release instead of its press. */
+  onLongOk?: () => void;
 }
 
 export interface FocusTree {
@@ -30,6 +32,10 @@ export interface FocusTree {
   move(dir: Dir): boolean;
   /** Call the focused leaf's onOk. */
   ok(): void;
+  /** Call the focused leaf's onLongOk. */
+  longOk(): void;
+  /** True when the focused leaf has an onLongOk. */
+  hasLongOk(): boolean;
   /** Id of the focused leaf (Solid signal accessor). */
   current: () => string | null;
   /** Index of the child on the focus path, else the child the container would be entered at. */
@@ -287,6 +293,14 @@ export function createFocusTree(): FocusTree {
 
     ok() {
       focused?.opts.onOk?.();
+    },
+
+    longOk() {
+      focused?.opts.onLongOk?.();
+    },
+
+    hasLongOk() {
+      return focused?.opts.onLongOk !== undefined;
     },
 
     current,

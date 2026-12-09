@@ -26,6 +26,17 @@ export function onKey(handler: (k: Key, e: KeyboardEvent) => void): () => void {
   return () => window.removeEventListener("keydown", listener);
 }
 
+/** One global keyup listener for mapped keys (the long press of OK). Returns an unsubscribe function. */
+export function onKeyUp(handler: (k: Key, e: KeyboardEvent) => void): () => void {
+  const listener = (e: KeyboardEvent) => {
+    const k = platform.mapKey(e);
+    if (k === null) return;
+    handler(k, e);
+  };
+  window.addEventListener("keyup", listener);
+  return () => window.removeEventListener("keyup", listener);
+}
+
 /**
  * Takes every mapped key before the onKey handlers (a modal, e.g. the exit question): a capture listener on
  * window that stops the event, so screens and the focus tree do not see it. Returns a stop function.
