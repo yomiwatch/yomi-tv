@@ -86,7 +86,10 @@ const homeData: HomeData = {
   recentlyAdded: [base(1), base(21), base(22, { kind: "series", year: 2025 })],
 };
 
-function fakeApp(items: Record<number, DetailData>, opts: { restore?: string | null; home?: HomeData } = {}) {
+function fakeApp(
+  items: Record<number, DetailData>,
+  opts: { restore?: string | null; home?: HomeData; hideSpoilers?: boolean } = {},
+) {
   const api = {
     item: vi.fn(async (id: number) => {
       const d = items[id];
@@ -103,7 +106,7 @@ function fakeApp(items: Record<number, DetailData>, opts: { restore?: string | n
     back: vi.fn(),
     replace: vi.fn(),
     api: () => api as unknown as TvApi,
-    profile: () => ({ id: 1, name: "Jesse", color: "amber", hasPin: false }),
+    profile: () => ({ id: 1, name: "Jesse", color: "amber", hasPin: false, hideSpoilers: opts.hideSpoilers }),
     locked: () => false,
     handleError: vi.fn(),
     restoreFocus: vi.fn(() => opts.restore ?? null),
@@ -117,7 +120,7 @@ function fakeApp(items: Record<number, DetailData>, opts: { restore?: string | n
 function mount(
   itemId: number,
   items: Record<number, DetailData>,
-  opts: { restore?: string | null; home?: HomeData; from?: Section } = {},
+  opts: { restore?: string | null; home?: HomeData; from?: Section; hideSpoilers?: boolean } = {},
 ) {
   const { app, api } = fakeApp(items, opts);
   const r = render(() => (
@@ -258,6 +261,18 @@ describe("Detail · series", () => {
     expect(block("304").querySelector<HTMLImageElement>(".block__backdrop")!.getAttribute("src")).toBe(
       "http://s/still304?w=960",
     );
+  });
+
+  it("hide spoilers: episodes not started show no still; watched and started ones do", async () => {
+    const { container } = mount(100, seriesData(), { hideSpoilers: true });
+    await flush();
+    await flush();
+    const src = (key: string) =>
+      container.querySelector(`.block[data-key="${key}"] .block__backdrop`)?.getAttribute("src") ?? null;
+    expect(src("301")).toBe("http://s/still301?w=960");
+    expect(src("304")).toBe("http://s/still304?w=960");
+    expect(src("305")).toBeNull();
+    expect(container.querySelector(`.block[data-key="305"] .block__line1`)!.textContent).toBe("Episode title 5");
   });
 
   it("an episode without title or duration: Episode N, no duration", async () => {

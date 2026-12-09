@@ -4,6 +4,10 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+### New Features
+
+- **Hide spoilers.** When "Hide spoilers" is on for your profile (set in Yomi on the web), episodes you have not started show no picture in the episode rows of a series and on the "Next episode" card at the end of an episode. Home shows everything as before.
+
 ## [0.6.0] - 2026-12-09
 
 ### Changes & Improvements
