@@ -8,6 +8,10 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 - **Two rows fully visible in Movies and Series.** In the Movies and Series overviews the row you are on and the row below it are both shown at full brightness; only the rows further away are dimmed.
 
+### Bug Fixes
+
+- **Fixed the text and buttons jumping on a movie or series page.** While a page opens, the description and buttons no longer shift down when the title logo appears; they stay where they are from the start.
+
 ## [0.7.0] - 2026-12-09
 
 ### New Features

@@ -59,17 +59,17 @@
   opacity: 0;
   transform: translateY(-40px);
 }
+/* A fixed box, so the text and buttons below do not jump down when the logo loads. */
 .detail__logo {
   width: 720px;
-  height: auto;
-  max-height: 300px;
+  height: 300px;
   object-fit: contain;
   object-position: left bottom;
   display: block;
 }
 .detail__hero--series .detail__logo {
   width: 640px;
-  max-height: 260px;
+  height: 260px;
 }
 .detail__title {
   margin: 0;
