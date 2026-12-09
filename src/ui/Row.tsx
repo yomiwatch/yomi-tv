@@ -25,6 +25,8 @@ export interface RowProps {
   index: number;
   entry?: () => number;
   onOk: (i: number) => void;
+  /** Holding OK on block `i` (see FocusRoot); with it, a short OK runs onOk on release. */
+  onLongOk?: (i: number) => void;
   onFocusItem: (i: number) => void;
 }
 
@@ -93,6 +95,7 @@ export function Row(props: RowProps): JSX.Element {
                         props.onFocusItem(entry.i);
                       }}
                       onOk={() => props.onOk(entry.i)}
+                      onLongOk={props.onLongOk ? () => props.onLongOk?.(entry.i) : undefined}
                     >
                       <RowBlock leafId={leafId} data={entry.data} i={entry.i} focusedIndex={focusedIndex} rowFocused={rowFocused} />
                     </FocusNode>

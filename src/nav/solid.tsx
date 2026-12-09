@@ -1,5 +1,5 @@
 import { createComputed, createContext, createSignal, onCleanup, useContext, type Accessor, type JSX, type Setter } from "solid-js";
-import { onKey } from "../platform";
+import { onKey, onKeyUp } from "../platform";
 import { createFocusTree, type FocusTree, type NodeKind } from "./engine";
 
 interface Flag {
@@ -33,7 +33,14 @@ function useCtx(): Ctx {
   return ctx;
 }
 
-/** Creates the focus tree and wires the arrow keys and ok. Other keys are left to the screens. */
+/** How long OK is held before a leaf's onLongOk runs. */
+export const LONG_PRESS_MS = 500;
+
+/**
+ * Creates the focus tree and wires the arrow keys and ok. Other keys are left to the screens. On a leaf with
+ * onLongOk, OK waits: released within LONG_PRESS_MS it runs onOk, held that long it runs onLongOk and the rest
+ * of the press (repeats, release) is ignored. A focus change ends the press without either.
+ */
 export function FocusRoot(props: { children?: JSX.Element }): JSX.Element {
   const shared: Shared = { tree: createFocusTree(), parents: new Map(), flags: new Map(), path: new Set() };
   const { tree } = shared;
@@ -46,10 +53,47 @@ export function FocusRoot(props: { children?: JSX.Element }): JSX.Element {
     shared.path = next;
   });
 
+  // The OK press waiting on a leaf with onLongOk: the leaf it started on and the timer; used = onLongOk ran.
+  let press: { leaf: string | null; timer: ReturnType<typeof setTimeout> | undefined; used: boolean } | null = null;
+  const endPress = () => {
+    if (press?.timer !== undefined) clearTimeout(press.timer);
+    press = null;
+  };
+  onCleanup(endPress);
+  createComputed(() => {
+    const cur = tree.current();
+    if (press && cur !== press.leaf) endPress();
+  });
+
   onCleanup(
-    onKey((k) => {
+    onKey((k, e) => {
       if (k === "up" || k === "down" || k === "left" || k === "right") tree.move(k);
-      else if (k === "ok") tree.ok();
+      else if (k === "ok") {
+        if (press) return; // a repeat while held
+        if (!tree.hasLongOk()) {
+          tree.ok(); // repeats too: a held OK keeps acting (the keyboard's delete key)
+          return;
+        }
+        if (e.repeat) return; // a hold that began on another leaf
+        const p = {
+          leaf: tree.current(),
+          used: false,
+          timer: setTimeout(() => {
+            p.timer = undefined;
+            p.used = true;
+            tree.longOk();
+          }, LONG_PRESS_MS) as ReturnType<typeof setTimeout> | undefined,
+        };
+        press = p;
+      }
+    }),
+  );
+  onCleanup(
+    onKeyUp((k) => {
+      if (k !== "ok" || !press) return;
+      const short = !press.used;
+      endPress();
+      if (short) tree.ok();
     }),
   );
 
@@ -65,6 +109,8 @@ export interface FocusNodeProps {
   entry?: () => number;
   onFocus?: () => void;
   onOk?: () => void;
+  /** Holding OK on this leaf (LONG_PRESS_MS); with it, a short OK runs onOk on release. */
+  onLongOk?: () => void;
   children?: JSX.Element;
 }
 
@@ -91,6 +137,9 @@ export function FocusNode(props: FocusNodeProps): JSX.Element {
       },
       onFocus: () => props.onFocus?.(),
       onOk: () => props.onOk?.(),
+      get onLongOk() {
+        return props.onLongOk;
+      },
     });
   } finally {
     // a rejected add (dev throw or production ignore) leaves no trace

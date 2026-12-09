@@ -1,0 +1,48 @@
+/* The episode menu (hold OK on an episode): the exit question's panel, with a heading and stacked buttons. */
+.epmenu__panel {
+  width: 760px;
+  box-sizing: border-box;
+  padding: 56px 64px;
+  align-items: stretch;
+  gap: 40px;
+}
+
+.epmenu__head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.epmenu__heading {
+  font-size: 22px;
+  color: var(--text-3);
+}
+
+.epmenu__title {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.epmenu__buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.epmenu__buttons .btn {
+  padding-inline: 28px;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 18px;
+}
+
+.epmenu__icon {
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

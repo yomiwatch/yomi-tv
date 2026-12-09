@@ -141,6 +141,20 @@
   fill: none;
   stroke: currentColor;
 }
+.detail__check {
+  fill: none;
+  stroke: currentColor;
+}
+
+.detail__check--on circle {
+  fill: var(--amber);
+  stroke: var(--amber);
+}
+
+.detail__check--on path {
+  stroke: var(--bg);
+}
+
 .detail__heart--on {
   fill: var(--amber);
   stroke: var(--amber);

@@ -231,7 +231,7 @@ describe("captureKeys", () => {
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     window.dispatchEvent(ev);
     expect(dialog).toHaveBeenCalledTimes(2);
-    expect(dialog).toHaveBeenLastCalledWith("back");
+    expect(dialog).toHaveBeenLastCalledWith("back", expect.any(KeyboardEvent));
     expect(ev.defaultPrevented).toBe(true);
     expect(screen).not.toHaveBeenCalled();
 
