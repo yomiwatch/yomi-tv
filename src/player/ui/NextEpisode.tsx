@@ -42,7 +42,7 @@ export function NextEpisode(props: NextEpisodeProps): JSX.Element {
 function NextButton(props: { onOk: () => void }): JSX.Element {
   const focused = useFocused(NEXT_ID);
   return (
-    <button type="button" tabIndex={-1} class="player__nextButton" classList={{ "player__ring--focused": focused() }} onClick={() => props.onOk()}>
+    <button type="button" tabIndex={-1} class="player__nextButton" classList={{ "player__btn--focused": focused() }} onClick={() => props.onOk()}>
       {t("player.next.button")}
     </button>
   );

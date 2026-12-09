@@ -170,6 +170,16 @@ describe("Player", () => {
     expect(focused()).toBe("player/playPause");
   });
 
+  it("shows focus on a player button by its fill, not by a ring", async () => {
+    await mount();
+    const pp = screen.getByRole("button", { name: "Pause" });
+    expect(pp.classList.contains("player__btn--focused")).toBe(true);
+    expect(document.querySelector(".player__ring--focused")).toBeNull();
+    press("ArrowRight");
+    expect(pp.classList.contains("player__btn--focused")).toBe(false);
+    expect(document.querySelectorAll(".player__btn--focused").length).toBe(1);
+  });
+
   it("shows the controls on mount and hides them after 5 s while playing", async () => {
     await mount();
     expect(hidden()).toBe(false);

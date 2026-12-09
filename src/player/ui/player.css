@@ -177,12 +177,12 @@
   height: 96px;
   border-radius: 50%;
   border: 0;
-  background: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-  outline: 5px solid transparent;
-  outline-offset: 5px;
+  outline: none;
 }
 .player__button {
   font-size: 24px;
@@ -196,8 +196,7 @@
   align-items: center;
   gap: 12px;
   white-space: nowrap;
-  outline: 5px solid transparent;
-  outline-offset: 5px;
+  outline: none;
 }
 /* ---- status in the middle ---- */
 
@@ -445,14 +444,13 @@
   align-self: flex-start;
   font-size: 24px;
   font-weight: 600;
-  background: #fff;
-  color: var(--bg);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
   border: 0;
   border-radius: 10px;
   padding: 16px 28px;
   white-space: nowrap;
-  outline: 5px solid transparent;
-  outline-offset: 5px;
+  outline: none;
 }
 .player__nextCountdown {
   font-size: 20px;
@@ -460,7 +458,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Last: wins over the transparent outline of every focusable above. */
-.player__ring--focused {
-  outline-color: #fff;
+/* Last: like every button in the app, focus is shown by the fill: white with dark text. No ring. */
+.player__btn--focused {
+  background: #fff;
+  color: var(--bg);
 }
