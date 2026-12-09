@@ -32,3 +32,4 @@ jobs:
       - run: shellcheck -x scripts/*.sh scripts/test/*.sh
       - run: bash scripts/test/deploy_tv_test.sh
       - run: bash scripts/test/release_notes_test.sh
+      - run: bash scripts/test/changelog_test.sh
