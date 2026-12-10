@@ -1,0 +1,112 @@
+/* The screensaver (Screensaver.tsx): over everything, the exit question (.exit, z-index 100) included.
+   left/top/width/height rather than inset: Titan's oldest TVs run Chrome 84. */
+.ss {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  z-index: 1000;
+  overflow: hidden;
+  background: #000;
+  color: var(--text);
+  animation: ss-in 1.5s ease-in-out backwards;
+}
+
+.ss__layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 1.5s ease-in-out;
+}
+
+.ss__layer--a {
+  animation: ss-a 20s ease-in-out infinite alternate;
+}
+
+.ss__layer--b {
+  animation: ss-b 20s ease-in-out infinite alternate;
+}
+
+.ss__layer--shown {
+  opacity: 1;
+}
+
+.ss__shade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 560px;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.45) 45%, rgba(0, 0, 0, 0) 100%);
+}
+
+.ss__info {
+  position: absolute;
+  bottom: 120px;
+  left: 120px;
+  width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  align-items: flex-start;
+  text-align: left;
+  animation: ss-in 0.6s ease-in-out backwards;
+}
+
+.ss__info--right {
+  left: 1080px;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.ss__logo {
+  display: block;
+  width: 520px;
+  max-height: 200px;
+  object-fit: contain;
+  object-position: left bottom;
+}
+
+.ss__info--right .ss__logo {
+  object-position: right bottom;
+}
+
+.ss__title {
+  font-size: 72px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.ss__line {
+  font-size: 28px;
+  color: #e5e7eb;
+}
+
+@keyframes ss-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ss-a {
+  from {
+    transform: scale(1.02) translate(0, 0);
+  }
+  to {
+    transform: scale(1.12) translate(-2%, -1.5%);
+  }
+}
+
+@keyframes ss-b {
+  from {
+    transform: scale(1.12) translate(1.5%, 1%);
+  }
+  to {
+    transform: scale(1.02) translate(0, 0);
+  }
+}
