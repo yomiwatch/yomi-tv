@@ -4,6 +4,10 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+### New Features
+
+- **Screensaver.** After 2 minutes without the remote, Yomi shows backdrops from your own library, mostly titles you have not watched yet and new ones more often. Any button takes you back to where you were.
+
 ### Changes & Improvements
 
 - **Two rows fully visible in Movies and Series.** In the Movies and Series overviews the row you are on and the row below it are both shown at full brightness; only the rows further away are dimmed.

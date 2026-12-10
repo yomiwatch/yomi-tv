@@ -113,6 +113,10 @@ Research date 2026-11-25, from public sources only (docs.titanos.tv, the public 
 - **Deeplinking:** used only for content metadata feeds, as `{AppBaseURL}/{path}` with `detail` / `watch` actions. Not needed for an app without a public catalogue. Source: https://docs.titanos.tv/metadata-feed-setup
 - **Storage:** localStorage (5–10 MB) and cookies both work and persist across power cycles. Source: https://docs.titanos.tv/cookies
 - **User agent:** contains `TitanOS/x.y` (Saphi models contain `WhaleTV/` or `SmartTvA/`). Parse fields; never allowlist full UA strings. Source: https://docs.titanos.tv/user-agents-specifications
+- **Screensaver:** the Titan SDK has no API to turn the system screensaver off or keep the screen awake. Its modules are `deviceInfo`, `accessibility`, `apps` and remote-control key mapping only. Source: https://docs.titanos.tv/titan-sdk
+  - The Titan docs say Titan OS runs on Chromium (https://docs.titanos.tv/introduction), so `navigator.wakeLock` might exist on newer models. **[UNCONFIRMED]** No page mentions it, and nobody has tested it on a TV. Chrome 84 models (Philips 2020-22, Saphi) are at the edge of Wake Lock support, so do not rely on it.
+  - **[UNCONFIRMED]** Whether the system screensaver or sleep timer runs during web video playback, and its timeout (assumed about 5 minutes).
+  - Decision: `keepAwake` stays a no-op in `src/platform/titan.ts`. Our own screensaver starts after 2 minutes idle, before the TV's. Support contact for questions: titan-sdk-support@titanos.tv.
 - **Analytics, privacy, consent:** **[UNCONFIRMED]** No developer-facing requirement was found. Titan uses OneTrust as its own CMP (https://www.titanos.tv/blog/titan-os-selects-onetrust-to-place-user-privacy-at-the-core-of-its-personalised-tv-experience). The general GDPR obligation for any tracking still applies.
 
 ## 3. Store listing assets
