@@ -4,6 +4,10 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+### Security
+
+- **Your TV only connects to your server over a secure connection.** When the TV is linked to your server, and every time it starts, it only uses a server address that starts with https. An insecure address is refused, so your TV's login is never sent across the network unencrypted.
+
 ## [0.9.0] - 2026-12-10
 
 ### Changes & Improvements

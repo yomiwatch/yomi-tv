@@ -38,6 +38,8 @@ export function Pairing(props: PairingProps): JSX.Element {
       return () => clearTimeout(id);
     },
     onState: setState,
+    // http only for a development Connect and server; the real ones are https.
+    allowHttp: import.meta.env.DEV,
   });
 
   onMount(() => {
