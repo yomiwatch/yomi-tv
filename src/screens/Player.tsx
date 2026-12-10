@@ -4,6 +4,7 @@
 import { createEffect, createMemo, createSignal, on, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { ApiError } from "@yomiwatch/sdk/api/errors";
 import { imageUrl } from "@yomiwatch/sdk/api/images";
+import { hidesSpoilers, spoilerHidden } from "@yomiwatch/sdk/api/items";
 import type { Detail } from "@yomiwatch/sdk/api/types";
 import { errorText, hasKey, t } from "../i18n";
 import { FocusNode, useFocusTree } from "../nav/solid";
@@ -23,7 +24,6 @@ import { useApp } from "../state/app";
 import { Button } from "../ui/Button";
 import { Loading } from "../ui/Loading";
 import { createToast, Toast } from "../ui/Toast";
-import { hidesSpoilers, safeStillPath } from "./spoilers";
 
 export const HIDE_CONTROLS_MS = 5000;
 export const SEEK_COMMIT_MS = 800;
@@ -482,7 +482,8 @@ export function Player(props: PlayerProps): JSX.Element {
             <NextEpisode
               item={n()}
               index={1}
-              stillUrl={imageUrl(api, safeStillPath(n(), hideSpoilers), 960)}
+              stillUrl={imageUrl(api, n().images.still, spoilerHidden(n(), hideSpoilers) ? 248 : 960)}
+              spoiler={spoilerHidden(n(), hideSpoilers)}
               countdown={autoplay() ? countdown() : null}
               onPlay={playNext}
             />

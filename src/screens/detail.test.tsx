@@ -287,7 +287,7 @@ describe("Detail · series", () => {
     );
   });
 
-  it("hide spoilers: episodes not started show no still; watched and started ones do", async () => {
+  it("hide spoilers: episodes not started show a small still, blurred; watched and started ones do not", async () => {
     const { container } = mount(100, seriesData(), { hideSpoilers: true });
     await flush();
     await flush();
@@ -295,7 +295,11 @@ describe("Detail · series", () => {
       container.querySelector(`.block[data-key="${key}"] .block__backdrop`)?.getAttribute("src") ?? null;
     expect(src("301")).toBe("http://s/still301?w=960");
     expect(src("304")).toBe("http://s/still304?w=960");
-    expect(src("305")).toBeNull();
+    expect(src("305")).toBe("http://s/still305?w=248");
+    const spoiler = (key: string) => container.querySelector(`.block[data-key="${key}"]`)!.classList.contains("block--spoiler");
+    expect(spoiler("301")).toBe(false);
+    expect(spoiler("304")).toBe(false);
+    expect(spoiler("305")).toBe(true);
     expect(container.querySelector(`.block[data-key="305"] .block__line1`)!.textContent).toBe("Episode title 5");
   });
 
