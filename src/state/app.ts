@@ -4,7 +4,7 @@
 import { createContext, createSignal, useContext } from "solid-js";
 import { serverTooOld } from "@yomiwatch/sdk/compat";
 import { ApiError, NetworkError, isUnauthorized } from "@yomiwatch/sdk/api/errors";
-import { nextServerUrl, pickBase, serverCandidates } from "@yomiwatch/sdk/api/pickBase";
+import { nextServerUrl, pickBase, secureServerUrl, serverCandidates } from "@yomiwatch/sdk/api/pickBase";
 import type { createTvApi, TvApi } from "@yomiwatch/sdk/api/tv";
 import type { Capabilities, Profile, ServerInfo } from "@yomiwatch/sdk/api/types";
 import { t } from "../i18n";
@@ -258,7 +258,9 @@ export function createAppState(deps: AppDeps): AppState {
       setServer(info);
       const next = info.url ? nextServerUrl(url, store.get(KEY_LAN), info.url, info.lanUrl ?? null) : url;
       if (next !== url) store.set(KEY_URL, next);
-      if (info.lanUrl && info.lanUrl !== store.get(KEY_LAN)) store.set(KEY_LAN, info.lanUrl);
+      // A reported LAN URL that is not https is never stored: the device token only travels over https.
+      const lan = secureServerUrl(info.lanUrl);
+      if (lan && lan !== store.get(KEY_LAN)) store.set(KEY_LAN, lan);
       else if (info.lanUrl === "") store.remove(KEY_LAN);
       if (serverTooOld(info)) {
         // This app needs a newer server: no profiles; the owner updates Yomi, then "Try again".

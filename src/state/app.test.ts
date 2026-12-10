@@ -113,6 +113,14 @@ describe("start with a LAN address", () => {
     expect(store.data.get("lanUrl")).toBe("https://lan.abc.yomi.direct:9443");
   });
 
+  it("never stores a reported url or lanUrl that is not https", async () => {
+    const { app, api, store } = setup({ stored });
+    api.server.mockResolvedValueOnce({ ...info([anna, ben]), url: "http://abc.yomi.direct:9443", lanUrl: "http://192.168.1.5:8098" });
+    await app.start();
+    expect(store.data.get("serverUrl")).toBe(PUB);
+    expect(store.data.get("lanUrl")).toBe(LAN);
+  });
+
   it("keeps a stored external port when the server reports the TV-port fallback", async () => {
     const EXT = "https://abc.yomi.direct:9443";
     const { app, api, store } = setup({ stored: { ...stored, serverUrl: EXT } });
