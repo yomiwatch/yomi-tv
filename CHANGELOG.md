@@ -11,6 +11,7 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 ### Changes & Improvements
 
 - **Two rows fully visible in Movies and Series.** In the Movies and Series overviews the row you are on and the row below it are both shown at full brightness; only the rows further away are dimmed.
+- **Clearer playback info.** In the player under Settings → Playback info, a video that plays without any conversion now says "Original picture and sound" instead of "Remux, straight from the server".
 
 ### Bug Fixes
 
