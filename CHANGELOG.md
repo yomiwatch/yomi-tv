@@ -4,6 +4,8 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-10
+
 ### New Features
 
 - **Screensaver.** After 2 minutes without the remote, Yomi shows backdrops from your own library, mostly titles you have not watched yet and new ones more often. Any button takes you back to where you were.
