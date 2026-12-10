@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { captureKeys, detectPlatform, onKey } from "./index";
+import { captureAllKeys, captureKeys, detectPlatform, onKey, watchKeys } from "./index";
 import { storage } from "@yomiwatch/sdk/storage";
 import { createTizen, TIZEN_KEYS, type TizenGlobals } from "./tizen";
 
@@ -240,5 +240,77 @@ describe("captureKeys", () => {
     expect(dialog).toHaveBeenCalledTimes(2);
     expect(screen).toHaveBeenCalledTimes(1);
     offScreen();
+  });
+});
+
+describe("key owners (captureKeys, captureAllKeys)", () => {
+  it("the newest owner gets the key first, also when an older owner wants it", () => {
+    const older = vi.fn();
+    const stopOlder = captureKeys(older);
+    const newer = vi.fn();
+    const stopNewer = captureKeys(newer);
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    expect(newer).toHaveBeenCalledTimes(1);
+    expect(older).not.toHaveBeenCalled();
+    stopNewer();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    expect(older).toHaveBeenCalledTimes(1);
+    stopOlder();
+  });
+
+  it("captureAllKeys takes every keydown, mapped or not, before older owners and onKey", () => {
+    const dialog = vi.fn();
+    const stopDialog = captureKeys(dialog);
+    const below = vi.fn();
+    const offBelow = onKey(below);
+    const raw = vi.fn();
+    window.addEventListener("keydown", raw);
+    const all = vi.fn();
+    const stopAll = captureAllKeys(all);
+    const unmapped = new KeyboardEvent("keydown", { key: "F13", cancelable: true });
+    window.dispatchEvent(unmapped);
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(all).toHaveBeenCalledTimes(2);
+    expect(all).toHaveBeenCalledWith(unmapped);
+    expect(unmapped.defaultPrevented).toBe(true);
+    expect(dialog).not.toHaveBeenCalled();
+    expect(below).not.toHaveBeenCalled();
+    expect(raw).not.toHaveBeenCalled();
+    stopAll();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(dialog).toHaveBeenCalledTimes(1);
+    stopDialog();
+    window.removeEventListener("keydown", raw);
+    offBelow();
+  });
+
+  it("an unmapped key passes a captureKeys owner untouched", () => {
+    const dialog = vi.fn();
+    const stop = captureKeys(dialog);
+    const raw = vi.fn();
+    window.addEventListener("keydown", raw);
+    const ev = new KeyboardEvent("keydown", { key: "F13", cancelable: true });
+    window.dispatchEvent(ev);
+    expect(dialog).not.toHaveBeenCalled();
+    expect(raw).toHaveBeenCalledTimes(1);
+    expect(ev.defaultPrevented).toBe(false);
+    stop();
+    window.removeEventListener("keydown", raw);
+  });
+});
+
+describe("watchKeys", () => {
+  it("sees every keydown, also one an owner takes, without stopping it", () => {
+    const all = vi.fn();
+    const stopAll = captureAllKeys(all);
+    const seen = vi.fn();
+    const off = watchKeys(seen);
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "F13" }));
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(all).toHaveBeenCalledTimes(1);
+    off();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "F13" }));
+    expect(seen).toHaveBeenCalledTimes(1);
+    stopAll();
   });
 });

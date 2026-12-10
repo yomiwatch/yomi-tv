@@ -3,6 +3,7 @@ import { backdropPath, displayTitle } from "@yomiwatch/sdk/api/items";
 import type { TvApi } from "@yomiwatch/sdk/api/tv";
 import type { Item } from "@yomiwatch/sdk/api/types";
 import { createSignal, onCleanup, Show, type JSX } from "solid-js";
+import { captureAllKeys } from "../platform";
 import { kindYear } from "./labels";
 import "./Screensaver.css";
 
@@ -20,8 +21,8 @@ export interface ScreensaverProps {
 /**
  * The screensaver: full-screen backdrops of titles, one every 15 s, cross-fading between two image layers
  * that slowly zoom and drift, with the logo (or the title) and "Movie · 2026" alternately bottom-left and
- * bottom-right. Every key closes it and does nothing else: a raw capture listener on window takes each
- * keydown (also keys the platform does not map) and the keyup that belongs to it.
+ * bottom-right. Every key closes it and does nothing else: it owns every keydown (also keys the platform does
+ * not map), before any dialog below it, and swallows the keyup that belongs to it.
  */
 export function Screensaver(props: ScreensaverProps): JSX.Element {
   let list = props.items;
@@ -84,19 +85,16 @@ export function Screensaver(props: ScreensaverProps): JSX.Element {
     window.addEventListener("keyup", up, true);
   }
 
-  const onKeyDown = (e: KeyboardEvent) => {
-    e.preventDefault();
-    e.stopImmediatePropagation();
+  const stopKeys = captureAllKeys((e) => {
     swallowKeyUp(e.key);
     props.onClose();
-  };
-  window.addEventListener("keydown", onKeyDown, true);
+  });
   schedule();
 
   onCleanup(() => {
     disposed = true;
     clearTimeout(timer);
-    window.removeEventListener("keydown", onKeyDown, true);
+    stopKeys();
   });
 
   const right = () => step() % 2 === 1;
