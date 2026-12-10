@@ -7,6 +7,7 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 ### Changes & Improvements
 
 - **Watched titles are no longer dimmed.** In the Movies and Series overviews a title you have watched keeps its full poster; the check at the top right shows it is watched.
+- **Lighter blur on hidden spoilers.** With Hide spoilers on, the stills of episodes you have not seen are blurred less, so you can still make out roughly what they show.
 
 ## [0.8.0] - 2026-12-10
 
