@@ -13,6 +13,7 @@ Checklist for the TV browser now and for DevView later. Items marked (DevView) n
 - [ ] The heart on a detail page toggles a favorite; Favorites shows the change, and it survives reopening the app.
 - [ ] Hold OK on an episode: after about half a second the episode menu opens, and letting go does not pick an action. A short OK still plays the episode at once on release. Check on Tizen and on Titan that the remote sends a keyup for OK (without it every OK on an episode would open the menu). Note whether 500 ms feels right: ____.
 - [ ] The check button next to the heart marks a movie or series (not) watched; Home and Movies/Series show the change.
+- [ ] Screensaver, on Tizen and on Titan: after 2 minutes without the remote it appears on Home, and over a paused film; the TV's own screensaver does not appear at 5 minutes; any key closes it without acting on the screen below (also over the "Exit Yomi?" question).
 
 ## Performance
 

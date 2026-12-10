@@ -17,6 +17,7 @@ import { Search } from "./screens/Search";
 import { AppContext, createAppState, useApp, type AppDeps, type Screen } from "./state/app";
 import { ExitDialog } from "./ui/ExitDialog";
 import { Loading } from "./ui/Loading";
+import { ScreensaverHost } from "./ui/ScreensaverHost";
 
 export interface AppProps {
   /** Everything but the focus getter, which App wires from the focus tree itself. */
@@ -58,6 +59,7 @@ function Shell(props: AppProps): JSX.Element {
         <Show when={app.exitPrompt()}>
           <ExitDialog onConfirm={() => app.confirmExit()} onCancel={() => app.cancelExit()} />
         </Show>
+        <ScreensaverHost />
       </div>
     </AppContext.Provider>
   );
