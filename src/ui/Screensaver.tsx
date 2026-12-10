@@ -31,13 +31,15 @@ export function Screensaver(props: ScreensaverProps): JSX.Element {
   const [step, setStep] = createSignal(0);
   const [current, setCurrent] = createSignal<Item>(list[0]);
   const backdrop = (item: Item) => imageUrl(props.api, backdropPath(item), 1920);
+  const logo = (item: Item) => imageUrl(props.api, item.images.logo, 640);
   const [layers, setLayers] = createSignal<(string | null)[]>([backdrop(list[0]), null]);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let disposed = false;
 
+  /** The next title's backdrop and logo, so neither pops in after the fade. */
   function preload(item: Item | undefined): void {
-    const src = item && backdrop(item);
-    if (src) new Image().src = src;
+    if (!item) return;
+    for (const src of [backdrop(item), logo(item)]) if (src) new Image().src = src;
   }
 
   function show(item: Item): void {
@@ -70,6 +72,11 @@ export function Screensaver(props: ScreensaverProps): JSX.Element {
       });
   }
 
+  /**
+   * A key's identity: key and keyCode, since the TVs map keys by keyCode and `key` may be "Unidentified" for
+   * Back or the color keys.
+   */
+  const id = (e: KeyboardEvent) => `${e.key}|${e.keyCode}`;
   /** Keys still held since they closed this overlay (their repeats and keyup may come after it is gone). */
   const held = new Set<string>();
   /**
@@ -85,13 +92,13 @@ export function Screensaver(props: ScreensaverProps): JSX.Element {
       window.removeEventListener("keyup", up, true);
     };
     const stopRepeats = captureAllKeys((e) => {
-      if (e.key !== key) return false;
+      if (id(e) !== key) return false;
       if (e.repeat) return true;
       done();
       return false;
     });
     const up = (e: KeyboardEvent) => {
-      if (e.key !== key) return;
+      if (id(e) !== key) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       done();
@@ -100,7 +107,7 @@ export function Screensaver(props: ScreensaverProps): JSX.Element {
   }
 
   const stopKeys = captureAllKeys((e) => {
-    swallowRest(e.key);
+    swallowRest(id(e));
     props.onClose();
   });
   schedule();
@@ -126,11 +133,11 @@ export function Screensaver(props: ScreensaverProps): JSX.Element {
       <div class="ss__shade" />
       <Show when={current()} keyed>
         {(item) => {
-          const logo = imageUrl(props.api, item.images.logo, 640);
+          const src = logo(item);
           return (
             <div class="ss__info" classList={{ "ss__info--right": right() }}>
-              {logo ? (
-                <img class="ss__logo" src={logo} alt={displayTitle(item)} />
+              {src ? (
+                <img class="ss__logo" src={src} alt={displayTitle(item)} />
               ) : (
                 <div class="ss__title">{displayTitle(item)}</div>
               )}

@@ -147,6 +147,50 @@ describe("Screensaver", () => {
     window.removeEventListener("keydown", down);
   });
 
+  it("keys the platform does not name (Unidentified) are told apart by keyCode", () => {
+    const down = vi.fn();
+    window.addEventListener("keydown", down);
+    mount();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Unidentified", keyCode: 10009 })); // closes
+    cleanup();
+    // another unidentified key: its repeat and keyup are not swallowed
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Unidentified", keyCode: 403, repeat: true }));
+    expect(down).toHaveBeenCalledTimes(1);
+    const up = vi.fn();
+    window.addEventListener("keyup", up);
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "Unidentified", keyCode: 403 }));
+    expect(up).toHaveBeenCalledTimes(1);
+    // the closing key's repeat still is
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Unidentified", keyCode: 10009, repeat: true }));
+    expect(down).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "Unidentified", keyCode: 10009 }));
+    expect(up).toHaveBeenCalledTimes(1);
+    window.removeEventListener("keydown", down);
+    window.removeEventListener("keyup", up);
+  });
+
+  it("preloads the next title's backdrop and logo", async () => {
+    const srcs: string[] = [];
+    const desc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src")!;
+    vi.spyOn(window, "Image").mockImplementation(function () {
+      const img = document.createElement("img");
+      Object.defineProperty(img, "src", {
+        set(v: string) {
+          srcs.push(v);
+          desc.set!.call(img, v);
+        },
+        get: () => desc.get!.call(img),
+      });
+      return img;
+    } as unknown as () => HTMLImageElement);
+    mount({ items: [item(1), item(2), item(3)] });
+    expect(srcs).toContain("http://srv/b2?w=1920");
+    expect(srcs).toContain("http://srv/l2?w=640");
+    await vi.advanceTimersByTimeAsync(SLIDE_MS);
+    expect(srcs).toContain("http://srv/b3?w=1920");
+    expect(srcs).toContain("http://srv/l3?w=640");
+  });
+
   it("stops its timers and key listener when removed", async () => {
     const more = vi.fn(async () => null);
     const down = vi.fn();
