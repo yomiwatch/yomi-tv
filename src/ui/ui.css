@@ -251,6 +251,14 @@
 .block--wide .block__backdrop {
   transform: none;
 }
+/* Hide spoilers: the still blurred, scaled up a little so the blur's soft edges stay outside the clip. */
+.block--spoiler .block__backdrop {
+  filter: blur(24px);
+  transform: translateX(-300px) scale(1.15);
+}
+.block--spoiler.block--wide .block__backdrop {
+  transform: scale(1.15);
+}
 .block__shade {
   position: absolute;
   inset: 0;

@@ -28,10 +28,9 @@ import { OverviewDialog } from "../ui/OverviewDialog";
 import { Row } from "../ui/Row";
 import { createToast, Toast } from "../ui/Toast";
 import { Backdrop } from "../ui/Backdrop";
-import { backdropPath, displayTitle, minutesLeft, resumeAt } from "@yomiwatch/sdk/api/items";
+import { backdropPath, displayTitle, hidesSpoilers, minutesLeft, resumeAt, spoilerHidden } from "@yomiwatch/sdk/api/items";
 import { EpisodeMenu } from "../ui/EpisodeMenu";
 import { episodeTitle, toBlock } from "./blockData";
-import { hidesSpoilers, safeStillPath } from "./spoilers";
 import "./Detail.css";
 
 const HOME_TTL_MS = 60000; // same cache entry as the Home screen
@@ -112,10 +111,14 @@ function durationText(durationS: number): string {
   return h > 0 ? t("detail.hoursMinutes", { h, m }) : t("detail.minutes", { m });
 }
 
-/** Episode block: still as backdrop, number, watched check, progress, `S1 · E4 · …` line. */
+/**
+ * Episode block: still as backdrop, number, watched check, progress, `S1 · E4 · …` line. With "hide spoilers"
+ * on, an episode not started shows its still blurred (a small one: it is blurred anyway).
+ */
 export function episodeBlock(ep: Item, api: Pick<TvApi, "absolute">, hide = false): BlockData {
   const se = { season: ep.season ?? "", episode: ep.episode ?? "" };
   const p = ep.progress;
+  const spoiler = spoilerHidden(ep, hide);
   const durationS = (ep as DetailData).durationS;
   let line2: string;
   if (p?.watched) line2 = t("detail.episodeWatched", se);
@@ -130,7 +133,8 @@ export function episodeBlock(ep: Item, api: Pick<TvApi, "absolute">, hide = fals
     title: episodeTitle(ep),
     line1: episodeTitle(ep),
     line2,
-    backdrop: imageUrl(api, safeStillPath(ep, hide), 960),
+    backdrop: imageUrl(api, ep.images.still, spoiler ? 248 : 960),
+    spoiler,
     logo: null,
     progress,
     watched: !!p?.watched,

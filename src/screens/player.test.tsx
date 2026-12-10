@@ -611,15 +611,15 @@ describe("Player", () => {
     expect(app.replace).toHaveBeenCalledWith({ name: "player", itemId: 8, startSeconds: 0 });
   });
 
-  it("next episode: the card shows its still, but not with hide spoilers on", async () => {
+  it("next episode: the card shows its still, blurred and small with hide spoilers on", async () => {
     for (const hideSpoilers of [false, true]) {
       const pb = fakePlayback();
       pb.clock.pos = 2970;
       await mount({ pb, hideSpoilers });
       await tick(1000);
-      const img = document.querySelector("img.player__nextStill");
-      if (hideSpoilers) expect(img).toBeNull();
-      else expect(img!.getAttribute("src")).toBe("http://srv/images/still8?w=960");
+      const img = document.querySelector(".player__nextStill > img");
+      expect(img!.getAttribute("src")).toBe(`http://srv/images/still8?w=${hideSpoilers ? 248 : 960}`);
+      expect(document.querySelector(".player__nextStill")!.classList.contains("player__nextStill--spoiler")).toBe(hideSpoilers);
       expect(screen.getByText("Half Loop")).toBeTruthy();
       cleanup();
     }

@@ -6,8 +6,10 @@ export interface BlockData {
   title: string;
   line1: string;
   line2: string;
-  /** 960 px backdrop URL. */
+  /** 960 px backdrop URL (smaller when it is shown blurred). */
   backdrop: string | null;
+  /** A spoiler ("hide spoilers"): the backdrop shows blurred. */
+  spoiler?: boolean;
   /** 300 px logo URL. */
   logo: string | null;
   /** 0-1 */
@@ -33,7 +35,11 @@ export function Block(props: BlockProps): JSX.Element {
   return (
     <div
       class="block"
-      classList={{ "block--wide": props.focused, "block--past": !!props.past && !props.focused }}
+      classList={{
+        "block--wide": props.focused,
+        "block--past": !!props.past && !props.focused,
+        "block--spoiler": !!props.data.spoiler,
+      }}
       data-key={props.data.key}
       style={props.x === undefined ? undefined : { transform: `translateX(${props.x}px)` }}
     >
