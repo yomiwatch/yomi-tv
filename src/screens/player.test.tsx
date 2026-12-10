@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from "@solidjs/testing-library";
+import { awake } from "../state/awake";
 import { createSignal } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@yomiwatch/sdk/api/errors";
@@ -341,6 +342,23 @@ describe("Player", () => {
       cleanup();
       expect(keepAwake).toHaveBeenLastCalledWith(false);
     } finally {
+      keepAwake.mockRestore();
+    }
+  });
+
+  it("a paused player does not release the TV's screensaver while ours is held", async () => {
+    const keepAwake = vi.spyOn(platform, "keepAwake");
+    try {
+      awake.hold("screensaver", true);
+      const { setState } = await mount();
+      setState({ kind: "paused" });
+      expect(keepAwake).not.toHaveBeenCalledWith(false);
+      cleanup();
+      expect(keepAwake).not.toHaveBeenCalledWith(false);
+      awake.hold("screensaver", false);
+      expect(keepAwake).toHaveBeenLastCalledWith(false);
+    } finally {
+      awake.hold("screensaver", false);
       keepAwake.mockRestore();
     }
   });

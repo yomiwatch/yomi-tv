@@ -8,6 +8,7 @@ import type { Detail } from "@yomiwatch/sdk/api/types";
 import { errorText, hasKey, t } from "../i18n";
 import { FocusNode, useFocusTree } from "../nav/solid";
 import { platform, type Key } from "../platform";
+import { awake } from "../state/awake";
 import { createHlsEngine } from "@yomiwatch/sdk/player/hlsAdapter";
 import { createPlayback, type Playback, type PlaybackApi } from "@yomiwatch/sdk/player/session";
 import { seekStep } from "@yomiwatch/sdk/player/timeline";
@@ -376,8 +377,8 @@ export function Player(props: PlayerProps): JSX.Element {
 
   // ---- screensaver and background ----
   // The TV's screensaver stays off while video plays or is about to (Samsung requires this).
-  createEffect(on(kind, (k) => platform.keepAwake(k === "playing" || k === "loading" || k === "retrying")));
-  onCleanup(() => platform.keepAwake(false));
+  createEffect(on(kind, (k) => awake.hold("playback", k === "playing" || k === "loading" || k === "retrying")));
+  onCleanup(() => awake.hold("playback", false));
   // Sent to the background (another app, the TV's home): pause, and play on when the app is back.
   let pausedInBackground = false;
   const onVisibility = () => {
