@@ -11,6 +11,7 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 ### Bug Fixes
 
 - **Fixed the text and buttons jumping on a movie or series page.** While a page opens, the description and buttons no longer shift down when the title logo appears; they stay where they are from the start.
+- **Fixed the player keeping Audio & subtitles selected.** When the player controls come back after hiding (by pausing, or pressing a key), the play/pause button is selected again, instead of Audio & subtitles or Settings.
 
 ## [0.7.0] - 2026-12-09
 

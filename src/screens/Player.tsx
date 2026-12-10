@@ -194,7 +194,11 @@ export function Player(props: PlayerProps): JSX.Element {
   function armHide(): void {
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => {
-      if (kind() === "playing" && !panel() && preview() === null) setVisible(false);
+      if (kind() === "playing" && !panel() && preview() === null) {
+        setVisible(false);
+        // The controls come back on play/pause; the next-episode card keeps its focus (OK works hidden).
+        if (tree.current() !== NEXT_ID) tree.focus("player/playPause");
+      }
     }, HIDE_CONTROLS_MS);
   }
   function showControls(): void {
