@@ -36,9 +36,6 @@
   height: 100%;
   object-fit: cover;
 }
-.poster__image--watched {
-  opacity: 0.55;
-}
 .poster__watched {
   position: absolute;
   top: 14px;

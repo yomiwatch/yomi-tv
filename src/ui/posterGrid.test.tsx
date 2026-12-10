@@ -177,13 +177,13 @@ describe("PosterGrid", () => {
 });
 
 describe("Poster", () => {
-  it("shows the checkmark and dimmed image when watched, a progress bar when in progress", async () => {
+  it("shows the checkmark (the image not dimmed) when watched, a progress bar when in progress", async () => {
     const { container } = mount(1000, {
       data: (i) => (i === 0 ? { ...poster(0), watched: true } : i === 1 ? { ...poster(1), progress: 0.25 } : poster(i)),
     });
     await flush();
     expect(byIndex(container, 0).querySelector(".poster__watched")).not.toBeNull();
-    expect(byIndex(container, 0).querySelector(".poster__image--watched")).not.toBeNull();
+    expect(byIndex(container, 0).querySelector(".poster__image")!.getAttribute("class")).toBe("poster__image");
     expect(byIndex(container, 1).querySelector(".poster__watched")).toBeNull();
     expect(byIndex(container, 1).querySelector<HTMLElement>(".poster__progress > div")!.style.width).toBe("25%");
     expect(byIndex(container, 0).querySelector(".poster__title")!.textContent).toBe("Title 0");

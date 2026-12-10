@@ -4,6 +4,10 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+### Changes & Improvements
+
+- **Watched titles are no longer dimmed.** In the Movies and Series overviews a title you have watched keeps its full poster; the check at the top right shows it is watched.
+
 ## [0.8.0] - 2026-12-10
 
 ### New Features

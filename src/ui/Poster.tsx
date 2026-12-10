@@ -24,7 +24,6 @@ export function Poster(props: { data: PosterData | undefined; focused: boolean; 
           {(src) => (
             <img
               class="poster__image"
-              classList={{ "poster__image--watched": !!props.data?.watched }}
               src={src()}
               alt=""
               decoding="async"
