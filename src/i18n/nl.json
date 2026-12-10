@@ -37,6 +37,7 @@
   "errors.not_favoritable": "Dit kan niet aan je lijst worden toegevoegd",
   "errors.image_not_found": "Afbeelding niet gevonden",
   "errors.invalid_start_position": "Starten vanaf dat punt kan niet",
+  "errors.invalid_track_index": "Deze audio of ondertiteling is niet beschikbaar",
   "errors.age_restricted": "Deze titel is niet beschikbaar voor dit profiel",
   "errors.file_unreadable": "Dit bestand kan niet worden gelezen",
   "errors.transcoder_busy": "Je server is bezig met andere video's. Probeer het zo meteen opnieuw",
