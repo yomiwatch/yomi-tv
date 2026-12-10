@@ -120,6 +120,33 @@ describe("Screensaver", () => {
     window.removeEventListener("keyup", up);
   });
 
+  it("swallows the repeats of the closing key until its keyup, also after it is removed", () => {
+    const down = vi.fn();
+    window.addEventListener("keydown", down);
+    mount();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    cleanup();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", repeat: true }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp" }));
+    expect(down).toHaveBeenCalledTimes(1); // only the other key
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter" }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", repeat: true }));
+    expect(down).toHaveBeenCalledTimes(2);
+    window.removeEventListener("keydown", down);
+  });
+
+  it("a new press of that key (its keyup never came) is no longer swallowed", () => {
+    const down = vi.fn();
+    window.addEventListener("keydown", down);
+    mount();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    cleanup();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    expect(down).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter" }));
+    window.removeEventListener("keydown", down);
+  });
+
   it("stops its timers and key listener when removed", async () => {
     const more = vi.fn(async () => null);
     const down = vi.fn();

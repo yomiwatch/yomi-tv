@@ -284,6 +284,19 @@ describe("key owners (captureKeys, captureAllKeys)", () => {
     offBelow();
   });
 
+  it("a captureAllKeys handler returning false leaves the key to the owners below", () => {
+    const dialog = vi.fn();
+    const stopDialog = captureKeys(dialog);
+    const stopAll = captureAllKeys((e) => e.key !== "Enter");
+    const ev = new KeyboardEvent("keydown", { key: "Enter", cancelable: true });
+    window.dispatchEvent(ev);
+    expect(dialog).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(dialog).toHaveBeenCalledTimes(1);
+    stopAll();
+    stopDialog();
+  });
+
   it("an unmapped key passes a captureKeys owner untouched", () => {
     const dialog = vi.fn();
     const stop = captureKeys(dialog);

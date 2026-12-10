@@ -22,7 +22,7 @@ export interface ScreensaverProps {
  * The screensaver: full-screen backdrops of titles, one every 15 s, cross-fading between two image layers
  * that slowly zoom and drift, with the logo (or the title) and "Movie · 2026" alternately bottom-left and
  * bottom-right. Every key closes it and does nothing else: it owns every keydown (also keys the platform does
- * not map), before any dialog below it, and swallows the keyup that belongs to it.
+ * not map), before any dialog below it, and swallows the repeats and the keyup of the key that closed it.
  */
 export function Screensaver(props: ScreensaverProps): JSX.Element {
   let list = props.items;
@@ -70,23 +70,37 @@ export function Screensaver(props: ScreensaverProps): JSX.Element {
       });
   }
 
-  /** Keys whose keyup is still to be swallowed (it may come after this overlay is gone). */
-  const pendingUp = new Set<string>();
-  function swallowKeyUp(key: string): void {
-    if (pendingUp.has(key)) return;
-    pendingUp.add(key);
+  /** Keys still held since they closed this overlay (their repeats and keyup may come after it is gone). */
+  const held = new Set<string>();
+  /**
+   * Swallows the rest of a held key: its auto-repeat keydowns and its keyup. A new press of that key (not a
+   * repeat: its keyup never came) ends this and goes through as usual.
+   */
+  function swallowRest(key: string): void {
+    if (held.has(key)) return;
+    held.add(key);
+    const done = () => {
+      held.delete(key);
+      stopRepeats();
+      window.removeEventListener("keyup", up, true);
+    };
+    const stopRepeats = captureAllKeys((e) => {
+      if (e.key !== key) return false;
+      if (e.repeat) return true;
+      done();
+      return false;
+    });
     const up = (e: KeyboardEvent) => {
       if (e.key !== key) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      pendingUp.delete(key);
-      window.removeEventListener("keyup", up, true);
+      done();
     };
     window.addEventListener("keyup", up, true);
   }
 
   const stopKeys = captureAllKeys((e) => {
-    swallowKeyUp(e.key);
+    swallowRest(e.key);
     props.onClose();
   });
   schedule();

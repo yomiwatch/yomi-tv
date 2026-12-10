@@ -19,7 +19,9 @@ export function ScreensaverHost(): JSX.Element {
   const app = useApp();
   const [items, setItems] = createSignal<Item[] | null>(null);
   const session = () => app.api() !== null && app.profile() !== null;
-  const allowed = () => session() && !NEVER_ON.has(app.screen().name) && !awake.playing();
+  /** Ours can work: a session, outside pairing, profiles and PIN (those are also reached with a session, through Switch profile). */
+  const canWork = () => session() && !NEVER_ON.has(app.screen().name);
+  const allowed = () => canWork() && !awake.playing();
 
   /** The idle request in flight; a key (the viewer is back) or a close cancels it. */
   let loading: AbortController | null = null;
@@ -70,8 +72,8 @@ export function ScreensaverHost(): JSX.Element {
     if (items() !== null) setItems(null);
   }
 
-  // Off while ours can work: with a session. Without one the TV's own screensaver is on.
-  createEffect(() => awake.hold("screensaver", session()));
+  // Off while ours can work; on pairing, profiles and PIN the TV's own screensaver is on.
+  createEffect(() => awake.hold("screensaver", canWork()));
   // The session gone, another screen (a 401 re-check) or playback: the overlay goes.
   createEffect(() => {
     if (!allowed()) untrack(close);

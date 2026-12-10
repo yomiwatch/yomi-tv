@@ -117,6 +117,35 @@ describe("ScreensaverHost", () => {
     expect(f.api.screensaver).toHaveBeenCalledTimes(2);
   });
 
+  it.each<Screen>([
+    { name: "profiles" },
+    { name: "pin", profile: { id: 1, name: "Jesse", color: "amber", hasPin: true } },
+  ])("on $name reached with a session (Switch profile) the TV's own screensaver is on; back on home it is off", async (s) => {
+    const f = fakeApp();
+    mount(f);
+    expect(keepAwake).toHaveBeenLastCalledWith(true);
+    f.setScreen(s);
+    expect(keepAwake).toHaveBeenLastCalledWith(false);
+    f.setScreen({ name: "home" });
+    expect(keepAwake).toHaveBeenLastCalledWith(true);
+  });
+
+  it("a held key: its repeats after the close reach nothing; after its keyup keys work again", async () => {
+    const f = fakeApp();
+    const m = mount(f);
+    m.tree().focus("home/a");
+    await vi.advanceTimersByTimeAsync(IDLE_MS);
+    expect(overlay()).not.toBeNull();
+    press("ArrowDown");
+    expect(overlay()).toBeNull();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", repeat: true }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", repeat: true }));
+    expect(m.tree().current()).toBe("home/a");
+    release("ArrowDown");
+    press("ArrowDown");
+    expect(m.tree().current()).toBe("home/b");
+  });
+
   it("not while a title plays; after playback stops, a full period", async () => {
     const f = fakeApp();
     mount(f);
@@ -228,6 +257,7 @@ describe("ScreensaverHost", () => {
     expect(overlay()).not.toBeNull();
     press("Enter");
     expect(overlay()).toBeNull();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", repeat: true }));
     expect(onCancel).not.toHaveBeenCalled();
     expect(onConfirm).not.toHaveBeenCalled();
     release("Enter");

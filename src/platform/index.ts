@@ -91,11 +91,14 @@ export function captureKeys(handler: (k: Key, e: KeyboardEvent) => void): () => 
   });
 }
 
-/** Like captureKeys, for every keydown, also keys the platform does not map (the screensaver). Returns a stop function. */
-export function captureAllKeys(handler: (e: KeyboardEvent) => void): () => void {
+/**
+ * Like captureKeys, for every keydown, also keys the platform does not map (the screensaver). A handler that
+ * returns false leaves that key to the owners below. Returns a stop function.
+ */
+export function captureAllKeys(handler: (e: KeyboardEvent) => boolean | void): () => void {
   return own((e) => {
+    if (handler(e) === false) return false;
     take(e);
-    handler(e);
     return true;
   });
 }
