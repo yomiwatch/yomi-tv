@@ -83,6 +83,16 @@ describe("Home", () => {
     expect(container.querySelector(".home")!.classList.contains("home--rows")).toBe(false);
   });
 
+  it("an unstarted next episode first in Continue watching: Play in the hero, no time left in its block", async () => {
+    const next = item(11, { kind: "episode", title: "Ep", seriesTitle: "MobLand", season: 1, episode: 5 });
+    const { container } = mount({ continueWatching: [next], recentlyAdded: [] });
+    await flush();
+    const play = screen.getByText(t("home.play"));
+    expect(play.closest("button")!.classList.contains("btn--focused")).toBe(true);
+    expect(container.textContent).not.toMatch(/\b0 min left/);
+    expect(container.textContent).toContain("S1 · E5");
+  });
+
   it("uses the first recently added item with Play when Continue watching is empty", async () => {
     const { container, app } = mount({ continueWatching: [], recentlyAdded: [item(21), item(22)] });
     await flush();

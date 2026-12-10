@@ -7,6 +7,7 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 ### Changes & Improvements
 
 - **Watched titles are no longer dimmed.** In the Movies and Series overviews a title you have watched keeps its full poster; the check at the top right shows it is watched.
+- **No "0 min left" for the next episode.** In Continue watching on Home, an episode you have not started yet shows only its season and episode, and the big button says Play instead of "Continue watching · 0 min left".
 - **Lighter blur on hidden spoilers.** With Hide spoilers on, the stills of episodes you have not seen are blurred less, so you can still make out roughly what they show.
 
 ## [0.8.0] - 2026-12-10

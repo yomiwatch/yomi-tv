@@ -1,7 +1,7 @@
 // Item → BlockData for the Home rows (and the detail pages' rows, Task 11).
 import { imageUrl } from "@yomiwatch/sdk/api/images";
 import type { TvApi } from "@yomiwatch/sdk/api/tv";
-import { backdropPath, displayTitle, minutesLeft } from "@yomiwatch/sdk/api/items";
+import { backdropPath, displayTitle, minutesLeft, resumeAt } from "@yomiwatch/sdk/api/items";
 import type { Item } from "@yomiwatch/sdk/api/types";
 import { t } from "../i18n";
 import type { BlockData } from "../ui/Block";
@@ -18,12 +18,15 @@ export function toBlock(item: Item, row: "continue" | "recent", api: ImageApi): 
   let line1 = item.title;
   let line2: string;
   if (row === "continue") {
-    const min = item.progress ? minutesLeft(item.progress) : 0;
+    // The next episode to watch has not started: no time left to show.
+    const started = resumeAt(item.progress) > 0;
+    const min = started ? minutesLeft(item.progress!) : 0;
+    const se = { season: item.season ?? "", episode: item.episode ?? "" };
     if (item.kind === "episode") {
       line1 = episodeTitle(item);
-      line2 = t("home.episodeLeft", { season: item.season ?? "", episode: item.episode ?? "", min });
+      line2 = started ? t("home.episodeLeft", { ...se, min }) : t("home.episodeNext", se);
     } else {
-      line2 = t("home.movieLeft", { min });
+      line2 = started ? t("home.movieLeft", { min }) : t("home.movie");
     }
   } else {
     line2 = kindYear(item);

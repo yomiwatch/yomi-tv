@@ -72,6 +72,13 @@ describe("toBlock", () => {
     expect(b.backdrop).toBeNull();
   });
 
+  it("continue + the next episode, not started: season/episode, no time left", () => {
+    for (const p of [undefined, { positionS: 0, durationS: 1500, watched: false }]) {
+      const b = toBlock(item({ kind: "episode", title: "Next", season: 1, episode: 5, progress: p }), "continue", api);
+      expect(b.line2).toBe("S1 · E5");
+    }
+  });
+
   it("recent movie: Movie · year", () => {
     const b = toBlock(item({ title: "Avengers", year: 2026 }), "recent", api);
     expect(b.line1).toBe("Avengers");

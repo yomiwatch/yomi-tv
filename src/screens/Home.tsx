@@ -11,7 +11,7 @@ import { Button } from "../ui/Button";
 import { Loading } from "../ui/Loading";
 import { MenuRail } from "../ui/MenuRail";
 import { Row } from "../ui/Row";
-import { backdropPath, displayTitle, minutesLeft } from "@yomiwatch/sdk/api/items";
+import { backdropPath, displayTitle, minutesLeft, resumeAt } from "@yomiwatch/sdk/api/items";
 import { toBlock } from "./blockData";
 import "./Home.css";
 
@@ -260,8 +260,8 @@ function Hero(props: { item: Item; api: TvApi; fromContinue: boolean; onPrimary:
   if (item.kind === "episode" && item.season !== undefined && item.episode !== undefined) {
     meta.push(t("home.seasonEpisode", { season: item.season, episode: item.episode }));
   }
-  const label = props.fromContinue
-    ? t("home.continueButton", { min: item.progress ? minutesLeft(item.progress) : 0 })
+  const label = props.fromContinue && resumeAt(item.progress) > 0
+    ? t("home.continueButton", { min: minutesLeft(item.progress!) })
     : t("home.play");
   return (
     <div class="home__hero">
