@@ -37,6 +37,7 @@
   "errors.not_favoritable": "This can't be added to your list",
   "errors.image_not_found": "Image not found",
   "errors.invalid_start_position": "Can't start from that point",
+  "errors.invalid_track_index": "This audio or subtitle track isn't available",
   "errors.age_restricted": "This title isn't available for this profile",
   "errors.file_unreadable": "This file can't be read",
   "errors.transcoder_busy": "Your server is busy with other videos. Try again in a moment",
