@@ -204,6 +204,68 @@ describe("ScreensaverHost", () => {
     expect(overlay()).not.toBeNull();
   });
 
+  it("a failed list keeps the TV's own screensaver on across screen changes, until a later success", async () => {
+    const f = fakeApp([
+      async () => {
+        throw new NetworkError("down");
+      },
+      async () => ({ items: [item(1)] }),
+    ]);
+    mount(f);
+    await vi.advanceTimersByTimeAsync(IDLE_MS);
+    expect(keepAwake).toHaveBeenLastCalledWith(false);
+    keepAwake.mockClear();
+    f.setScreen({ name: "movies" });
+    f.setScreen({ name: "home" });
+    expect(keepAwake).not.toHaveBeenCalledWith(true);
+    press("ArrowDown"); // a new idle period
+    await vi.advanceTimersByTimeAsync(IDLE_MS);
+    expect(keepAwake).toHaveBeenLastCalledWith(true);
+    expect(overlay()).not.toBeNull();
+  });
+
+  describe("in the background (another app, source or the TV's home)", () => {
+    let isHidden = false;
+    const setHidden = (h: boolean) => {
+      isHidden = h;
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+    beforeEach(() => {
+      isHidden = false;
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => isHidden });
+    });
+    afterEach(() => {
+      delete (document as { hidden?: boolean }).hidden; // back to Document.prototype's getter
+    });
+
+    it("the timer pauses; back in front, a full period before the overlay", async () => {
+      const f = fakeApp();
+      mount(f);
+      await vi.advanceTimersByTimeAsync(IDLE_MS / 2);
+      setHidden(true);
+      await vi.advanceTimersByTimeAsync(3 * 60_000);
+      expect(f.api.screensaver).not.toHaveBeenCalled();
+      setHidden(false);
+      expect(overlay()).toBeNull();
+      await vi.advanceTimersByTimeAsync(IDLE_MS - 1);
+      expect(f.api.screensaver).not.toHaveBeenCalled();
+      expect(overlay()).toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(overlay()).not.toBeNull();
+    });
+
+    it("an open overlay closes when the app goes to the background", async () => {
+      const f = fakeApp();
+      mount(f);
+      await vi.advanceTimersByTimeAsync(IDLE_MS);
+      expect(overlay()).not.toBeNull();
+      setHidden(true);
+      expect(overlay()).toBeNull();
+      setHidden(false);
+      expect(overlay()).toBeNull();
+    });
+  });
+
   it("a network error: no overlay, the TV's own screensaver back on, no error screen", async () => {
     const f = fakeApp([
       async () => {

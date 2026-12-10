@@ -14,6 +14,7 @@ Checklist for the TV browser now and for DevView later. Items marked (DevView) n
 - [ ] Hold OK on an episode: after about half a second the episode menu opens, and letting go does not pick an action. A short OK still plays the episode at once on release. Check on Tizen and on Titan that the remote sends a keyup for OK (without it every OK on an episode would open the menu). Note whether 500 ms feels right: ____.
 - [ ] The check button next to the heart marks a movie or series (not) watched; Home and Movies/Series show the change.
 - [ ] Screensaver, on Tizen and on Titan: after 2 minutes without the remote it appears on Home, and over a paused film; the TV's own screensaver does not appear at 5 minutes; any key closes it without acting on the screen below (also over the "Exit Yomi?" question).
+- [ ] Screensaver in the background, on Tizen and on Titan: switch to another app, source or the TV's home for more than 2 minutes, then back to Yomi: the screen you left shows, not the screensaver, and the first key acts on it; the screensaver comes 2 minutes later. Note whether the TV keeps or suspends Yomi's timers in the background: Tizen ____, Titan ____.
 
 ## Performance
 
