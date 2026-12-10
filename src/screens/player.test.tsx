@@ -200,6 +200,21 @@ describe("Player", () => {
     expect(focused()).toBe("player/timeline");
   });
 
+  it("the controls come back on play/pause after they hid, wherever focus was", async () => {
+    const { playback } = await mount();
+    press("ArrowRight");
+    expect(focused()).toBe("player/audio");
+    await tick(5000);
+    expect(hidden()).toBe(true);
+    press("ArrowUp");
+    expect(hidden()).toBe(false);
+    expect(focused()).toBe("player/playPause");
+    await tick(5000);
+    press(" "); // pause on the remote
+    expect(playback.togglePause).toHaveBeenCalledTimes(1);
+    expect(focused()).toBe("player/playPause");
+  });
+
   it("keeps the controls while paused", async () => {
     await mount({ pb: fakePlayback({ kind: "paused" }) });
     await tick(6000);
