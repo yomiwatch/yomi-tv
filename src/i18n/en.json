@@ -162,7 +162,7 @@
   "player.info.subOff": "Off",
   "player.info.subText": "Text",
   "player.info.subBurnIn": "Burned in",
-  "player.method.remux": "Remux, straight from the server",
+  "player.method.remux": "Original picture and sound",
   "player.method.audio": "Audio converted by the server",
   "player.method.video": "Video converted by the server",
   "player.next.button": "Next episode",

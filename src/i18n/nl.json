@@ -162,7 +162,7 @@
   "player.info.subOff": "Uit",
   "player.info.subText": "Tekst",
   "player.info.subBurnIn": "Ingebrand",
-  "player.method.remux": "Ompakken, direct van server",
+  "player.method.remux": "Origineel beeld en geluid",
   "player.method.audio": "Audio omgezet door de server",
   "player.method.video": "Video omgezet door de server",
   "player.next.button": "Volgende aflevering",
