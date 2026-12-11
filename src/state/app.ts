@@ -122,6 +122,7 @@ function sameScreen(a: Screen, b: Screen): boolean {
   if ((a.name === "detail" || a.name === "player") && (b.name === "detail" || b.name === "player")) {
     return a.itemId === b.itemId;
   }
+  if (a.name === "collection" && b.name === "collection") return a.id === b.id;
   return true;
 }
 

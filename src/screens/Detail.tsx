@@ -418,6 +418,7 @@ function DetailView(props: {
     try {
       await (on ? api.addFavorite(item.id) : api.removeFavorite(item.id));
       app.markStale(); // again once it is saved: a grid reopened meanwhile fetched the old state
+      app.invalidate("home"); // the Favorites row on Home
     } catch (e) {
       if (!alive) return;
       setFavorite(!on);

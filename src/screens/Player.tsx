@@ -295,7 +295,7 @@ export function Player(props: PlayerProps): JSX.Element {
           void playback.changeTracks(tr.audioIndex, tr.subtitleIndex);
         }
       }
-      if (panel() === "audio") tree.focus(tr ? audioOptionId(tr.audioIndex) : AUDIO_PANEL);
+      if (panel() === "audio") tree.focus(tr && detail()?.audio?.some((x) => x.index === tr.audioIndex) ? audioOptionId(tr.audioIndex) : AUDIO_PANEL);
     } catch {
       toast.show([t("player.trackChoiceFailed")]);
       if (panel() === "audio") tree.focus(AUDIO_PANEL);
