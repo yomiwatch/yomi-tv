@@ -363,3 +363,48 @@ describe("Home in the app", () => {
     expect(api.home).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Home extra rows", () => {
+  const all: HomeData = {
+    continueWatching: [item(11, { progress })],
+    recentlyAdded: [item(21)],
+    newEpisodes: [item(31, { kind: "episode", title: "Pilot", seriesTitle: "Show", season: 2, episode: 5 })],
+    collections: [{ id: 7, name: "Saga", images: { poster: "", backdrop: "" }, count: 3 }],
+    favorites: [item(41)],
+    discover: [item(51)],
+  };
+
+  it("shows the rows in order, empty and absent ones left out", async () => {
+    const { container } = mount(all);
+    await flush();
+    const titles = [...container.querySelectorAll(".row__title")].map((e) => e.textContent);
+    expect(titles).toEqual(["Continue watching", "New episodes", "Collections", "Favorites", "Discover", "Recently added"]);
+  });
+
+  it("an older server without the new fields: two rows", async () => {
+    const { container } = mount(full);
+    await flush();
+    expect(container.querySelectorAll(".row").length).toBe(2);
+  });
+
+  it("the hero falls back to the first new episode", async () => {
+    const { container } = mount({ ...all, continueWatching: [] });
+    await flush();
+    expect(container.querySelector(".home__hero")!.textContent).toContain("Show");
+  });
+
+  it("OK on a collection block opens the collection", async () => {
+    const { app } = mount(all, "row-collections/c7");
+    await flush();
+    press("Enter");
+    expect(app.go).toHaveBeenCalledWith({ name: "collection", id: 7 });
+  });
+
+  it("OK on a discover block opens its detail; focus restores there", async () => {
+    const { app, container } = mount(all, "row-discover/51");
+    await flush();
+    expect(container.querySelector(".home")!.classList.contains("home--rows")).toBe(true);
+    press("Enter");
+    expect(app.go).toHaveBeenCalledWith({ name: "detail", itemId: 51 });
+  });
+});

@@ -2,7 +2,7 @@
 import { imageUrl } from "@yomiwatch/sdk/api/images";
 import type { TvApi } from "@yomiwatch/sdk/api/tv";
 import { backdropPath, displayTitle, minutesLeft, resumeAt } from "@yomiwatch/sdk/api/items";
-import type { Item } from "@yomiwatch/sdk/api/types";
+import type { CollectionCard, Item } from "@yomiwatch/sdk/api/types";
 import { t } from "../i18n";
 import type { BlockData } from "../ui/Block";
 import { kindYear } from "../ui/labels";
@@ -14,7 +14,7 @@ export function episodeTitle(item: Item): string {
   return item.title || t("item.episodeN", { n: item.episode ?? "" });
 }
 
-export function toBlock(item: Item, row: "continue" | "recent", api: ImageApi): BlockData {
+export function toBlock(item: Item, row: "continue" | "new" | "plain", api: ImageApi): BlockData {
   let line1 = item.title;
   let line2: string;
   if (row === "continue") {
@@ -28,6 +28,9 @@ export function toBlock(item: Item, row: "continue" | "recent", api: ImageApi): 
     } else {
       line2 = started ? t("home.movieLeft", { min }) : t("home.movie");
     }
+  } else if (row === "new" && item.kind === "episode") {
+    line1 = episodeTitle(item);
+    line2 = t("home.newEpisode", { season: item.season ?? "", episode: item.episode ?? "" });
   } else {
     line2 = kindYear(item);
   }
@@ -40,5 +43,17 @@ export function toBlock(item: Item, row: "continue" | "recent", api: ImageApi): 
     backdrop: imageUrl(api, backdropPath(item), 960),
     logo: imageUrl(api, item.images.logo, 300),
     progress: p && p.durationS > 0 ? p.positionS / p.durationS : undefined,
+  };
+}
+
+/** A collection card as a Home block: its name and how many films it holds. */
+export function collectionBlock(c: CollectionCard, api: ImageApi): BlockData {
+  return {
+    key: `c${c.id}`,
+    title: c.name,
+    line1: c.name,
+    line2: t("home.collectionCount", { count: c.count }),
+    backdrop: imageUrl(api, c.images.backdrop, 960),
+    logo: null,
   };
 }

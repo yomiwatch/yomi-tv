@@ -10,9 +10,10 @@ import { Backdrop } from "../ui/Backdrop";
 import { Button } from "../ui/Button";
 import { Loading } from "../ui/Loading";
 import { MenuRail } from "../ui/MenuRail";
+import type { BlockData } from "../ui/Block";
 import { Row } from "../ui/Row";
 import { backdropPath, displayTitle, minutesLeft, resumeAt } from "@yomiwatch/sdk/api/items";
-import { toBlock } from "./blockData";
+import { collectionBlock, toBlock } from "./blockData";
 import "./Home.css";
 
 const HOME_TTL_MS = 60000;
@@ -31,13 +32,13 @@ const ROW_PITCH = 762;
 /** Step-2 background follows focus only after the moves settle: one 1920 image per pause, not per key repeat. */
 const BG_DEBOUNCE_MS = 200;
 
-type RowKind = "continue" | "recent";
-
 interface RowSpec {
   id: string;
-  kind: RowKind;
   title: string;
-  items: Item[];
+  blocks: BlockData[];
+  onOk: (i: number) => void;
+  /** The step-2 background for block i; undefined (collections) keeps the current one. */
+  bg: (i: number) => Item | undefined;
 }
 
 /** Home: loads `home()` through the cache, then a hero (step 1) over the rows (step 2). */
@@ -83,11 +84,39 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
   const app = useApp();
   const tree = useFocusTree();
   const api = props.api;
+  const play = (item: Item, startSeconds: number) => app.go({ name: "player", itemId: item.id, startSeconds });
+  const detail = (item: Item) => app.go({ name: "detail", itemId: item.id });
+  const itemRow = (id: string, title: string, items: Item[] | undefined, kind: "continue" | "new" | "plain"): RowSpec => ({
+    id,
+    title,
+    blocks: (items ?? []).map((it) => toBlock(it, kind, api)),
+    onOk: (i) => {
+      const it = items?.[i];
+      if (!it) return;
+      if (kind === "continue") play(it, it.progress?.positionS ?? 0);
+      else detail(it);
+    },
+    bg: (i) => items?.[i],
+  });
+  const cards = props.data.collections ?? [];
   const rows: RowSpec[] = [
-    { id: "row-continue", kind: "continue" as const, title: t("home.continueWatching"), items: props.data.continueWatching },
-    { id: "row-recent", kind: "recent" as const, title: t("home.recentlyAdded"), items: props.data.recentlyAdded },
-  ].filter((r) => r.items.length > 0);
-  const heroItem: Item | undefined = props.data.continueWatching[0] ?? props.data.recentlyAdded[0];
+    itemRow("row-continue", t("home.continueWatching"), props.data.continueWatching, "continue"),
+    itemRow("row-new", t("home.newEpisodes"), props.data.newEpisodes, "new"),
+    {
+      id: "row-collections",
+      title: t("home.collections"),
+      blocks: cards.map((c) => collectionBlock(c, api)),
+      onOk: (i: number) => {
+        const c = cards[i];
+        if (c) app.go({ name: "collection", id: c.id });
+      },
+      bg: () => undefined,
+    },
+    itemRow("row-favorites", t("home.favorites"), props.data.favorites, "plain"),
+    itemRow("row-discover", t("home.discover"), props.data.discover, "plain"),
+    itemRow("row-recent", t("home.recentlyAdded"), props.data.recentlyAdded, "plain"),
+  ].filter((r) => r.blocks.length > 0);
+  const heroItem: Item | undefined = props.data.continueWatching[0] ?? props.data.newEpisodes?.[0] ?? props.data.recentlyAdded[0];
   const heroFromContinue = props.data.continueWatching.length > 0;
 
   // Focus to start on: a restored id only if it still points at something on this screen.
@@ -97,7 +126,7 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
   let startIndex = 0;
   if (restored === "hero/continue" || restored === "hero/info") startId = restored;
   rows.forEach((r, ri) => {
-    const i = r.items.findIndex((it) => restored === `${r.id}/${it.id}`);
+    const i = r.blocks.findIndex((b) => restored === `${r.id}/${b.key}`);
     if (i >= 0) {
       startId = restored!;
       startRow = ri;
@@ -108,23 +137,13 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
   const [step, setStep] = createSignal<"hero" | "rows">(startRow >= 0 ? "rows" : "hero");
   const [rowPos, setRowPos] = createSignal(Math.max(0, startRow));
   const entries = rows.map((_, ri) => createSignal(ri === startRow ? startIndex : 0));
-  const [bgItem, setBgItem] = createSignal<Item | undefined>(startRow >= 0 ? rows[startRow].items[startIndex] : heroItem);
-
-  const play = (item: Item, startSeconds: number) => app.go({ name: "player", itemId: item.id, startSeconds });
-  const detail = (item: Item) => app.go({ name: "detail", itemId: item.id });
+  const [bgItem, setBgItem] = createSignal<Item | undefined>(startRow >= 0 ? rows[startRow].bg(startIndex) ?? heroItem : heroItem);
 
   function primary(): void {
     if (!heroItem) return;
     if (heroFromContinue) play(heroItem, heroItem.progress?.positionS ?? 0);
     else if (heroItem.kind === "series") detail(heroItem); // no episode to start: the detail page picks one
     else play(heroItem, 0);
-  }
-
-  function onRowOk(r: RowSpec, i: number): void {
-    const item = r.items[i];
-    if (!item) return;
-    if (r.kind === "continue") play(item, item.progress?.positionS ?? 0);
-    else detail(item);
   }
 
   // The step-2 background: immediate on entering step 2, debounced while moving inside it.
@@ -136,6 +155,7 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
   onCleanup(cancelBg);
   function showBg(item: Item | undefined): void {
     cancelBg();
+    if (!item) return; // a collection block: keep the current background
     if (step() !== "rows") {
       setBgItem(item);
       return;
@@ -202,7 +222,6 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
                   <div class="home__rowlist">
                     <For each={rows}>
                       {(r, ri) => {
-                        const blocks = r.items.map((it) => toBlock(it, r.kind, api));
                         const [entry, setEntry] = entries[ri()];
                         return (
                           <div
@@ -212,14 +231,14 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
                             <Row
                               id={r.id}
                               title={r.title}
-                              items={blocks}
+                              items={r.blocks}
                               index={1 + ri()}
                               entry={entry}
-                              onOk={(i) => onRowOk(r, i)}
+                              onOk={r.onOk}
                               onFocusItem={(i) => {
                                 setEntry(i);
                                 setRowPos(ri());
-                                showBg(r.items[i]);
+                                showBg(r.bg(i));
                                 setStep("rows");
                               }}
                             />

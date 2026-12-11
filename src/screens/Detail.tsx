@@ -266,7 +266,7 @@ function DetailView(props: {
       id: "row-recent",
       title: t("home.recentlyAdded"),
       items: recent,
-      block: (it) => toBlock(it, "recent", api),
+      block: (it) => toBlock(it, "plain", api),
       entry,
       setEntry,
       onOk: (it) => app.go({ name: "detail", itemId: it.id, from: props.from }),

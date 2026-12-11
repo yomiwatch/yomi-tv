@@ -7,6 +7,7 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 ### New Features
 
 - **Collections.** Open a collection on Home to see all its films together.
+- **More on Home.** Home now also shows new episodes of series you follow, collections, your favorites and titles to discover.
 
 ### Security
 
