@@ -105,7 +105,7 @@ Research date 2026-11-25, from public sources only (docs.titanos.tv, the public 
   Sources: https://docs.titanos.tv/performance-metrics, https://docs.titanos.tv/performance-optimization-strategies
 - **Titan SDK:** `npm install @titan-os/sdk`, or via CDN. It provides device info, keycodes (`getKeyCodes()`), accessibility (TTS, text magnification), and App Control.
   - It is recommended, and the navigation doc uses it to get the right Back keycode. **[UNCONFIRMED]** Whether QA strictly requires it.
-  - If you use a CSP, allow `*.titanos.tv` in connect-src.
+  - If you use a CSP, allow `*.titanos.tv` in connect-src. Ours (the TV app's Caddy site in the website repository) has `connect-src 'self' https:`, which covers it; loading the SDK from Titan's CDN would also need its host in `script-src`.
 
   Source: https://docs.titanos.tv/titan-sdk
 - **Accessibility (EAA):** native WAI-ARIA TTS is off by default. Call `accessibility.enableNativeReader()` to enable it, and respect text magnification. It is available on 2025+ models. Source: https://docs.titanos.tv/titan-sdk-accessibility
