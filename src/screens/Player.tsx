@@ -560,7 +560,7 @@ export function Player(props: PlayerProps): JSX.Element {
               index={1}
               stillUrl={imageUrl(api, n().images.still, spoilerHidden(n(), hideSpoilers) ? 248 : 960)}
               spoiler={spoilerHidden(n(), hideSpoilers)}
-              countdown={autoplay() ? countdown() : null}
+              countdown={autoplay() && countdownOn() ? countdown() : null}
               onPlay={playNext}
             />
           )}

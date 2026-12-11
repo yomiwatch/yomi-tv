@@ -776,10 +776,14 @@ describe("Player", () => {
       const { app } = await mount({ pb, detail: withSegs([{ kind: "credits", startS: 2600, endS: null, auto: false }]) });
       await tick(1000);
       expect(screen.getByText(t("player.next.button"))).toBeTruthy();
+      expect(screen.queryByText(/^Starts in/)).toBeNull();
       await tick(15000);
       expect(app.replace).not.toHaveBeenCalled();
+      expect(screen.queryByText(/^Starts in/)).toBeNull();
       pb.clock.pos = 2975;
-      await tick(12000);
+      await tick(1000);
+      expect(screen.getByText(/^Starts in/)).toBeTruthy();
+      await tick(11000);
       expect(app.replace).toHaveBeenCalled();
     });
   });
