@@ -4,6 +4,8 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-11
+
 ### New Features
 
 - **Skip intros and recaps.** A button skips the intro of a movie or the intro or recap of an episode; a recap Yomi is sure about is skipped by itself.
