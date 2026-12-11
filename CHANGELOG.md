@@ -4,6 +4,8 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-11
+
 ### New Features
 
 - **More on Home.** Home now also shows new episodes of series you follow, your collections, your favorites and titles to discover; open a collection to see all its films together.
