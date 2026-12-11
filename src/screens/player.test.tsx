@@ -191,15 +191,27 @@ describe("Player", () => {
     expect(hidden()).toBe(true);
   });
 
-  it("a key shows the hidden controls and does nothing else", async () => {
+  it("an arrow shows the hidden controls and does nothing else", async () => {
     const { playback } = await mount();
     await tick(5000);
     expect(hidden()).toBe(true);
-    press("Enter"); // focus is on play/pause
+    press("ArrowUp");
     expect(hidden()).toBe(false);
+    expect(focused()).toBe("player/playPause");
     expect(playback.togglePause).not.toHaveBeenCalled();
     press("ArrowUp");
     expect(focused()).toBe("player/timeline");
+  });
+
+  it("OK with the controls hidden pauses at once and shows the controls", async () => {
+    const { playback } = await mount();
+    press("ArrowRight"); // focus away from play/pause before the controls hide
+    await tick(5000);
+    expect(hidden()).toBe(true);
+    press("Enter");
+    expect(playback.togglePause).toHaveBeenCalledTimes(1);
+    expect(hidden()).toBe(false);
+    expect(focused()).toBe("player/playPause");
   });
 
   it("the controls come back on play/pause after they hid, wherever focus was", async () => {

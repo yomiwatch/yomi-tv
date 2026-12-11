@@ -463,8 +463,13 @@ export function Player(props: PlayerProps): JSX.Element {
       if (panel()) return false; // the panel's own focus column
       if (!visible()) {
         showControls();
-        // OK on the next-episode card works with the controls hidden; any other key only shows them.
-        return !(k === "ok" && tree.current() === NEXT_ID);
+        // OK on the next-episode card works with the controls hidden; any other OK pauses at once
+        // (focus is then on play/pause, see armHide). Other keys only show the controls.
+        if (k !== "ok") return true;
+        if (tree.current() === NEXT_ID) return false;
+        tree.focus("player/playPause");
+        playback.togglePause();
+        return true;
       }
       showControls();
       if (tree.current() === "player/timeline" && (k === "left" || k === "right")) {
