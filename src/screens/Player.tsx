@@ -255,6 +255,9 @@ export function Player(props: PlayerProps): JSX.Element {
     const d = playback.decision();
     return d && d.subtitle ? d.subtitleIndex : null;
   };
+  // Whether the title has a choice of its own on the server (what "Use profile default" undoes).
+  const [ownChoice, setOwnChoice] = createSignal<boolean | null>(null);
+  const hasOwnChoice = () => ownChoice() ?? detail()?.tracks?.source === "title";
   function chooseTracks(audio: number | null, sub: number | null): void {
     const k = kind();
     if (k !== "playing" && k !== "paused" && k !== "ended") return; // the session ignores it then
@@ -264,7 +267,41 @@ export function Player(props: PlayerProps): JSX.Element {
     // The server remembers the choice per title as languages; an untagged subtitle is not stored
     // (the switch above still happens). Best effort: playback goes on.
     const choice = trackChoice(detail(), audio, sub);
-    if (choice) tv.trackChoice(itemId, choice).catch(() => toast.show([t("player.trackChoiceFailed")]));
+    if (choice) {
+      setOwnChoice(true);
+      tv.trackChoice(itemId, choice).catch(() => toast.show([t("player.trackChoiceFailed")]));
+    }
+  }
+  let resetting = false;
+  async function resetTracks(): Promise<void> {
+    if (resetting) return;
+    resetting = true;
+    try {
+      await tv.clearTrackChoice(itemId);
+    } catch {
+      toast.show([t("player.trackChoiceFailed")]);
+      resetting = false;
+      return;
+    }
+    setOwnChoice(false); // the server no longer has a choice for the title
+    try {
+      const d = await tv.item(itemId);
+      setDetail(d);
+      const tr = d.tracks;
+      const k = kind();
+      if (tr && (k === "playing" || k === "paused" || k === "ended")) {
+        if (tr.audioIndex !== currentAudio() || tr.subtitleIndex !== currentSub()) {
+          setPending({ audio: tr.audioIndex, sub: tr.subtitleIndex });
+          void playback.changeTracks(tr.audioIndex, tr.subtitleIndex);
+        }
+      }
+      if (panel() === "audio") tree.focus(tr ? audioOptionId(tr.audioIndex) : AUDIO_PANEL);
+    } catch {
+      toast.show([t("player.trackChoiceFailed")]);
+      if (panel() === "audio") tree.focus(AUDIO_PANEL);
+    } finally {
+      resetting = false;
+    }
   }
 
   // ---- panels ----
@@ -522,6 +559,7 @@ export function Player(props: PlayerProps): JSX.Element {
             subtitleIndex={currentSub()}
             onAudio={(a) => chooseTracks(a, currentSub())}
             onSubtitle={(s) => chooseTracks(currentAudio(), s)}
+            onReset={hasOwnChoice() ? () => void resetTracks() : undefined}
           />
         </Show>
         <Show when={panel() === "settings"}>

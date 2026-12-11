@@ -7,10 +7,13 @@ import "./player.css";
 
 export const AUDIO_PANEL = "player/audioPanel";
 export const audioOptionId = (index: number) => `${AUDIO_PANEL}/a${index}`;
+export const AUDIO_PANEL_RESET = `${AUDIO_PANEL}/reset`;
 export const subtitleOptionId = (index: number | null) => (index === null ? `${AUDIO_PANEL}/off` : `${AUDIO_PANEL}/s${index}`);
 
 /** Focus index offset of the subtitle options, after every audio option. */
 const SUBS = 10_000;
+/** Focus index of the reset option, after everything else. */
+const RESET = 2 * SUBS;
 
 export interface AudioPanelProps {
   audio: AudioTrack[];
@@ -20,6 +23,8 @@ export interface AudioPanelProps {
   subtitleIndex: number | null;
   onAudio: (index: number) => void;
   onSubtitle: (index: number | null) => void;
+  /** Present when the title has its own choice: go back to the profile's tracks. */
+  onReset?: () => void;
 }
 
 /** Right panel: AUDIO and SUBTITLES lists, one focus column. Choosing keeps the panel open. */
@@ -67,6 +72,13 @@ export function AudioPanel(props: AudioPanelProps): JSX.Element {
               )}
             </For>
           </section>
+          <Show when={props.onReset}>
+            {(reset) => (
+              <section class="player__section">
+                <Option id={AUDIO_PANEL_RESET} index={RESET} label={t("player.tracksProfileDefault")} detail="" chosen={false} onOk={() => reset()()} />
+              </section>
+            )}
+          </Show>
         </div>
       </FocusNode>
     </aside>

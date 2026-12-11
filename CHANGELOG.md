@@ -8,6 +8,7 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 - **Collections.** Open a collection on Home to see all its films together.
 - **More on Home.** Home now also shows new episodes of series you follow, collections, your favorites and titles to discover.
+- **Back to your profile's tracks.** In the player's Audio & subtitles panel, "Use profile default" undoes the audio and subtitle choice you made for a title.
 
 ### Security
 
