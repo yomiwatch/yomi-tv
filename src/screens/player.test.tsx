@@ -698,6 +698,92 @@ describe("Player", () => {
     expect(app.replace).toHaveBeenCalledWith({ name: "player", itemId: 8, startSeconds: 0 });
   });
 
+  describe("segments", () => {
+    const withSegs = (segments: NonNullable<Detail["segments"]>, base: Detail = episode): Detail => ({ ...base, segments });
+    const skipText = (k: "intro" | "recap") => t(`player.skip.${k}`);
+
+    it("shows Skip intro inside the intro and skips to its end", async () => {
+      const pb = fakePlayback();
+      pb.clock.pos = 20;
+      const { playback } = await mount({ pb, detail: withSegs([{ kind: "intro", startS: 10, endS: 60, auto: false }]) });
+      await tick(1000);
+      expect(screen.getByText(skipText("intro"))).toBeTruthy();
+      expect(focused()).toBe("player/skip");
+      press("Enter");
+      expect(playback.seekTo).toHaveBeenCalledWith(60);
+      pb.clock.pos = 60;
+      await tick(1000);
+      expect(screen.queryByText(skipText("intro"))).toBeNull();
+    });
+
+    it("skips a certain recap once", async () => {
+      const pb = fakePlayback();
+      pb.clock.pos = 0;
+      const { playback } = await mount({ pb, detail: withSegs([{ kind: "recap", startS: 0, endS: 90, auto: true }]) });
+      await tick(1000);
+      expect(playback.seekTo).toHaveBeenCalledWith(90);
+      expect(playback.seekTo).toHaveBeenCalledTimes(1);
+      expect(screen.getByText(t("player.skipped.recap"))).toBeTruthy();
+      pb.clock.pos = 10;
+      await tick(1000);
+      expect(playback.seekTo).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText(skipText("recap"))).toBeNull(); // the viewer went back: the recap plays
+    });
+
+    it("starting past the recap does nothing", async () => {
+      const pb = fakePlayback();
+      pb.clock.pos = 300;
+      const { playback } = await mount({ pb, detail: withSegs([{ kind: "recap", startS: 0, endS: 90, auto: true }]) });
+      await tick(1000);
+      expect(playback.seekTo).not.toHaveBeenCalled();
+      expect(screen.queryByText(t("player.skipped.recap"))).toBeNull();
+    });
+
+    it("uncertain recap: button, no automatic skip", async () => {
+      const pb = fakePlayback();
+      pb.clock.pos = 5;
+      const { playback } = await mount({ pb, detail: withSegs([{ kind: "recap", startS: 0, endS: 90, auto: false }]) });
+      await tick(1000);
+      expect(playback.seekTo).not.toHaveBeenCalled();
+      expect(screen.getByText(skipText("recap"))).toBeTruthy();
+    });
+
+    it("movie: the skip button works, no Next card", async () => {
+      const pb = fakePlayback();
+      pb.clock.pos = 20;
+      await mount({ pb, detail: withSegs([{ kind: "intro", startS: 10, endS: 60, auto: false }], movie) });
+      await tick(1000);
+      expect(screen.getByText(skipText("intro"))).toBeTruthy();
+      expect(screen.queryByText(t("player.next.button"))).toBeNull();
+    });
+
+    it("certain credits: card and countdown at the credits start", async () => {
+      const pb = fakePlayback();
+      pb.clock.pos = 2500;
+      const { app } = await mount({ pb, detail: withSegs([{ kind: "credits", startS: 2600, endS: null, auto: true }]) });
+      await tick(1000);
+      expect(screen.queryByText(t("player.next.button"))).toBeNull();
+      pb.clock.pos = 2600;
+      await tick(1000);
+      expect(screen.getByText(t("player.next.button"))).toBeTruthy();
+      await tick(11000);
+      expect(app.replace).toHaveBeenCalledWith({ name: "player", itemId: 8, startSeconds: 0 });
+    });
+
+    it("uncertain credits: card without countdown until 30 s before the end", async () => {
+      const pb = fakePlayback();
+      pb.clock.pos = 2600;
+      const { app } = await mount({ pb, detail: withSegs([{ kind: "credits", startS: 2600, endS: null, auto: false }]) });
+      await tick(1000);
+      expect(screen.getByText(t("player.next.button"))).toBeTruthy();
+      await tick(15000);
+      expect(app.replace).not.toHaveBeenCalled();
+      pb.clock.pos = 2975;
+      await tick(12000);
+      expect(app.replace).toHaveBeenCalled();
+    });
+  });
+
   it("next episode: the card shows its still, blurred and small with hide spoilers on", async () => {
     for (const hideSpoilers of [false, true]) {
       const pb = fakePlayback();

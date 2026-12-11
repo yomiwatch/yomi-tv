@@ -12,11 +12,13 @@ import { platform, type Key } from "../platform";
 import { awake } from "../state/awake";
 import { createHlsEngine } from "@yomiwatch/sdk/player/hlsAdapter";
 import { createPlayback, type Playback, type PlaybackApi } from "@yomiwatch/sdk/player/session";
+import { createAutoSkip, nextCard, skippable } from "@yomiwatch/sdk/player/segments";
 import { seekStep } from "@yomiwatch/sdk/player/timeline";
 import { AudioPanel, audioOptionId, AUDIO_PANEL } from "../player/ui/AudioPanel";
 import { Controls } from "../player/ui/Controls";
 import { playerTitle } from "../player/ui/format";
 import { NextEpisode, NEXT_ID } from "../player/ui/NextEpisode";
+import { SkipButton, SKIP_ID } from "../player/ui/SkipButton";
 import { trackChoice } from "../player/trackChoice";
 import { SettingsPanel, SUBTITLE_SIZES, type SubtitleSize } from "../player/ui/SettingsPanel";
 import "../player/ui/player.css";
@@ -27,8 +29,6 @@ import { createToast, Toast } from "../ui/Toast";
 
 export const HIDE_CONTROLS_MS = 5000;
 export const SEEK_COMMIT_MS = 800;
-/** The next-episode card shows from this many seconds before the end. */
-export const NEXT_CARD_S = 30;
 export const AUTOPLAY_COUNTDOWN_S = 10;
 const TICK_MS = 500;
 
@@ -179,10 +179,17 @@ export function Player(props: PlayerProps): JSX.Element {
     }
     return 0;
   }
+  const autoSkip = createAutoSkip();
   function sample(): void {
     const p = playback.position();
     setPos(p);
     setDur(playback.duration() || detail()?.durationS || 0);
+    const to = autoSkip.check(detail()?.segments, p, dur());
+    if (to !== undefined) {
+      setPos(to);
+      void playback.seekTo(to);
+      toast.show([t("player.skipped.recap")]);
+    }
     setBuffered(p + bufferedAhead());
   }
   const ticker = setInterval(sample, TICK_MS);
@@ -198,7 +205,7 @@ export function Player(props: PlayerProps): JSX.Element {
       if (kind() === "playing" && !panel() && preview() === null) {
         setVisible(false);
         // The controls come back on play/pause; the next-episode card keeps its focus (OK works hidden).
-        if (tree.current() !== NEXT_ID) tree.focus("player/playPause");
+        if (tree.current() !== NEXT_ID && tree.current() !== SKIP_ID) tree.focus("player/playPause");
       }
     }, HIDE_CONTROLS_MS);
   }
@@ -378,8 +385,15 @@ export function Player(props: PlayerProps): JSX.Element {
   // A memo: pos() changes every tick, the effects below must run only when this flips.
   const showNext = createMemo(() => {
     const k = kind();
-    return !!nextItem() && dur() > 0 && pos() >= dur() - NEXT_CARD_S && (k === "playing" || k === "paused" || k === "ended");
+    return !!nextItem() && dur() > 0 && pos() >= nextCard(detail()?.segments, dur()).showAt && (k === "playing" || k === "paused" || k === "ended");
   });
+  // A certain recap is skipped by itself; when the viewer goes back into it, it plays (no button).
+  const skip = createMemo(() => {
+    const s = skippable(detail()?.segments, pos(), dur());
+    return s?.kind === "recap" && s.auto ? undefined : s;
+  });
+  const skipKind = createMemo(() => (skip()?.kind === "recap" ? "recap" : skip() ? "intro" : null));
+  const countdownOn = createMemo(() => showNext() && pos() >= nextCard(detail()?.segments, dur()).countdownAt);
   const [countdown, setCountdown] = createSignal(AUTOPLAY_COUNTDOWN_S);
   createEffect(
     on(showNext, (shown) => {
@@ -390,9 +404,15 @@ export function Player(props: PlayerProps): JSX.Element {
       if (!panel()) tree.focus(NEXT_ID);
     }),
   );
+  createEffect(
+    on(skipKind, (k) => {
+      if (k && !panel()) tree.focus(SKIP_ID);
+      else if (!k && tree.current() === SKIP_ID) tree.focus("player/playPause");
+    }),
+  );
   createEffect(() => {
     // Paused playback or an open panel (the card is hidden then) pauses the countdown; it resumes where it was.
-    if (!showNext() || !autoplay() || kind() === "paused" || panel()) return;
+    if (!countdownOn() || !autoplay() || kind() === "paused" || panel()) return;
     const h = setInterval(() => {
       const n = countdown() - 1;
       setCountdown(n);
@@ -466,7 +486,7 @@ export function Player(props: PlayerProps): JSX.Element {
         // OK on the next-episode card works with the controls hidden; any other OK pauses at once
         // (focus is then on play/pause, see armHide). Other keys only show the controls.
         if (k !== "ok") return true;
-        if (tree.current() === NEXT_ID) return false;
+        if (tree.current() === NEXT_ID || tree.current() === SKIP_ID) return false;
         tree.focus("player/playPause");
         playback.togglePause();
         return true;
@@ -516,6 +536,20 @@ export function Player(props: PlayerProps): JSX.Element {
             onTimelineOk={commitPreview}
             onAudio={() => openPanel("audio")}
             onSettings={() => openPanel("settings")}
+          />
+        </Show>
+
+        <Show when={skipKind() && !showNext() && !panel()}>
+          <SkipButton
+            kind={skipKind() === "recap" ? "recap" : "intro"}
+            index={3}
+            onSkip={() => {
+              const s = skip();
+              if (!s) return;
+              const to = s.endS ?? dur();
+              setPos(to);
+              void playback.seekTo(to);
+            }}
           />
         </Show>
 

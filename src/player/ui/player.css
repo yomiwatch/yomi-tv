@@ -449,6 +449,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.player__skip {
+  position: absolute;
+  right: 96px;
+  bottom: 330px;
+  padding: 24px;
+  border-radius: 14px;
+  background: rgba(11, 13, 16, 0.92);
+}
+.player__skip .player__nextButton {
+  margin-top: 0;
+}
 .player__nextButton {
   margin-top: 8px;
   align-self: flex-start;
