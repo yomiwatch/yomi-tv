@@ -23,6 +23,7 @@ export type Screen =
   | { name: "series" }
   | { name: "favorites" }
   | { name: "search" }
+  | { name: "collection"; id: number }
   /** `from`: the section it was opened from, so choosing that section in the menu pops back to it. */
   | { name: "detail"; itemId: number; from?: Section }
   | { name: "player"; itemId: number; startSeconds: number }

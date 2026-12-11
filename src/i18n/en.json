@@ -207,6 +207,7 @@
   "favorites.all": "All",
   "favorites.movies": "Movies",
   "favorites.series": "Series",
+  "collection.unavailable": "This collection isn't available",
   "favorites.empty": "No favorites yet",
   "favorites.emptyHint": "Add titles with the heart on a title's page.",
   "favorites.emptyKind.movie": "No movies in your favorites.",

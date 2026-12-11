@@ -4,6 +4,10 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+### New Features
+
+- **Collections.** Open a collection on Home to see all its films together.
+
 ### Security
 
 - **Your TV only connects to your server over a secure connection.** When the TV is linked to your server, and every time it starts, it only uses a server address that starts with https. An insecure address is refused, so your TV's login is never sent across the network unencrypted.

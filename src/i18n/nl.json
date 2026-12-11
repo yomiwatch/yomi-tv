@@ -207,6 +207,7 @@
   "favorites.all": "Alles",
   "favorites.movies": "Films",
   "favorites.series": "Series",
+  "collection.unavailable": "Deze collectie is niet beschikbaar",
   "favorites.empty": "Nog geen favorieten",
   "favorites.emptyHint": "Voeg titels toe met het hartje op de pagina van een titel.",
   "favorites.emptyKind.movie": "Je hebt geen films bij je favorieten.",
