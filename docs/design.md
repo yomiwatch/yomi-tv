@@ -70,7 +70,7 @@ The mark ("Ribbon Y") and the wordmark (the mark's Y followed by "omi" drawn as 
 
 ## Hosting and releases
 
-- **A static site on an own domain**, `https://tv-app.yomi.watch`, served by Caddy on the Yomi Connect VPS. The URL is what Titan registers and pairing is stored per origin, so it must stay stable; an own domain survives a change of host.
+- **A static site on an own domain**, `https://tv-app.yomi.watch`, served by Caddy on the website's VPS (yomi.watch; the Yomi Connect VPS until December 2026, so the pairing service runs on a server with nothing else on it). The URL is what Titan registers and pairing is stored per origin, so it must stay stable; an own domain survives a change of host.
 - **Signed releases.** A GitHub release builds, signs (in a separate environment from the deploy key) and deploys over SSH to a user that can only run an activate command; the VPS accepts only signed tarballs of plain files and rolls back if Caddy does not serve the new version. The same mechanism as Connect's. Details in [operations.md](operations.md).
 
 ## Not done on purpose

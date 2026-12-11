@@ -28,7 +28,7 @@ The shared core (API client, pairing, playback, i18n logic) is the SDK `@yomiwat
 
 ## Hosting, releases and store packages
 
-See [docs/operations.md](docs/operations.md): the hosting on the Yomi Connect VPS (`https://tv-app.yomi.watch`), the release workflow and the Samsung Tizen package.
+See [docs/operations.md](docs/operations.md): the hosting on the website's VPS (`https://tv-app.yomi.watch`), the release workflow and the Samsung Tizen package.
 
 ## TV check
 

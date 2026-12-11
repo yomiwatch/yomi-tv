@@ -4,7 +4,7 @@
 # small yomi-tv-activate of its own: it checks the header, the checksum and
 # the signature (ssh-keygen -Y verify, namespace yomi-tv-release), refuses an
 # installed version and unpacks the archive. The real yomi-tv-activate and
-# its checks are tested in yomi-connect (deploy/test/tv_activate_test.sh).
+# its checks are tested in the website repository (deploy/test/tv_activate_test.sh).
 #
 #     bash scripts/test/deploy_tv_test.sh       (macOS or Linux)
 set -euo pipefail

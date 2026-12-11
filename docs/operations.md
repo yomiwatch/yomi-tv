@@ -5,7 +5,7 @@ How the TV app is hosted, released and packaged. Maintainers only; for developme
 ## Hosting
 
 - The app is a static site (`npm run build` → `dist/`); the TV loads it from an https URL.
-- The repository is private, so GitHub Pages is not used. The built `dist/` is served over https by Caddy on the Yomi Connect VPS (`TV_APP_HOST` in yomi-connect's `deploy/vps.env`): see "TV app" in yomi-connect's `docs/operations.md` for the VPS side (the `deploy-tv` user, `yomi-tv-activate`, the keys).
+- The repository is private, so GitHub Pages is not used. The built `dist/` is served over https by Caddy on the website's VPS (yomi.watch; `TV_APP_HOST` in the website repository's `deploy/vps.env`): see "The TV app" in its `deploy/README.md` for the VPS side (the `deploy-tv` user, `yomi-tv-activate`, the keys) and for the move from the Yomi Connect VPS, which served the app until December 2026.
 - `index.html` is served with `Cache-Control: no-cache` and `assets/` (hashed names) as immutable for a year, so keep Vite's hashed asset names. There is no fallback to `index.html`: the app must stay at `/` (query strings are fine). `dist/` may only hold regular files and directories (no symlinks); the VPS refuses anything else.
 - **Production URL: `https://tv-app.yomi.watch`** (decided 2026-11-25). This is the URL registered with Titan; because it is an own domain, it survives a change of host. Keep it stable: pairing is stored per origin.
 - Titan also asks for a test URL; it is not chosen yet (a separate subdomain keeps test pairings apart from production).
@@ -28,7 +28,7 @@ Prereleases are built and signed but not deployed; promoting a prerelease to a r
 
 Repository settings (once):
 
-- Environment `production`: secrets `VPS_SSH_KEY` (the private key `~/.ssh/yomi-tv-deploy`; its `.pub` is in `TV_DEPLOY_PUBKEYS`) and `VPS_KNOWN_HOSTS` (the host key lines `setup-vps.sh` prints, the same as for yomi-connect); variables `VPS_HOST` (the VPS IPv4 address) and `VPS_SSH_PORT` (only if not 22).
+- Environment `production`: secrets `VPS_SSH_KEY` (the private key `~/.ssh/yomi-tv-deploy`; its `.pub` is in `TV_DEPLOY_PUBKEYS`) and `VPS_KNOWN_HOSTS` (the host key lines the website's `deploy/setup-vps.sh` prints, the same as for the website); variables `VPS_HOST` (the VPS IPv4 address) and `VPS_SSH_PORT` (only if not 22).
 - Environment `release-signing`: secret `RELEASE_SIGNING_KEY` (the private key `~/.ssh/yomi-tv-release-ci`; its `.pub` is in `TV_RELEASE_SIGNING_PUBKEYS`). A separate environment, so the deploy key and the signing key are never in the same job.
 - Protect both environments: Deployment branches and tags, "Selected branches and tags", only tags matching `v*`, plus required reviewers. Add a tag ruleset (Settings, Rules, Rulesets) for `v*` so that only maintainers can create, move or delete release tags: GitHub runs the workflow file from the tagged commit.
 - Let Dependabot open pull requests (`.github/dependabot.yml`: the pinned actions and npm packages, weekly).
@@ -41,9 +41,9 @@ scripts/deploy-tv.sh --host <VPS IP> --list           # releases, * = live (as t
 scripts/deploy-tv.sh --host <VPS IP> --switch <version>   # rollback (as the admin, with sudo)
 ```
 
-The working tree must be clean (or `--force-dirty`); the version defaults to `git describe` plus `manual.<UTC time>`, e.g. `v0.1.0-manual.20261126T190400Z`, so it never collides with a release tag, and `--build` passes it to the build as `YOMI_TV_VERSION`. Defaults: login key `~/.ssh/yomi-tv-manual-deploy`, signing key `~/.ssh/yomi-connect-release`, host keys `~/.ssh/yomi-connect-known_hosts`, admin your local user name (see the comment at the top of the script for the options and environment variables). The VPS keeps every installed release, so `--switch` goes back to any of them.
+The working tree must be clean (or `--force-dirty`); the version defaults to `git describe` plus `manual.<UTC time>`, e.g. `v0.1.0-manual.20261126T190400Z`, so it never collides with a release tag, and `--build` passes it to the build as `YOMI_TV_VERSION`. Defaults: login key `~/.ssh/yomi-tv-manual-deploy`, signing key `~/.ssh/yomi-connect-release`, host keys `~/.ssh/yomi-web-known_hosts` (the `VPS_KNOWN_HOSTS` lines), admin your local user name (see the comment at the top of the script for the options and environment variables). The VPS keeps every installed release, so `--switch` goes back to any of them.
 
-What lives where: this repository builds, signs and sends a release (`release.yml`, `scripts/deploy-tv.sh`, tested by `npm run test:deploy`); yomi-connect sets up the VPS (`deploy/setup-vps.sh`: the `deploy-tv` user, Caddy, the trusted keys) and receives it (`deploy/tv-activate.sh`, installed as `yomi-tv-activate`, which defines the archive and header format). A change to that format needs both repositories.
+What lives where: this repository builds, signs and sends a release (`release.yml`, `scripts/deploy-tv.sh`, tested by `npm run test:deploy`); the website repository sets up the VPS (`deploy/setup-vps.sh`: the `deploy-tv` user, Caddy, the trusted keys) and receives it (`deploy/tv-activate.sh`, installed as `yomi-tv-activate`, which defines the archive and header format). A change to that format needs both repositories.
 
 ### Release notes
 

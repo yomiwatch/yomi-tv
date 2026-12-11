@@ -9,7 +9,7 @@
 #     scripts/deploy-tv.sh --host 203.0.113.10 --switch VERSION [--user ADMIN] [--admin-identity KEY]
 #
 # The VPS side (the deploy-tv user, yomi-tv-activate, Caddy) is set up by
-# yomi-connect's deploy/setup-vps.sh; yomi-tv-activate is its
+# the website repository's deploy/setup-vps.sh; yomi-tv-activate is its
 # deploy/tv-activate.sh, which also defines the archive format pack_dist makes.
 #
 # Deploy: packs dist/ into a deterministic tar.gz (sorted names,
@@ -41,8 +41,8 @@
 # Defaults (also settable through the environment):
 #   --identity        $YOMI_TV_DEPLOY_IDENTITY or ~/.ssh/yomi-tv-manual-deploy
 #   --signing-key     $YOMI_TV_SIGNING_KEY    or $YOMI_SIGNING_KEY or ~/.ssh/yomi-connect-release
-#   --known-hosts     $YOMI_KNOWN_HOSTS       or ~/.ssh/yomi-connect-known_hosts
-#                     (the host key lines yomi-connect's setup-vps.sh prints; the host key is
+#   --known-hosts     $YOMI_KNOWN_HOSTS       or ~/.ssh/yomi-web-known_hosts
+#                     (the host key lines the website's setup-vps.sh prints; the host key is
 #                     never accepted on first use)
 #   --user            $YOMI_ADMIN_USER        or your local user name
 #   --admin-identity  $YOMI_ADMIN_IDENTITY    or ssh's own choice
@@ -131,7 +131,7 @@ main() {
 	tv_dir=$(cd "$(dirname "$0")/.." && pwd)
 	identity=${YOMI_TV_DEPLOY_IDENTITY:-$HOME/.ssh/yomi-tv-manual-deploy}
 	signing_key=${YOMI_TV_SIGNING_KEY:-${YOMI_SIGNING_KEY:-$HOME/.ssh/yomi-connect-release}}
-	known_hosts=${YOMI_KNOWN_HOSTS:-$HOME/.ssh/yomi-connect-known_hosts}
+	known_hosts=${YOMI_KNOWN_HOSTS:-$HOME/.ssh/yomi-web-known_hosts}
 	user=${YOMI_ADMIN_USER:-$(id -un)}
 	admin_identity=${YOMI_ADMIN_IDENTITY:-}
 
@@ -162,7 +162,7 @@ main() {
 	[ -n "$host" ] || { echo "error: --host is required" >&2; usage; }
 	[[ $host =~ ^[0-9A-Za-z][0-9A-Za-z.:-]*$ ]] || die "--host must be an IP address or host name"
 	[[ $port =~ ^[0-9]+$ ]] || die "--port must be a number"
-	[ -s "$known_hosts" ] || die "known_hosts file $known_hosts not found (--known-hosts): save the VPS_KNOWN_HOSTS lines printed by yomi-connect's setup-vps.sh there"
+	[ -s "$known_hosts" ] || die "known_hosts file $known_hosts not found (--known-hosts): save the VPS_KNOWN_HOSTS lines printed by the website's setup-vps.sh there"
 	local ssh_opts=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$known_hosts" -p "$port")
 
 	if [ "$action" != deploy ]; then

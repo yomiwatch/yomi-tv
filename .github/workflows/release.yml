@@ -2,7 +2,7 @@ name: Release
 
 # Builds the static app for a published release, attaches the tarball of
 # dist/ (plus a .sha256, a build provenance attestation and an SSH signature
-# .sig) to the release and deploys it to the Yomi Connect VPS, which serves
+# .sig) to the release and deploys it to the website's VPS, which serves
 # it at TV_APP_HOST (tv-app.yomi.watch). Prereleases are built and signed but
 # not deployed; promoting a prerelease to a release ("released") deploys the
 # tarball already attached to it. Each event fires once per release state:
@@ -19,7 +19,7 @@ name: Release
 # left alone. On "released" (not on "prereleased") the notes job then moves
 # [Unreleased] under the version on main ("Changelog: vX.Y.Z").
 #
-# The VPS side is yomi-connect's deploy/tv-activate.sh (yomi-tv-activate):
+# The VPS side is the website repository's deploy/tv-activate.sh (yomi-tv-activate):
 # it checks the checksum and the signature (namespace yomi-tv-release,
 # against TV_RELEASE_SIGNING_PUBKEYS), unpacks only plain files and
 # directories, switches `current` and rolls back if Caddy does not serve the
