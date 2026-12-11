@@ -64,8 +64,8 @@ export function Block(props: BlockProps): JSX.Element {
           </Show>
           <Show when={props.data.watched}>
             <div class="block__watched" aria-hidden="true">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0B0D10" stroke-width="3">
-                <path d="M5 12.5l4.5 4.5L19 7.5" />
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F2B544" stroke-width="3">
+                <path d="M5 12l5 5 9-10" />
               </svg>
             </div>
           </Show>

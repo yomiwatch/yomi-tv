@@ -193,11 +193,6 @@
 .detail__row {
   transition: opacity var(--dur);
 }
-/* Watched episodes: the still at 0.6. */
-.detail__row .block__clip:has(> .block__watched) > .block__backdrop {
-  opacity: 0.6;
-}
-
 /* Loading / no-episodes row: as tall as a block row (540 image + 70 text). */
 .detail__placeholder {
   position: relative;

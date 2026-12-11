@@ -11,6 +11,7 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ### Changes & Improvements
 
+- **Watched episodes are no longer dimmed.** On a series' page the still of an episode you have watched keeps its full brightness; the check at the top right shows it is watched, now in the same style as on the posters.
 - **OK pauses at once.** While a film or episode plays, one press on OK pauses it straight away, also when the controls are hidden; before, the first press only showed the controls.
 
 ### Security
