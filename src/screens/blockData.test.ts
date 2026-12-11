@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Item } from "@yomiwatch/sdk/api/types";
 import { minutesLeft } from "@yomiwatch/sdk/api/items";
-import { toBlock } from "./blockData";
+import { collectionBlock, toBlock } from "./blockData";
 import { posterData } from "./posterData";
 
 const api = { absolute: (p: string) => `http://s${p}` };
@@ -80,15 +80,15 @@ describe("toBlock", () => {
   });
 
   it("recent movie: Movie · year", () => {
-    const b = toBlock(item({ title: "Avengers", year: 2026 }), "recent", api);
+    const b = toBlock(item({ title: "Avengers", year: 2026 }), "plain", api);
     expect(b.line1).toBe("Avengers");
     expect(b.line2).toBe("Movie · 2026");
     expect(b.progress).toBeUndefined();
   });
 
   it("recent series: Series · year, or just the kind without a year", () => {
-    expect(toBlock(item({ kind: "series", title: "MobLand", year: 2025 }), "recent", api).line2).toBe("Series · 2025");
-    expect(toBlock(item({ kind: "series", title: "MobLand" }), "recent", api).line2).toBe("Series");
+    expect(toBlock(item({ kind: "series", title: "MobLand", year: 2025 }), "plain", api).line2).toBe("Series · 2025");
+    expect(toBlock(item({ kind: "series", title: "MobLand" }), "plain", api).line2).toBe("Series");
   });
 });
 
@@ -133,5 +133,26 @@ describe("posterData", () => {
     expect(s(9, 10).watched).toBe(false);
     expect(s(0, 0).watched).toBe(false);
     expect(s(10, 10).progress).toBeUndefined();
+  });
+});
+
+describe("toBlock new", () => {
+  it("new + episode: episode title and a New line", () => {
+    const b = toBlock(item({ kind: "episode", title: "Pilot", seriesTitle: "Show", season: 2, episode: 5 }), "new", api);
+    expect(b.line1).toBe("Pilot");
+    expect(b.line2).toBe("S2 · E5 · New");
+    expect(b.progress).toBeUndefined();
+  });
+});
+
+describe("collectionBlock", () => {
+  it("name, film count, no logo", () => {
+    const b = collectionBlock({ id: 7, name: "Saga", images: { poster: "", backdrop: "" }, count: 3 }, api);
+    expect(b).toMatchObject({ key: "c7", title: "Saga", line1: "Saga", line2: "3 films", backdrop: null, logo: null });
+  });
+  it("one film is singular; backdrop at 960", () => {
+    const b = collectionBlock({ id: 8, name: "S", images: { poster: "", backdrop: "/b" }, count: 1 }, api);
+    expect(b.line2).toBe("1 film");
+    expect(b.backdrop).toBe("http://s/b?w=960");
   });
 });

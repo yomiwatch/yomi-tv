@@ -779,6 +779,17 @@ describe("Detail · favorite heart", () => {
     expect(app.markStale).toHaveBeenCalledTimes(4);
   });
 
+  it("invalidates the Home cache once the favorite is saved", async () => {
+    const { app } = mount(1, { 1: base(1, { favorite: true }) });
+    await flush();
+    press("ArrowRight");
+    press("ArrowRight");
+    press("Enter");
+    expect(app.invalidate).not.toHaveBeenCalled();
+    await flush();
+    expect(app.invalidate).toHaveBeenCalledWith("home");
+  });
+
   it("ignores OK while a toggle is in flight", async () => {
     const { container, api } = mount(1, { 1: base(1) });
     await flush();

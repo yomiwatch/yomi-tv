@@ -4,6 +4,11 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+### New Features
+
+- **More on Home.** Home now also shows new episodes of series you follow, your collections, your favorites and titles to discover; open a collection to see all its films together.
+- **Back to your profile's tracks.** In the player's Audio & subtitles panel, "Use profile default" undoes the audio and subtitle choice you made for a title.
+
 ### Security
 
 - **Your TV only connects to your server over a secure connection.** When the TV is linked to your server, and every time it starts, it only uses a server address that starts with https. An insecure address is refused, so your TV's login is never sent across the network unencrypted.

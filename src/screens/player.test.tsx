@@ -86,8 +86,9 @@ function fakePlayback(init: PlaybackState = { kind: "playing" }, dec: Decision |
 function fakeApp(detail: Detail = episode, hideSpoilers = false) {
   const item = vi.fn(async (_id: number) => detail);
   const trackChoice = vi.fn(async (_id: number, _c: { audioLanguage: string; subtitleLanguage: string }) => {});
+  const clearTrackChoice = vi.fn(async (_id: number) => {});
   const app = {
-    api: () => ({ item, trackChoice, absolute: (p: string) => `http://srv${p}` }),
+    api: () => ({ item, trackChoice, clearTrackChoice, absolute: (p: string) => `http://srv${p}` }),
     profile: () => ({ id: 1, name: "Jesse", color: "amber", hasPin: false, hideSpoilers }),
     back: vi.fn(),
     go: vi.fn<(s: Screen) => void>(),
@@ -96,7 +97,7 @@ function fakeApp(detail: Detail = episode, hideSpoilers = false) {
     invalidate: vi.fn(),
     markStale: vi.fn(),
   } as unknown as AppState;
-  return { app, item, trackChoice };
+  return { app, item, trackChoice, clearTrackChoice };
 }
 
 let focusTree: ReturnType<typeof useFocusTree> | null = null;
@@ -449,6 +450,80 @@ describe("Player", () => {
     await tick(0);
     expect(m.playback.changeTracks).toHaveBeenCalledWith(2, 3);
     expect(screen.getByText(t("player.trackChoiceFailed"))).toBeTruthy();
+  });
+
+  describe("Use profile default", () => {
+    const own = { ...episode, tracks: { audioIndex: 2, subtitleIndex: 3, source: "title" as const } };
+    const profile = { ...episode, tracks: { audioIndex: 2, subtitleIndex: null, source: "profile" as const } };
+    const label = () => screen.queryByText(t("player.tracksProfileDefault"));
+    async function openPanel(m: Awaited<ReturnType<typeof mount>>) {
+      press("ArrowRight");
+      press("Enter");
+      await tick(0);
+      return m;
+    }
+
+    it("is offered when the title has its own choice", async () => {
+      await openPanel(await mount({ detail: own }));
+      expect(label()).toBeTruthy();
+    });
+
+    it("is not offered when the tracks come from the profile", async () => {
+      await openPanel(await mount({ detail: profile }));
+      expect(label()).toBeNull();
+    });
+
+    it("is offered after picking a track in the panel", async () => {
+      const m = await openPanel(await mount({ detail: profile }));
+      press("ArrowDown");
+      press("Enter");
+      await tick(0);
+      expect(label()).toBeTruthy();
+      expect(m.trackChoice).toHaveBeenCalled();
+    });
+
+    it("clears the choice, reloads the item and switches to the profile's tracks", async () => {
+      const m = await mount({ detail: own });
+      m.item.mockResolvedValueOnce(profile);
+      await openPanel(m);
+      for (let i = 0; i < 5; i++) press("ArrowDown"); // a1 a2 off s3 s4 -> reset
+      expect(focused()).toBe("player/audioPanel/reset");
+      press("Enter");
+      await tick(0);
+      expect(m.clearTrackChoice).toHaveBeenCalledWith(7);
+      expect(m.item).toHaveBeenCalledTimes(2);
+      expect(m.item.mock.invocationCallOrder[1]).toBeGreaterThan(m.clearTrackChoice.mock.invocationCallOrder[0]);
+      expect(m.playback.changeTracks).toHaveBeenCalledWith(2, null);
+      expect(m.trackChoice).not.toHaveBeenCalled();
+      expect(label()).toBeNull();
+      expect(focused()).toBe("player/audioPanel/a2");
+    });
+
+    it("a failed reset shows the notice, keeps the tracks and still offers the option", async () => {
+      const m = await mount({ detail: own });
+      m.clearTrackChoice.mockRejectedValueOnce(new Error("down"));
+      await openPanel(m);
+      for (let i = 0; i < 5; i++) press("ArrowDown");
+      press("Enter");
+      await tick(0);
+      expect(screen.getByText(t("player.trackChoiceFailed"))).toBeTruthy();
+      expect(m.playback.changeTracks).not.toHaveBeenCalled();
+      expect(m.item).toHaveBeenCalledTimes(1);
+      expect(label()).toBeTruthy();
+    });
+
+    it("a failed reload after the clear shows the notice and hides the option", async () => {
+      const m = await mount({ detail: own });
+      await openPanel(m);
+      m.item.mockRejectedValueOnce(new Error("down"));
+      for (let i = 0; i < 5; i++) press("ArrowDown");
+      press("Enter");
+      await tick(0);
+      expect(m.clearTrackChoice).toHaveBeenCalled();
+      expect(screen.getByText(t("player.trackChoiceFailed"))).toBeTruthy();
+      expect(m.playback.changeTracks).not.toHaveBeenCalled();
+      expect(label()).toBeNull();
+    });
   });
 
   it("Back closes a panel first, then stops before going back", async () => {

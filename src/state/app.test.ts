@@ -510,6 +510,15 @@ describe("navigation stack", () => {
     expect(names(app.stack())).toEqual(["home", "detail 7"]);
   });
 
+  it("go() tells collections apart by id", async () => {
+    const { app } = await onHome();
+    app.go({ name: "collection", id: 1 });
+    app.go({ name: "collection", id: 2 });
+    expect(app.stack().length).toBe(3);
+    app.go({ name: "collection", id: 1 });
+    expect(app.stack().length).toBe(2);
+  });
+
   it("keeps the focus of the entry go() pops back to", async () => {
     const { app, setFocus } = await onHome();
     setFocus("row-recent/3");

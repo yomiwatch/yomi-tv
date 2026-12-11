@@ -3,6 +3,7 @@ import { Dynamic } from "solid-js/web";
 import { NetworkError } from "@yomiwatch/sdk/api/errors";
 import { FocusNode, FocusRoot, useFocusTree } from "./nav/solid";
 import { onKey } from "./platform";
+import { Collection } from "./screens/Collection";
 import { ErrorScreen } from "./screens/ErrorScreen";
 import { ManualAddress } from "./screens/ManualAddress";
 import { Pairing } from "./screens/Pairing";
@@ -79,6 +80,8 @@ function ScreenView(props: { screen: Screen }): JSX.Element {
       return <Favorites />;
     case "search":
       return <Search />;
+    case "collection":
+      return <Collection id={s.id} />;
     case "detail":
       return <Detail itemId={s.itemId} from={s.from} />;
     case "error":

@@ -266,7 +266,7 @@ function DetailView(props: {
       id: "row-recent",
       title: t("home.recentlyAdded"),
       items: recent,
-      block: (it) => toBlock(it, "recent", api),
+      block: (it) => toBlock(it, "plain", api),
       entry,
       setEntry,
       onOk: (it) => app.go({ name: "detail", itemId: it.id, from: props.from }),
@@ -418,6 +418,7 @@ function DetailView(props: {
     try {
       await (on ? api.addFavorite(item.id) : api.removeFavorite(item.id));
       app.markStale(); // again once it is saved: a grid reopened meanwhile fetched the old state
+      app.invalidate("home"); // the Favorites row on Home
     } catch (e) {
       if (!alive) return;
       setFavorite(!on);

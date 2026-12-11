@@ -23,6 +23,7 @@ export type Screen =
   | { name: "series" }
   | { name: "favorites" }
   | { name: "search" }
+  | { name: "collection"; id: number }
   /** `from`: the section it was opened from, so choosing that section in the menu pops back to it. */
   | { name: "detail"; itemId: number; from?: Section }
   | { name: "player"; itemId: number; startSeconds: number }
@@ -121,6 +122,7 @@ function sameScreen(a: Screen, b: Screen): boolean {
   if ((a.name === "detail" || a.name === "player") && (b.name === "detail" || b.name === "player")) {
     return a.itemId === b.itemId;
   }
+  if (a.name === "collection" && b.name === "collection") return a.id === b.id;
   return true;
 }
 
