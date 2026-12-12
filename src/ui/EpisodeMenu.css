@@ -15,7 +15,8 @@
 
 .epmenu__heading {
   font-size: 22px;
-  color: var(--text-3);
+  --meta-lead: var(--text-2);
+  --meta-dim: var(--text-3);
 }
 
 .epmenu__title {

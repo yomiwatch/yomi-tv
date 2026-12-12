@@ -1,11 +1,16 @@
 import { Show, type JSX } from "solid-js";
+import { Badge } from "./Badge";
+import { Meta } from "./Meta";
 import "./ui.css";
 
 export interface BlockData {
   key: string;
   title: string;
   line1: string;
-  line2: string;
+  /** Facts side by side ("S1 · E4", "24 min left"), joined by Meta. */
+  line2: string[];
+  /** A flag after line 2 ("New"), filled in the accent colour. */
+  badge?: string;
   /** 960 px backdrop URL (smaller when it is shown blurred). */
   backdrop: string | null;
   /** A spoiler ("hide spoilers"): the backdrop shows blurred. */
@@ -75,7 +80,9 @@ export function Block(props: BlockProps): JSX.Element {
         <div class="block__line1" classList={{ "block__line1--focused": props.focused }}>
           {props.data.line1}
         </div>
-        <div class="block__line2">{props.data.line2}</div>
+        <div class="block__line2">
+          <Meta parts={[...props.data.line2, props.data.badge && <Badge variant="accent">{props.data.badge}</Badge>]} />
+        </div>
       </div>
     </div>
   );

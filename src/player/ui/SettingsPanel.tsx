@@ -3,6 +3,7 @@ import type { Decision } from "@yomiwatch/sdk/api/types";
 import { t } from "../../i18n";
 import { FocusNode, useFocused } from "../../nav/solid";
 import { playbackInfo, speedLabel } from "./format";
+import { Meta } from "../../ui/Meta";
 import "./player.css";
 
 export const SETTINGS_PANEL = "player/settingsPanel";
@@ -75,9 +76,9 @@ export function SettingsPanel(props: SettingsPanelProps): JSX.Element {
               <span class="player__infoKey">{t("player.info.method")}</span>
               <span>{i().method}</span>
               <span class="player__infoKey">{t("player.info.video")}</span>
-              <span>{i().video}</span>
+              <Meta parts={i().video} />
               <span class="player__infoKey">{t("player.info.audio")}</span>
-              <span>{i().audio}</span>
+              <Meta parts={i().audio} />
               <span class="player__infoKey">{t("player.info.subtitles")}</span>
               <span>{i().subtitles}</span>
             </div>

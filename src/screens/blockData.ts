@@ -16,21 +16,23 @@ export function episodeTitle(item: Item): string {
 
 export function toBlock(item: Item, row: "continue" | "new" | "plain", api: ImageApi): BlockData {
   let line1 = item.title;
-  let line2: string;
+  let line2: string[];
+  let badge: string | undefined;
+  const code = () => t("home.episodeCode", { season: item.season ?? "", episode: item.episode ?? "" });
   if (row === "continue") {
     // The next episode to watch has not started: no time left to show.
     const started = resumeAt(item.progress) > 0;
-    const min = started ? minutesLeft(item.progress!) : 0;
-    const se = { season: item.season ?? "", episode: item.episode ?? "" };
+    const left = started ? [t("home.minLeft", { min: minutesLeft(item.progress!) })] : [];
     if (item.kind === "episode") {
       line1 = episodeTitle(item);
-      line2 = started ? t("home.episodeLeft", { ...se, min }) : t("home.episodeNext", se);
+      line2 = [code(), ...left];
     } else {
-      line2 = started ? t("home.movieLeft", { min }) : t("home.movie");
+      line2 = [t("home.movie"), ...left];
     }
   } else if (row === "new" && item.kind === "episode") {
     line1 = episodeTitle(item);
-    line2 = t("home.newEpisode", { season: item.season ?? "", episode: item.episode ?? "" });
+    line2 = [code()];
+    badge = t("home.new");
   } else {
     line2 = kindYear(item);
   }
@@ -40,6 +42,7 @@ export function toBlock(item: Item, row: "continue" | "new" | "plain", api: Imag
     title: displayTitle(item),
     line1,
     line2,
+    badge,
     backdrop: imageUrl(api, backdropPath(item), 960),
     logo: imageUrl(api, item.images.logo, 300),
     progress: p && p.durationS > 0 ? p.positionS / p.durationS : undefined,
@@ -52,7 +55,7 @@ export function collectionBlock(c: CollectionCard, api: ImageApi): BlockData {
     key: `c${c.id}`,
     title: c.name,
     line1: c.name,
-    line2: t("home.collectionCount", { count: c.count }),
+    line2: [t("home.collectionCount", { count: c.count })],
     backdrop: imageUrl(api, c.images.backdrop, 960),
     logo: null,
   };

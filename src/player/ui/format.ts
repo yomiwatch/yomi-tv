@@ -13,12 +13,12 @@ export function formatTime(seconds: number): string {
   return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
 }
 
-/** The top-right title: a movie's title, or `{series} · S{s} · E{e} · {episode title}`. */
-export function playerTitle(d: Detail): string {
-  if (d.kind !== "episode") return d.title;
+/** The top-right title as Meta parts: a movie's title, or the series, the code (`S1 · E3`) and the episode title. */
+export function playerTitle(d: Detail): string[] {
+  if (d.kind !== "episode") return [d.title];
   const episodeTitle = d.title || t("player.episode", { n: d.episode ?? "" });
-  const parts = [d.seriesTitle, d.season != null ? `S${d.season}` : "", d.episode != null ? `E${d.episode}` : "", episodeTitle];
-  return parts.filter(Boolean).join(" · ");
+  const code = [d.season != null ? `S${d.season}` : "", d.episode != null ? `E${d.episode}` : ""].filter(Boolean).join(" · ");
+  return [d.seriesTitle ?? "", code, episodeTitle].filter(Boolean);
 }
 
 type DisplayNamesCtor = new (l: string[], o: { type: "language" }) => { of(code: string): string | undefined };
@@ -60,29 +60,29 @@ export function codecLabel(codec: string): string {
   return CODECS[codec.toLowerCase()] ?? codec.toUpperCase();
 }
 
-/** The second line under an audio track's language: `{channels} · {codec}`. */
-export function audioDetail(a: AudioTrack): string {
-  return [channelsLabel(a.channels), codecLabel(a.codec)].join(" · ");
+/** The second line under an audio track's language, as Meta parts: channels and codec. */
+export function audioDetail(a: AudioTrack): string[] {
+  return [channelsLabel(a.channels), codecLabel(a.codec)];
 }
 
-/** The second line under a subtitle track, or "" for none. */
-export function subtitleDetail(s: SubtitleTrack): string {
-  if (s.image) return t("player.imageSubtitle");
-  if (s.title) return s.title;
-  if (s.forced) return t("player.forced");
-  return "";
+/** The second line under a subtitle track: a note, the track's title, or a "Forced" flag; empty for none. */
+export function subtitleDetail(s: SubtitleTrack): { text: string; forced?: boolean } {
+  if (s.image) return { text: t("player.imageSubtitle") };
+  if (s.title) return { text: s.title };
+  if (s.forced) return { text: t("player.forced"), forced: true };
+  return { text: "" };
 }
 
-/** The PLAYBACK INFO lines for a decision. */
-export function playbackInfo(d: Decision): { method: string; video: string; audio: string; subtitles: string } {
+/** The PLAYBACK INFO lines for a decision; video and audio as Meta parts. */
+export function playbackInfo(d: Decision): { method: string; video: string[]; audio: string[]; subtitles: string } {
   const video =
     d.videoCodec === "copy"
-      ? t("player.info.original")
-      : `${d.videoCodec === "hevc" ? "HEVC" : "H.264"} · ${t("player.info.transcoded")}`;
+      ? [t("player.info.original")]
+      : [d.videoCodec === "hevc" ? "HEVC" : "H.264", t("player.info.transcoded")];
   const audio =
     d.audioCodec === "copy"
-      ? t("player.info.original")
-      : `${d.audioCodec === "eac3" ? "E-AC-3" : "AAC"} · ${channelsLabel(d.audioChannels)}`;
+      ? [t("player.info.original")]
+      : [d.audioCodec === "eac3" ? "E-AC-3" : "AAC", channelsLabel(d.audioChannels)];
   const subtitles =
     d.subtitle === "vtt" ? t("player.info.subText") : d.subtitle === "burnIn" ? t("player.info.subBurnIn") : t("player.info.subOff");
   return { method: t(`player.method.${d.method}`), video, audio, subtitles };

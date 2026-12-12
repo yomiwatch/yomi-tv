@@ -75,7 +75,6 @@
 }
 .home__meta {
   display: flex;
-  gap: 16px;
   font-size: 26px;
   color: var(--text-2);
   white-space: nowrap;

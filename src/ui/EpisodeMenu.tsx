@@ -1,13 +1,14 @@
 import { createSignal, For, onCleanup, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { captureKeys, onKeyUp } from "../platform";
+import { Meta } from "./Meta";
 import "./Button.css";
 import "./ExitDialog.css";
 import "./EpisodeMenu.css";
 
 export interface EpisodeMenuProps {
-  /** "MobLand · S1 · E5". */
-  heading: string;
+  /** The series title and the episode code ("MobLand", "S1 · E5"), joined by Meta. */
+  heading: string[];
   /** The episode's title. */
   title: string;
   episodeWatched: boolean;
@@ -63,7 +64,7 @@ export function EpisodeMenu(props: EpisodeMenuProps): JSX.Element {
     <div class="exit" role="dialog" aria-modal="true" aria-labelledby="epmenu-title">
       <div class="exit__panel epmenu__panel">
         <div class="epmenu__head">
-          <div class="epmenu__heading">{props.heading}</div>
+          <Meta class="epmenu__heading" parts={props.heading} />
           <h2 id="epmenu-title" class="epmenu__title">
             {props.title}
           </h2>

@@ -43,13 +43,13 @@ describe("Screensaver", () => {
     expect(SLIDE_MS).toBe(15_000);
     const logo = screen.getByAltText("Title 1") as HTMLImageElement;
     expect(logo.getAttribute("src")).toBe("http://srv/l1?w=640");
-    expect(s.info().textContent).toContain("Movie · 2026");
+    expect(s.info().textContent).toContain("Movie, 2026");
     expect(s.container.querySelector('img[src="http://srv/b1?w=1920"]')).not.toBeNull();
     await vi.advanceTimersByTimeAsync(SLIDE_MS - 1);
     expect(screen.queryByAltText("Title 2")).toBeNull();
     await vi.advanceTimersByTimeAsync(1);
     expect(screen.getByAltText("Title 2")).toBeTruthy();
-    expect(s.info().textContent).toContain("Series · 2024");
+    expect(s.info().textContent).toContain("Series, 2024");
     expect(s.container.querySelector('img[src="http://srv/b2?w=1920"]')).not.toBeNull();
   });
 

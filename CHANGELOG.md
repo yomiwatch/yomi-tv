@@ -11,6 +11,7 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 ### Changes & Improvements
 
 - **The Next episode button fills up instead of counting down.** With autoplay on, the button slowly fills with white and the next episode starts when it is full; it waits while you pause or have a menu open.
+- **Calmer detail lines.** Facts such as kind and year, runtime or audio channels and codec stand side by side with space instead of dots, the first in full brightness and the rest dimmed; "New" and "Forced" are shown as labels, and the season and episode code still reads S4 · E7.
 
 ## [0.11.0] - 2026-12-11
 

@@ -11,6 +11,7 @@ import { Button } from "../ui/Button";
 import { Loading } from "../ui/Loading";
 import { MenuRail } from "../ui/MenuRail";
 import type { BlockData } from "../ui/Block";
+import { Meta } from "../ui/Meta";
 import { Row } from "../ui/Row";
 import { backdropPath, displayTitle, minutesLeft, resumeAt } from "@yomiwatch/sdk/api/items";
 import { collectionBlock, toBlock } from "./blockData";
@@ -285,18 +286,7 @@ function Hero(props: { item: Item; api: TvApi; fromContinue: boolean; onPrimary:
   return (
     <div class="home__hero">
       {logo ? <img class="home__logo" src={logo} alt={title} decoding="async" /> : <h1 class="home__title">{title}</h1>}
-      <div class="home__meta">
-        <For each={meta}>
-          {(part, i) => (
-            <>
-              <Show when={i() > 0}>
-                <span>·</span>
-              </Show>
-              <span>{part}</span>
-            </>
-          )}
-        </For>
-      </div>
+      <Meta class="home__meta" parts={meta} />
       <Show when={item.overview}>{(o) => <p class="home__overview">{o()}</p>}</Show>
       <div class="home__buttons">
         <Button id="hero/continue" index={0} onOk={props.onPrimary}>

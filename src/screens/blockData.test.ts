@@ -47,7 +47,7 @@ describe("toBlock", () => {
     expect(b.key).toBe("7");
     expect(b.title).toBe("MobLand");
     expect(b.line1).toBe("The Fall");
-    expect(b.line2).toBe("S1 · E4 · 24 min left");
+    expect(b.line2).toEqual(["S1 · E4", "24 min left"]);
     expect(b.backdrop).toBe("http://s/img/b?w=960");
     expect(b.logo).toBe("http://s/img/l?w=300");
     expect(b.progress).toBeCloseTo(60 / 1500);
@@ -60,55 +60,55 @@ describe("toBlock", () => {
       api,
     );
     expect(b.line1).toBe("Episode 3");
-    expect(b.line2).toBe("S2 · E3 · 24 min left");
+    expect(b.line2).toEqual(["S2 · E3", "24 min left"]);
     expect(b.backdrop).toBe("http://s/s?w=960");
     expect(b.logo).toBeNull();
   });
 
-  it("continue + movie: title and Movie · minutes left", () => {
+  it("continue + movie: title, Movie and minutes left", () => {
     const b = toBlock(item({ title: "The Odyssey", progress }), "continue", api);
     expect(b.line1).toBe("The Odyssey");
-    expect(b.line2).toBe("Movie · 24 min left");
+    expect(b.line2).toEqual(["Movie", "24 min left"]);
     expect(b.backdrop).toBeNull();
   });
 
   it("continue + the next episode, not started: season/episode, no time left", () => {
     for (const p of [undefined, { positionS: 0, durationS: 1500, watched: false }]) {
       const b = toBlock(item({ kind: "episode", title: "Next", season: 1, episode: 5, progress: p }), "continue", api);
-      expect(b.line2).toBe("S1 · E5");
+      expect(b.line2).toEqual(["S1 · E5"]);
     }
   });
 
-  it("recent movie: Movie · year", () => {
+  it("recent movie: Movie and the year", () => {
     const b = toBlock(item({ title: "Avengers", year: 2026 }), "plain", api);
     expect(b.line1).toBe("Avengers");
-    expect(b.line2).toBe("Movie · 2026");
+    expect(b.line2).toEqual(["Movie", "2026"]);
     expect(b.progress).toBeUndefined();
   });
 
-  it("recent series: Series · year, or just the kind without a year", () => {
-    expect(toBlock(item({ kind: "series", title: "MobLand", year: 2025 }), "plain", api).line2).toBe("Series · 2025");
-    expect(toBlock(item({ kind: "series", title: "MobLand" }), "plain", api).line2).toBe("Series");
+  it("recent series: Series and the year, or just the kind without a year", () => {
+    expect(toBlock(item({ kind: "series", title: "MobLand", year: 2025 }), "plain", api).line2).toEqual(["Series", "2025"]);
+    expect(toBlock(item({ kind: "series", title: "MobLand" }), "plain", api).line2).toEqual(["Series"]);
   });
 });
 
 describe("posterData", () => {
   const images = { poster: "/img/p", backdrop: "", logo: "", still: "" };
 
-  it("movie: the year as sub, Movie · year with the kind", () => {
+  it("movie: the year as sub, Movie and the year with the kind", () => {
     const m = item({ id: 3, title: "Dune", year: 2026, images });
-    expect(posterData(m, api, false).sub).toBe("2026");
-    expect(posterData(m, api, true).sub).toBe("Movie · 2026");
+    expect(posterData(m, api, false).sub).toEqual(["2026"]);
+    expect(posterData(m, api, true).sub).toEqual(["Movie", "2026"]);
     const d = posterData(m, api, false);
     expect(d.key).toBe("3");
     expect(d.title).toBe("Dune");
     expect(d.poster).toBe("http://s/img/p?w=248");
   });
 
-  it("series: the season count as sub, Series · N seasons with the kind", () => {
-    expect(posterData(item({ kind: "series", seasonCount: 1 }), api, false).sub).toBe("1 season");
-    expect(posterData(item({ kind: "series", seasonCount: 2 }), api, false).sub).toBe("2 seasons");
-    expect(posterData(item({ kind: "series", seasonCount: 2 }), api, true).sub).toBe("Series · 2 seasons");
+  it("series: the season count as sub, Series and N seasons with the kind", () => {
+    expect(posterData(item({ kind: "series", seasonCount: 1 }), api, false).sub).toEqual(["1 season"]);
+    expect(posterData(item({ kind: "series", seasonCount: 2 }), api, false).sub).toEqual(["2 seasons"]);
+    expect(posterData(item({ kind: "series", seasonCount: 2 }), api, true).sub).toEqual(["Series", "2 seasons"]);
   });
 
   it("no poster path: null", () => {
@@ -140,7 +140,8 @@ describe("toBlock new", () => {
   it("new + episode: episode title and a New line", () => {
     const b = toBlock(item({ kind: "episode", title: "Pilot", seriesTitle: "Show", season: 2, episode: 5 }), "new", api);
     expect(b.line1).toBe("Pilot");
-    expect(b.line2).toBe("S2 · E5 · New");
+    expect(b.line2).toEqual(["S2 · E5"]);
+    expect(b.badge).toBe("New");
     expect(b.progress).toBeUndefined();
   });
 });
@@ -148,11 +149,11 @@ describe("toBlock new", () => {
 describe("collectionBlock", () => {
   it("name, film count, no logo", () => {
     const b = collectionBlock({ id: 7, name: "Saga", images: { poster: "", backdrop: "" }, count: 3 }, api);
-    expect(b).toMatchObject({ key: "c7", title: "Saga", line1: "Saga", line2: "3 films", backdrop: null, logo: null });
+    expect(b).toMatchObject({ key: "c7", title: "Saga", line1: "Saga", line2: ["3 films"], backdrop: null, logo: null });
   });
   it("one film is singular; backdrop at 960", () => {
     const b = collectionBlock({ id: 8, name: "S", images: { poster: "", backdrop: "/b" }, count: 1 }, api);
-    expect(b.line2).toBe("1 film");
+    expect(b.line2).toEqual(["1 film"]);
     expect(b.backdrop).toBe("http://s/b?w=960");
   });
 });

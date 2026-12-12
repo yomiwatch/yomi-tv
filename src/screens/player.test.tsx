@@ -172,7 +172,7 @@ describe("Player", () => {
 
   it("shows the series title line and focuses play/pause", async () => {
     await mount();
-    expect(screen.getByText("Severance · S1 · E3 · In Perpetuity")).toBeTruthy();
+    expect(document.querySelector(".player__title")!.textContent).toBe("Severance, S1 · E3, In Perpetuity");
     expect(focused()).toBe("player/playPause");
   });
 
@@ -592,7 +592,7 @@ describe("Player", () => {
       return screen.getByText(t("player.quality")).closest(".player__setting")!.querySelector(".player__settingValue")!.textContent;
     };
     expect(await open({ height: 720, kbps: 4192 })).toBe(t("player.quality.limited", { height: 720 }));
-    expect(t("player.quality.limited", { height: 720 })).toMatch(/^720p · /);
+    expect(t("player.quality.limited", { height: 720 })).toBe("720p, matched to the connection");
     cleanup();
     expect(await open(null)).toBe(t("player.quality.original"));
   });
@@ -605,8 +605,8 @@ describe("Player", () => {
     await tick(0);
     expect(screen.getByText("PLAYBACK INFO")).toBeTruthy();
     expect(screen.getByText(t("player.method.video"))).toBeTruthy();
-    expect(screen.getByText(`HEVC · ${t("player.info.transcoded")}`)).toBeTruthy();
-    expect(screen.getByText("E-AC-3 · 5.1")).toBeTruthy();
+    const values = [...document.querySelectorAll(".player__infoGrid .meta")].map((m) => m.textContent);
+    expect(values).toEqual(["HEVC, Transcoded", "E-AC-3, 5.1"]);
     expect(screen.getByText(t("player.info.subText"))).toBeTruthy();
     // Quality is read-only: shown, without a chevron, and not focusable
     const quality = screen.getByText(t("player.quality")).closest(".player__setting")!;

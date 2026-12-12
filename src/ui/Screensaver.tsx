@@ -5,6 +5,7 @@ import type { Item } from "@yomiwatch/sdk/api/types";
 import { createSignal, onCleanup, Show, type JSX } from "solid-js";
 import { captureAllKeys } from "../platform";
 import { kindYear } from "./labels";
+import { Meta } from "./Meta";
 import "./Screensaver.css";
 
 /** How long one title stays. */
@@ -20,7 +21,7 @@ export interface ScreensaverProps {
 
 /**
  * The screensaver: full-screen backdrops of titles, one every 15 s, cross-fading between two image layers
- * that slowly zoom and drift, with the logo (or the title) and "Movie · 2026" alternately bottom-left and
+ * that slowly zoom and drift, with the logo (or the title) and the kind and year ("Movie  2026") alternately bottom-left and
  * bottom-right. Every key closes it and does nothing else: it owns every keydown (also keys the platform does
  * not map), before any dialog below it, and swallows the repeats and the keyup of the key that closed it.
  */
@@ -141,7 +142,7 @@ export function Screensaver(props: ScreensaverProps): JSX.Element {
               ) : (
                 <div class="ss__title">{displayTitle(item)}</div>
               )}
-              <div class="ss__line">{kindYear(item)}</div>
+              <Meta class="ss__line" parts={kindYear(item)} />
             </div>
           );
         }}
