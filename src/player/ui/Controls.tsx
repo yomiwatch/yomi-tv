@@ -1,7 +1,7 @@
 import { Show, type JSX } from "solid-js";
 import { t } from "../../i18n";
 import { FocusNode, useFocused } from "../../nav/solid";
-import { formatTime } from "./format";
+import { formatTime } from "@yomiwatch/sdk/player/format";
 import { Meta } from "../../ui/Meta";
 import "./player.css";
 
