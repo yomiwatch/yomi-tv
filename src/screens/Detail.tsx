@@ -34,7 +34,6 @@ import { EpisodeMenu } from "../ui/EpisodeMenu";
 import { episodeTitle, toBlock } from "./blockData";
 import "./Detail.css";
 
-const HOME_TTL_MS = 60000; // same cache entry as the Home screen
 const PRIMARY = "hero/primary";
 const FAVORITE = "hero/favorite";
 const WATCHED = "hero/watched";
@@ -261,32 +260,55 @@ function DetailView(props: {
     );
     rows = () => models;
   } else {
-    const [recent, setRecent] = createSignal<Item[] | null>(null);
-    const [entry, setEntry] = createSignal(0);
-    const model: RowModel = {
-      id: "row-recent",
-      title: t("home.recentlyAdded"),
-      items: recent,
-      block: (it) => toBlock(it, "plain", api),
-      entry,
-      setEntry,
-      onOk: (it) => app.go({ name: "detail", itemId: it.id, from: props.from }),
-      bg: (it) => imageUrl(api, backdropPath(it), 1920),
+    // A movie: its collection (titled with the collection's name), then "More like this"; one request for both.
+    const row = (id: string, title: string): RowModel & { set: Setter<Item[] | null> } => {
+      const [items, set] = createSignal<Item[] | null>(null);
+      const [entry, setEntry] = createSignal(0);
+      return {
+        id,
+        title,
+        items,
+        set,
+        block: (it) => toBlock(it, "plain", api),
+        entry,
+        setEntry,
+        onOk: (it) => app.go({ name: "detail", itemId: it.id, from: props.from }),
+        bg: (it) => imageUrl(api, backdropPath(it), 1920),
+      };
     };
-    models = [model];
-    app
-      .cached("home", HOME_TTL_MS, () => api.home())
-      .then(
-        (h) => {
-          if (!alive) return;
-          const list = h.recentlyAdded.filter((it) => it.id !== item.id);
-          restoreInto(model, list);
-          setRecent(list);
-        },
-        // The row is extra: without it the page still works.
-        (e: unknown) => console.warn("detail: recently added not loaded", e),
-      );
-    rows = () => (recent()?.length ? [model] : []);
+    const collection = row("row-collection", "");
+    const similar = row("row-similar", t("detail.moreLikeThis"));
+    models = [collection, similar];
+    const [shown, setShown] = createSignal<RowModel[]>([]);
+    api.related(item.id).then(
+      (r) => {
+        if (!alive) return;
+        if (r.collection) collection.title = r.collection.name;
+        const lists: [typeof collection, Item[]][] = [
+          [collection, r.collection?.items ?? []],
+          [similar, r.similar],
+        ];
+        const visible = lists.filter(([, list]) => list.length > 0);
+        for (const [m, list] of visible) {
+          restoreInto(m, list);
+          m.set(list);
+        }
+        const now: RowModel[] = visible.map(([m]) => m);
+        // Back to a block: its row may be the first one shown now; a row that is gone sends focus to the hero.
+        if (restoreRow >= 0) {
+          const ri = now.indexOf(models[restoreRow]!);
+          if (ri >= 0) setRowPos(ri);
+          else tree.focus(PRIMARY);
+        }
+        setShown(now);
+      },
+      // The rows are extra: without them the page still works.
+      (e: unknown) => {
+        console.warn("detail: related rows not loaded", e);
+        if (alive && restoreRow >= 0) tree.focus(PRIMARY);
+      },
+    );
+    rows = shown;
   }
 
   // Restored focus (back from the player or from another detail page).

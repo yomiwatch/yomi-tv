@@ -12,6 +12,7 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 - **The Next episode button fills up instead of counting down.** With autoplay on, the button slowly fills with white and the next episode starts when it is full; it waits while you pause or have a menu open.
 - **A calm background on Home.** The rows on Home now sit on a plain black background instead of the picture of the selected film or series; the large banner at the top keeps its picture.
+- **Related films on a film's page.** A film's page now shows the other films of its series of films and More like this, films from your library in the same genres, instead of Recently added.
 
 ### Bug Fixes
 
