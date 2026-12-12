@@ -4,6 +4,8 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-12
+
 ### New Features
 
 - **Subtitles without a black box.** Subtitles now show as white text with a dark outline; choose Box under Settings → Subtitle background in the player for the old look.
