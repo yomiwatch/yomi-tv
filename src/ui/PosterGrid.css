@@ -79,6 +79,8 @@
 .poster__sub {
   font-size: 20px;
   color: var(--text-3);
+  --meta-lead: var(--text-2);
+  --meta-dim: var(--text-3);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -2,6 +2,7 @@ import { Show, type JSX } from "solid-js";
 import { t } from "../../i18n";
 import { FocusNode, useFocused } from "../../nav/solid";
 import { formatTime } from "./format";
+import { Meta } from "../../ui/Meta";
 import "./player.css";
 
 /** Width of the timeline track: the screen minus the 96 px side margins. */
@@ -9,7 +10,8 @@ const TRACK_PX = 1920 - 2 * 96;
 
 export interface ControlsProps {
   visible: boolean;
-  title: string;
+  /** The title as Meta parts: a movie's title, or the series, the code (`S1 · E3`) and the episode title. */
+  title: string[];
   logoUrl: string | null;
   /** Shown position in title seconds (the seek preview while seeking). */
   position: number;
@@ -41,13 +43,13 @@ export function Controls(props: ControlsProps): JSX.Element {
             <path d="M15 5l-7 7 7 7" />
           </svg>
         </div>
-        <span class="player__title">{props.title}</span>
+        <Meta class="player__title" parts={props.title} />
       </div>
 
       <FocusNode id="player/controls" kind="column" index={0}>
         <div class="player__bottom">
-          <Show when={props.logoUrl} fallback={<div class="player__logoText">{props.title}</div>}>
-            {(url) => <img class="player__logo" src={url()} alt={props.title} />}
+          <Show when={props.logoUrl} fallback={<Meta class="player__logoText" parts={props.title} />}>
+            {(url) => <img class="player__logo" src={url()} alt={props.title.join(", ")} />}
           </Show>
           <FocusNode id="player/timeline" kind="leaf" index={0} onOk={() => props.onTimelineOk()}>
             <Timeline position={props.position} buffered={props.buffered} duration={props.duration} />

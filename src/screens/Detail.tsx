@@ -24,6 +24,7 @@ import { Button } from "../ui/Button";
 import type { BlockData } from "../ui/Block";
 import { Loading } from "../ui/Loading";
 import { MenuRail } from "../ui/MenuRail";
+import { Meta } from "../ui/Meta";
 import { OverviewDialog } from "../ui/OverviewDialog";
 import { Row } from "../ui/Row";
 import { createToast, Toast } from "../ui/Toast";
@@ -112,7 +113,7 @@ function durationText(durationS: number): string {
 }
 
 /**
- * Episode block: still as backdrop, number, watched check, progress, `S1 · E4 · …` line. With "hide spoilers"
+ * Episode block: still as backdrop, number, watched check, progress, the code (`S1 · E4`) and a fact line. With "hide spoilers"
  * on, an episode not started shows its still blurred (a small one: it is blurred anyway).
  */
 export function episodeBlock(ep: Item, api: Pick<TvApi, "absolute">, hide = false): BlockData {
@@ -120,11 +121,11 @@ export function episodeBlock(ep: Item, api: Pick<TvApi, "absolute">, hide = fals
   const p = ep.progress;
   const spoiler = spoilerHidden(ep, hide);
   const durationS = (ep as DetailData).durationS;
-  let line2: string;
-  if (p?.watched) line2 = t("detail.episodeWatched", se);
-  else if (p && p.positionS > 0) line2 = t("detail.episodeLeft", { ...se, min: minutesLeft(p) });
-  else if (durationS) line2 = t("detail.episodeDuration", { ...se, min: Math.round(durationS / 60) });
-  else line2 = t("detail.episode", se);
+  let fact = "";
+  if (p?.watched) fact = t("detail.watched");
+  else if (p && p.positionS > 0) fact = t("home.minLeft", { min: minutesLeft(p) });
+  else if (durationS) fact = t("detail.minutes", { m: Math.round(durationS / 60) });
+  const line2 = [t("detail.episode", se), fact].filter(Boolean);
   let progress: number | undefined;
   if (p?.watched) progress = 1;
   else if (p && p.durationS > 0 && p.positionS > 0) progress = p.positionS / p.durationS;
@@ -566,7 +567,7 @@ function DetailView(props: {
           const seasonId = ep.parentId ?? Number(row.id.replace("season-", ""));
           return (
             <EpisodeMenu
-              heading={`${displayTitle(item)} · ${se}`}
+              heading={[displayTitle(item), se]}
               title={episodeTitle(ep)}
               episodeWatched={epWatched}
               season={ep.season}
@@ -814,18 +815,7 @@ function Hero(props: {
       ) : (
         <h1 class="detail__title">{title}</h1>
       )}
-      <div class="detail__meta">
-        <For each={meta}>
-          {(part, i) => (
-            <>
-              <Show when={i() > 0}>
-                <span>·</span>
-              </Show>
-              <span>{part}</span>
-            </>
-          )}
-        </For>
-      </div>
+      <Meta class="detail__meta" parts={meta} />
       <Show when={item.overview}>
         {(o) => (
           <p ref={overview} class="detail__overview">

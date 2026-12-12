@@ -504,7 +504,7 @@ export function Player(props: PlayerProps): JSX.Element {
 
   const title = () => {
     const d = detail();
-    return d ? playerTitle(d) : "";
+    return d ? playerTitle(d) : [];
   };
   const logoUrl = () => {
     const d = detail();

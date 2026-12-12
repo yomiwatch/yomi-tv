@@ -263,7 +263,7 @@ describe("Home", () => {
     const { container } = mount(full, "row-recent/999");
     await flush();
     expect(container.querySelector(".home")!.classList.contains("home--rows")).toBe(false);
-    expect(screen.getByText(/Continue watching ·/).closest("button")!.classList.contains("btn--focused")).toBe(true);
+    expect(screen.getByText(/Continue watching \(/).closest("button")!.classList.contains("btn--focused")).toBe(true);
   });
 });
 

@@ -1,10 +1,12 @@
 import { Show, type JSX } from "solid-js";
+import { Meta } from "./Meta";
 import "./PosterGrid.css";
 
 export interface PosterData {
   key: string;
   title: string;
-  sub: string;
+  /** Facts under the title ("Movie", "2026"), joined by Meta. */
+  sub: string[];
   /** 248 px poster URL. */
   poster: string | null;
   watched: boolean;
@@ -47,7 +49,9 @@ export function Poster(props: { data: PosterData | undefined; focused: boolean; 
       </div>
       <div class="poster__text">
         <div class="poster__title">{props.data?.title ?? ""}</div>
-        <div class="poster__sub">{props.data?.sub ?? ""}</div>
+        <div class="poster__sub">
+          <Meta parts={props.data?.sub ?? []} />
+        </div>
       </div>
     </div>
   );

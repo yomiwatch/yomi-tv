@@ -11,7 +11,7 @@ afterEach(cleanup);
 
 function mount(over: Partial<EpisodeMenuProps> = {}) {
   const props = {
-    heading: "MobLand · S1 · E5",
+    heading: ["MobLand", "S1 · E5"],
     title: "Aflevering 5",
     episodeWatched: false,
     season: 1,
@@ -29,7 +29,7 @@ function mount(over: Partial<EpisodeMenuProps> = {}) {
 describe("EpisodeMenu", () => {
   it("shows the heading, the title and both actions, the episode one focused", () => {
     mount();
-    expect(screen.getByText("MobLand · S1 · E5")).toBeTruthy();
+    expect(document.querySelector(".epmenu__heading")!.textContent).toBe("MobLand, S1 · E5");
     expect(screen.getByText("Aflevering 5")).toBeTruthy();
     expect(button("Mark episode as watched").classList.contains("btn--focused")).toBe(true);
     expect(button("Mark season 1 as watched").classList.contains("btn--focused")).toBe(false);
@@ -62,7 +62,7 @@ describe("EpisodeMenu", () => {
   it("ignores OK until the OK that opened it is released", () => {
     const onEpisode = vi.fn();
     render(() => (
-      <EpisodeMenu heading="h" title="t" episodeWatched={false} season={1} seasonWatched={false} onEpisode={onEpisode} onSeason={vi.fn()} onClose={vi.fn()} />
+      <EpisodeMenu heading={["h"]} title="t" episodeWatched={false} season={1} seasonWatched={false} onEpisode={onEpisode} onSeason={vi.fn()} onClose={vi.fn()} />
     ));
     press("Enter", true);
     press("Enter");

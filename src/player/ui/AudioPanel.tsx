@@ -3,6 +3,8 @@ import type { AudioTrack, SubtitleTrack } from "@yomiwatch/sdk/api/types";
 import { t } from "../../i18n";
 import { FocusNode, useFocused } from "../../nav/solid";
 import { audioDetail, languageName, subtitleDetail } from "./format";
+import { Badge } from "../../ui/Badge";
+import { Meta } from "../../ui/Meta";
 import "./player.css";
 
 export const AUDIO_PANEL = "player/audioPanel";
@@ -42,7 +44,7 @@ export function AudioPanel(props: AudioPanelProps): JSX.Element {
                   id={audioOptionId(a.index)}
                   index={i()}
                   label={languageName(a.language)}
-                  detail={audioDetail(a)}
+                  detail={<Meta lead="none" parts={audioDetail(a)} />}
                   chosen={props.audioIndex === a.index}
                   onOk={() => props.onAudio(a.index)}
                 />
@@ -55,7 +57,6 @@ export function AudioPanel(props: AudioPanelProps): JSX.Element {
               id={subtitleOptionId(null)}
               index={SUBS}
               label={t("player.subtitlesOff")}
-              detail=""
               chosen={props.subtitleIndex === null}
               onOk={() => props.onSubtitle(null)}
             />
@@ -65,7 +66,7 @@ export function AudioPanel(props: AudioPanelProps): JSX.Element {
                   id={subtitleOptionId(s.index)}
                   index={SUBS + 1 + i()}
                   label={languageName(s.language)}
-                  detail={subtitleDetail(s)}
+                  detail={subtitleLine(s)}
                   chosen={props.subtitleIndex === s.index}
                   onOk={() => props.onSubtitle(s.index)}
                 />
@@ -75,7 +76,7 @@ export function AudioPanel(props: AudioPanelProps): JSX.Element {
           <Show when={props.onReset}>
             {(reset) => (
               <section class="player__section">
-                <Option id={AUDIO_PANEL_RESET} index={RESET} label={t("player.tracksProfileDefault")} detail="" chosen={false} onOk={() => reset()()} />
+                <Option id={AUDIO_PANEL_RESET} index={RESET} label={t("player.tracksProfileDefault")} chosen={false} onOk={() => reset()()} />
               </section>
             )}
           </Show>
@@ -85,7 +86,14 @@ export function AudioPanel(props: AudioPanelProps): JSX.Element {
   );
 }
 
-function Option(props: { id: string; index: number; label: string; detail: string; chosen: boolean; onOk: () => void }): JSX.Element {
+/** A subtitle track's second line: a "Forced" flag as a Badge, else the note or title; undefined for none. */
+function subtitleLine(s: SubtitleTrack): JSX.Element | undefined {
+  const d = subtitleDetail(s);
+  if (d.forced) return <Badge>{d.text}</Badge>;
+  return d.text || undefined;
+}
+
+function Option(props: { id: string; index: number; label: string; detail?: JSX.Element; chosen: boolean; onOk: () => void }): JSX.Element {
   let el: HTMLDivElement | undefined;
   return (
     <FocusNode
@@ -101,7 +109,7 @@ function Option(props: { id: string; index: number; label: string; detail: strin
   );
 }
 
-function OptionView(props: { id: string; label: string; detail: string; chosen: boolean; onOk: () => void; ref: (e: HTMLDivElement) => void }): JSX.Element {
+function OptionView(props: { id: string; label: string; detail?: JSX.Element; chosen: boolean; onOk: () => void; ref: (e: HTMLDivElement) => void }): JSX.Element {
   const focused = useFocused(props.id);
   return (
     <div ref={props.ref} class="player__option" classList={{ "player__option--focused": focused() }} onClick={() => props.onOk()}>

@@ -169,7 +169,7 @@ describe("Detail · movie", () => {
     const hero = container.querySelector(".detail__hero")!;
     expect(hero.textContent).toContain("Title 1");
     expect(hero.textContent).toContain("Overview 1");
-    expect(container.querySelector(".detail__meta")!.textContent).toBe("Movie·2026·2 h 14 min");
+    expect(container.querySelector(".detail__meta")!.textContent).toBe("Movie, 2026, 2 h 14 min");
     expect(hero.textContent).toContain("24 min left");
     expect(container.querySelector<HTMLElement>(".detail__bar > div")!.style.width).toBe("29%");
     expect(buttons(container)).toEqual(["Continue watching", "Play from start"]);
@@ -187,7 +187,7 @@ describe("Detail · movie", () => {
     expect(buttons(container)).toEqual(["Play"]);
     expect(container.textContent).not.toContain("min left");
     expect(container.querySelector(".detail__bar")).toBeNull();
-    expect(container.querySelector(".detail__meta")!.textContent).toBe("Movie·2026·45 min");
+    expect(container.querySelector(".detail__meta")!.textContent).toBe("Movie, 2026, 45 min");
     press("Enter");
     expect(app.go).toHaveBeenCalledWith({ name: "player", itemId: 1, startSeconds: 0 });
   });
@@ -253,7 +253,7 @@ describe("Detail · series", () => {
     const { container, app } = mount(100, seriesData());
     await flush();
     await flush();
-    expect(container.querySelector(".detail__meta")!.textContent).toBe("Series·2025·3 seasons");
+    expect(container.querySelector(".detail__meta")!.textContent).toBe("Series, 2025, 3 seasons");
     expect(buttons(container)).toEqual(["S1 · E4 continue watching", "Play from start"]);
     press("ArrowDown");
     expect(wide(container)).toBe("304");
@@ -276,12 +276,12 @@ describe("Detail · series", () => {
     const block = (key: string) => container.querySelector(`.block[data-key="${key}"]`)!;
     expect(block("301").querySelector(".block__episode")!.textContent).toBe("1");
     expect(block("301").querySelector(".block__watched")).not.toBeNull();
-    expect(block("301").querySelector(".block__line2")!.textContent).toBe("S1 · E1 · watched");
+    expect(block("301").querySelector(".block__line2")!.textContent).toBe("S1 · E1, Watched");
     expect(block("304").querySelector(".block__watched")).toBeNull();
     expect(block("304").querySelector(".block__line1")!.textContent).toBe("Episode title 4");
-    expect(block("304").querySelector(".block__line2")!.textContent).toBe("S1 · E4 · 24 min left");
+    expect(block("304").querySelector(".block__line2")!.textContent).toBe("S1 · E4, 24 min left");
     expect(block("304").querySelector<HTMLElement>(".block__progress > div")!.style.width).toBe("52%");
-    expect(block("305").querySelector(".block__line2")!.textContent).toBe("S1 · E5 · 50 min");
+    expect(block("305").querySelector(".block__line2")!.textContent).toBe("S1 · E5, 50 min");
     expect(block("304").querySelector<HTMLImageElement>(".block__backdrop")!.getAttribute("src")).toBe(
       "http://s/still304?w=960",
     );
@@ -390,7 +390,7 @@ describe("Detail · series", () => {
     await flush();
     expect(api.item).toHaveBeenCalledWith(402);
     expect(api.item).toHaveBeenCalledWith(100);
-    expect(container.querySelector(".detail__meta")!.textContent).toBe("Series·2025·3 seasons");
+    expect(container.querySelector(".detail__meta")!.textContent).toBe("Series, 2025, 3 seasons");
     expect(buttons(container)).toEqual(["S1 · E4 continue watching", "Play from start"]);
     press("ArrowDown");
     await flush();
@@ -405,7 +405,7 @@ describe("Detail · series", () => {
     const { container } = mount(202, seriesData());
     await flush();
     await flush();
-    expect(container.querySelector(".detail__meta")!.textContent).toBe("Series·2025·3 seasons");
+    expect(container.querySelector(".detail__meta")!.textContent).toBe("Series, 2025, 3 seasons");
   });
 
   it("restores focus on an episode after coming back from the player", async () => {
@@ -525,7 +525,7 @@ describe("Detail · review fixes", () => {
     await flush();
     await flush();
     expect(api.item.mock.calls.slice(0, 3).map((c) => c[0])).toEqual([402, 202, 100]);
-    expect(container.querySelector(".detail__meta")!.textContent).toBe("Series·2025·3 seasons");
+    expect(container.querySelector(".detail__meta")!.textContent).toBe("Series, 2025, 3 seasons");
     press("ArrowDown");
     await flush();
     expect(wide(container)).toBe("402");
@@ -974,7 +974,7 @@ describe("Detail · mark as watched", () => {
     expect(wide(container)).toBe("305");
     await hold();
     expect(container.querySelector(".epmenu__title")!.textContent).toBe("Episode title 5");
-    expect(container.querySelector(".epmenu__heading")!.textContent).toBe("MobLand · S1 · E5");
+    expect(container.querySelector(".epmenu__heading")!.textContent).toBe("MobLand, S1 · E5");
     expect(app.go).not.toHaveBeenCalled();
     tap();
     await settle();

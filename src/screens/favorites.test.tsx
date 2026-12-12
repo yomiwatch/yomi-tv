@@ -94,8 +94,8 @@ describe("Favorites", () => {
     expect(f.favorites).toHaveBeenCalledTimes(1);
     expect(container.querySelector(".grid-screen__heading")!.textContent).toBe("Favorites");
     expect(container.querySelector(".grid-screen__count")!.textContent).toBe("4 titles");
-    expect(container.textContent).toContain("Movie · 2026");
-    expect(container.textContent).toContain("Series · 2 seasons");
+    expect(container.textContent).toContain("Movie, 2026");
+    expect(container.textContent).toContain("Series, 2 seasons");
     expect(current()).toBe("grid/0");
   });
 

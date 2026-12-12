@@ -9,7 +9,7 @@ const flush = () => Promise.resolve();
 const press = (key: string) => window.dispatchEvent(new KeyboardEvent("keydown", { key }));
 afterEach(cleanup);
 
-const poster = (i: number): PosterData => ({ key: String(i), title: `Title ${i}`, sub: "2026", poster: `http://x/p${i}.jpg?w=248`, watched: false });
+const poster = (i: number): PosterData => ({ key: String(i), title: `Title ${i}`, sub: ["2026"], poster: `http://x/p${i}.jpg?w=248`, watched: false });
 
 let current: () => string | null = () => null;
 let focusId: (id: string) => void = () => {};

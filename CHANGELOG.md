@@ -11,6 +11,10 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 - **Skip intros and recaps.** A button skips the intro of a movie or the intro or recap of an episode; a recap Yomi is sure about is skipped by itself.
 - **Next episode when the credits start.** The "Next episode" card now appears as soon as the credits begin, when Yomi knows where they start.
 
+### Changes & Improvements
+
+- **Calmer detail lines.** Facts such as kind and year, runtime or audio channels and codec stand side by side with space instead of dots, the first in full brightness and the rest dimmed; "New" and "Forced" are shown as labels, and the season and episode code still reads S4 · E7.
+
 ## [0.10.0] - 2026-12-11
 
 ### New Features
