@@ -225,7 +225,7 @@ function DetailView(props: {
     if (alive) app.handleError(e, props.retry);
   };
 
-  // Rows: the seasons of a series, or "Recently added" for a movie.
+  // Rows: the seasons of a series, or for a movie its collection and "More like this".
   let rows: Accessor<RowModel[]>;
   let models: RowModel[] = [];
   let startRow = 0;
