@@ -151,7 +151,7 @@ export function Pairing(props: PairingProps): JSX.Element {
               </svg>
               <span>
                 {state().kind === "waiting"
-                  ? `${t("pairing.waiting")} · ${t("pairing.validFor", { count: minutes() })}`
+                  ? `${t("pairing.waiting")} ${t("pairing.validFor", { count: minutes() })}`
                   : t("pairing.connecting")}
               </span>
             </Match>

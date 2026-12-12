@@ -84,7 +84,8 @@
 
 .ss__line {
   font-size: 28px;
-  color: #e5e7eb;
+  --meta-lead: #e5e7eb;
+  --meta-dim: var(--text-2);
 }
 
 @keyframes ss-in {

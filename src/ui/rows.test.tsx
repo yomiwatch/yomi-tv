@@ -16,7 +16,7 @@ const data = (n: number): BlockData[] =>
     key: String(i),
     title: `Title ${i}`,
     line1: `Line ${i}`,
-    line2: "Sub",
+    line2: ["Sub"],
     backdrop: `http://x/b${i}.jpg?w=960`,
     logo: null,
   }));

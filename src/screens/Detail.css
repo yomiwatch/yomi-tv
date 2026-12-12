@@ -81,7 +81,6 @@
 .detail__meta {
   display: flex;
   align-items: center;
-  gap: 16px;
   margin-top: 12px;
   font-size: 26px;
   color: var(--text-2);

@@ -102,7 +102,7 @@ describe("Search", () => {
     expect(field(container)).toBe(t("search.placeholder"));
     expect(heading(container)).toBe("Recently added");
     expect(titles(container)).toEqual(["Recent One", "Recent Two", "Recent Three"]);
-    expect(container.textContent).toContain("Series · 2 seasons");
+    expect(container.textContent).toContain("Series, 2 seasons");
     expect(current()).toBe("kbd/0/0");
   });
 

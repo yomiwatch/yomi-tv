@@ -85,6 +85,8 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  --meta-lead: #fff;
+  --meta-dim: var(--text-2);
 }
 
 .player__bottom {
@@ -108,6 +110,9 @@
   font-weight: 700;
   line-height: 1.1;
   max-width: 900px;
+  flex-wrap: wrap;
+  white-space: normal;
+  --meta-lead: #fff;
 }
 
 .player__timeline {
@@ -313,6 +318,7 @@
   font-size: 20px;
   color: var(--text-3);
   white-space: nowrap;
+  --meta-dim: var(--text-3);
 }
 .player__option--focused {
   background: #fff;
@@ -323,6 +329,9 @@
 }
 .player__option--focused .player__optionDetail {
   color: #4b5160;
+  --meta-lead: var(--bg);
+  --meta-dim: #4b5160;
+  --badge-text: var(--bg);
 }
 
 .player__setting {
@@ -400,6 +409,8 @@
   font-size: 21px;
   line-height: 1.35;
   color: #e5e7eb;
+  --meta-lead: #e5e7eb;
+  --meta-dim: var(--text-3);
 }
 .player__infoKey {
   color: var(--text-3);
