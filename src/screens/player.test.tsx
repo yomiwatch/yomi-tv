@@ -127,6 +127,10 @@ async function mount(
 const chrome = () => document.querySelector(".player__chrome")!;
 const hidden = () => chrome().classList.contains("player__chrome--hidden");
 const focused = () => focusTree!.current();
+// The button's label shows twice while it fills (the dark copy on the fill is aria-hidden): find it by role.
+const nextButton = () => screen.getByRole("button", { name: t("player.next.button") });
+const queryNextButton = () => screen.queryByRole("button", { name: t("player.next.button") });
+const fill = () => document.querySelector<HTMLElement>(".player__nextFill");
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -613,6 +617,8 @@ describe("Player", () => {
     const video = document.querySelector("video")!;
     press("Enter"); // Normal → Large
     expect(video.classList.contains("player__video--sub-large")).toBe(true);
+    press("ArrowDown"); // subtitle background
+    expect(focused()).toBe("player/settings/subtitleBackground");
     press("ArrowDown"); // speed
     press("Enter"); // 1 → 1.25
     expect(video.playbackRate).toBe(1.25);
@@ -620,6 +626,37 @@ describe("Player", () => {
     press("ArrowDown"); // autoplay
     press("Enter");
     expect(localStorage.getItem("yomi.autoplay")).toBe("off");
+  });
+
+  it("Settings: subtitle background cycles None/Box, is stored, and styles the video", async () => {
+    await mount({ pb: fakePlayback({ kind: "playing" }) });
+    press("ArrowRight");
+    press("ArrowRight");
+    press("Enter");
+    await tick(0);
+    const video = document.querySelector("video")!;
+    const row = () => screen.getByText(t("player.subtitleBackground")).closest(".player__setting")!;
+    expect(row().textContent).toContain(t("player.subtitleBackground.none"));
+    expect(video.classList.contains("player__video--sub-box")).toBe(false);
+    press("ArrowDown");
+    press("Enter");
+    expect(row().textContent).toContain(t("player.subtitleBackground.box"));
+    expect(localStorage.getItem("yomi.subtitleBackground")).toBe("box");
+    expect(video.classList.contains("player__video--sub-box")).toBe(true);
+    press("Enter");
+    expect(row().textContent).toContain(t("player.subtitleBackground.none"));
+    expect(localStorage.getItem("yomi.subtitleBackground")).toBe("none");
+    expect(video.classList.contains("player__video--sub-box")).toBe(false);
+  });
+
+  it("a stored subtitle background survives; an unknown stored value reads as none", async () => {
+    localStorage.setItem("yomi.subtitleBackground", "box");
+    await mount({ pb: fakePlayback({ kind: "playing" }) });
+    expect(document.querySelector("video")!.classList.contains("player__video--sub-box")).toBe(true);
+    cleanup();
+    localStorage.setItem("yomi.subtitleBackground", "glitter");
+    await mount({ pb: fakePlayback({ kind: "playing" }) });
+    expect(document.querySelector("video")!.classList.contains("player__video--sub-box")).toBe(false);
   });
 
   it("shows warnings in a toast for 6 s", async () => {
@@ -685,10 +722,10 @@ describe("Player", () => {
     pb.clock.pos = 2960;
     const { app, playback } = await mount({ pb });
     await tick(1000);
-    expect(screen.queryByText(t("player.next.button"))).toBeNull();
+    expect(queryNextButton()).toBeNull();
     pb.clock.pos = 2970;
     await tick(1000);
-    expect(screen.getByText(t("player.next.button"))).toBeTruthy();
+    expect(nextButton()).toBeTruthy();
     expect(screen.getByText("Half Loop")).toBeTruthy();
     expect(focused()).toBe("player/next");
     await tick(8000);
@@ -754,7 +791,7 @@ describe("Player", () => {
       await mount({ pb, detail: withSegs([{ kind: "intro", startS: 10, endS: 60, auto: false }], movie) });
       await tick(1000);
       expect(screen.getByText(skipText("intro"))).toBeTruthy();
-      expect(screen.queryByText(t("player.next.button"))).toBeNull();
+      expect(queryNextButton()).toBeNull();
     });
 
     it("certain credits: card and countdown at the credits start", async () => {
@@ -762,10 +799,10 @@ describe("Player", () => {
       pb.clock.pos = 2500;
       const { app } = await mount({ pb, detail: withSegs([{ kind: "credits", startS: 2600, endS: null, auto: true }]) });
       await tick(1000);
-      expect(screen.queryByText(t("player.next.button"))).toBeNull();
+      expect(queryNextButton()).toBeNull();
       pb.clock.pos = 2600;
       await tick(1000);
-      expect(screen.getByText(t("player.next.button"))).toBeTruthy();
+      expect(nextButton()).toBeTruthy();
       await tick(11000);
       expect(app.replace).toHaveBeenCalledWith({ name: "player", itemId: 8, startSeconds: 0 });
     });
@@ -775,14 +812,14 @@ describe("Player", () => {
       pb.clock.pos = 2600;
       const { app } = await mount({ pb, detail: withSegs([{ kind: "credits", startS: 2600, endS: null, auto: false }]) });
       await tick(1000);
-      expect(screen.getByText(t("player.next.button"))).toBeTruthy();
-      expect(screen.queryByText(/^Starts in/)).toBeNull();
+      expect(nextButton()).toBeTruthy();
+      expect(fill()).toBeNull();
       await tick(15000);
       expect(app.replace).not.toHaveBeenCalled();
-      expect(screen.queryByText(/^Starts in/)).toBeNull();
+      expect(fill()).toBeNull();
       pb.clock.pos = 2975;
       await tick(1000);
-      expect(screen.getByText(/^Starts in/)).toBeTruthy();
+      expect(fill()!.style.animationPlayState).toBe("running");
       await tick(11000);
       expect(app.replace).toHaveBeenCalled();
     });
@@ -840,13 +877,100 @@ describe("Player", () => {
     expect(app.replace).toHaveBeenCalledWith({ name: "player", itemId: 8, startSeconds: 0 });
   });
 
+  it("next episode: the fill runs only while playing or ended; paused at 9.9 s it resumes and ends 0.1 s later", async () => {
+    const pb = fakePlayback();
+    pb.clock.pos = 2975;
+    const { app } = await mount({ pb });
+    expect(fill()!.style.animationPlayState).toBe("running");
+    await tick(9900);
+    pb.setState({ kind: "paused" });
+    await tick(0);
+    expect(fill()!.style.animationPlayState).toBe("paused");
+    expect(fill()!.style.animationDelay).toBe("-9.9s");
+    await tick(20000);
+    expect(app.replace).not.toHaveBeenCalled();
+    pb.setState({ kind: "loading" });
+    await tick(20000);
+    pb.setState({ kind: "retrying", attempt: 1 });
+    await tick(20000);
+    expect(app.replace).not.toHaveBeenCalled();
+    pb.setState({ kind: "playing" });
+    await tick(0);
+    expect(fill()!.style.animationPlayState).toBe("running");
+    await tick(99);
+    expect(app.replace).not.toHaveBeenCalled();
+    await tick(2);
+    expect(app.replace).toHaveBeenCalledWith({ name: "player", itemId: 8, startSeconds: 0 });
+  });
+
+  it("next episode: at the end of the video the fill finishes", async () => {
+    const pb = fakePlayback();
+    pb.clock.pos = 2975;
+    const { app } = await mount({ pb });
+    await tick(4000);
+    pb.setState({ kind: "ended" });
+    await tick(5900);
+    expect(app.replace).not.toHaveBeenCalled();
+    await tick(200);
+    expect(app.replace).toHaveBeenCalledWith({ name: "player", itemId: 8, startSeconds: 0 });
+  });
+
+  it("next episode: seeking back before the countdown resets the fill; forward again it starts from empty", async () => {
+    const pb = fakePlayback();
+    pb.clock.pos = 2975;
+    const { app } = await mount({ pb });
+    await tick(6000);
+    pb.clock.pos = 2900;
+    await tick(1000);
+    expect(queryNextButton()).toBeNull();
+    pb.clock.pos = 2975;
+    await tick(500);
+    expect(fill()!.style.animationDelay).toBe("0s");
+    expect(fill()!.style.animationPlayState).toBe("running");
+    await tick(9900);
+    expect(app.replace).not.toHaveBeenCalled();
+    await tick(200);
+    expect(app.replace).toHaveBeenCalledWith({ name: "player", itemId: 8, startSeconds: 0 });
+  });
+
+  it("next episode: autoplay switched off while the fill runs removes it and nothing starts; on again starts from empty", async () => {
+    const pb = fakePlayback();
+    pb.clock.pos = 2975;
+    const { app } = await mount({ pb });
+    await tick(5000);
+    const toggleAutoplay = async () => {
+      press("ArrowUp"); // shows the controls or moves up to them
+      focusTree!.focus("player/settings");
+      press("Enter");
+      await tick(0);
+      focusTree!.focus("player/settings/autoplay");
+      press("Enter");
+      press("Escape");
+      await tick(0);
+      expect(screen.queryByTestId("player-settings-panel")).toBeNull();
+    };
+    await toggleAutoplay();
+    expect(localStorage.getItem("yomi.autoplay")).toBe("off");
+    expect(nextButton()).toBeTruthy();
+    expect(fill()).toBeNull();
+    await tick(20000);
+    expect(app.replace).not.toHaveBeenCalled();
+    await toggleAutoplay();
+    expect(localStorage.getItem("yomi.autoplay")).toBe("on");
+    expect(fill()!.style.animationDelay).toBe("0s");
+    await tick(9900);
+    expect(app.replace).not.toHaveBeenCalled();
+    await tick(200);
+    expect(app.replace).toHaveBeenCalledWith({ name: "player", itemId: 8, startSeconds: 0 });
+  });
+
   it("next episode: with autoplay off only the card; OK plays it", async () => {
     localStorage.setItem("yomi.autoplay", "off");
     const pb = fakePlayback();
     pb.clock.pos = 2980;
     const { app } = await mount({ pb });
     await tick(1000);
-    expect(screen.getByText(t("player.next.button"))).toBeTruthy();
+    expect(nextButton()).toBeTruthy();
     await tick(20000);
     expect(app.replace).not.toHaveBeenCalled();
     press("Enter");
@@ -858,7 +982,7 @@ describe("Player", () => {
     pb.clock.pos = 2990;
     const { app, playback } = await mount({ detail: movie, pb });
     await tick(1000);
-    expect(screen.queryByText(t("player.next.button"))).toBeNull();
+    expect(queryNextButton()).toBeNull();
     expect(screen.getByText("Arrival")).toBeTruthy();
     pb.setState({ kind: "ended" });
     await tick(0);

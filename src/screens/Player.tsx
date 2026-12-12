@@ -12,15 +12,16 @@ import { platform, type Key } from "../platform";
 import { awake } from "../state/awake";
 import { createHlsEngine } from "@yomiwatch/sdk/player/hlsAdapter";
 import { createPlayback, type Playback, type PlaybackApi } from "@yomiwatch/sdk/player/session";
+import { createCountdown } from "@yomiwatch/sdk/player/countdown";
 import { createAutoSkip, nextCard, skippable } from "@yomiwatch/sdk/player/segments";
 import { seekStep } from "@yomiwatch/sdk/player/timeline";
 import { AudioPanel, audioOptionId, AUDIO_PANEL } from "../player/ui/AudioPanel";
 import { Controls } from "../player/ui/Controls";
 import { playerTitle } from "../player/ui/format";
-import { NextEpisode, NEXT_ID } from "../player/ui/NextEpisode";
+import { AUTOPLAY_COUNTDOWN_S, NextEpisode, NEXT_ID, type NextFill } from "../player/ui/NextEpisode";
 import { SkipButton, SKIP_ID } from "../player/ui/SkipButton";
 import { trackChoice } from "../player/trackChoice";
-import { SettingsPanel, SUBTITLE_SIZES, type SubtitleSize } from "../player/ui/SettingsPanel";
+import { SettingsPanel, SUBTITLE_BACKGROUNDS, SUBTITLE_SIZES, type SubtitleBackground, type SubtitleSize } from "../player/ui/SettingsPanel";
 import "../player/ui/player.css";
 import { useApp } from "../state/app";
 import { Button } from "../ui/Button";
@@ -29,11 +30,11 @@ import { createToast, Toast } from "../ui/Toast";
 
 export const HIDE_CONTROLS_MS = 5000;
 export const SEEK_COMMIT_MS = 800;
-export const AUTOPLAY_COUNTDOWN_S = 10;
 const TICK_MS = 500;
 
 const KEY_AUTOPLAY = "autoplay"; // stored as yomi.autoplay
 const KEY_SUBTITLE_SIZE = "subtitleSize"; // stored as yomi.subtitleSize
+const KEY_SUBTITLE_BACKGROUND = "subtitleBackground"; // stored as yomi.subtitleBackground
 
 export interface PlaybackFactoryDeps {
   /** The API, with item() shared with the screen (one fetch per title). */
@@ -114,6 +115,10 @@ export function Player(props: PlayerProps): JSX.Element {
   const [subtitleSize, setSubtitleSize] = createSignal<SubtitleSize>(
     storedSize && SUBTITLE_SIZES.includes(storedSize) ? storedSize : "normal",
   );
+  const storedBackground = store.get(KEY_SUBTITLE_BACKGROUND) as SubtitleBackground | null;
+  const [subtitleBackground, setSubtitleBackground] = createSignal<SubtitleBackground>(
+    storedBackground && SUBTITLE_BACKGROUNDS.includes(storedBackground) ? storedBackground : "none",
+  );
   const [speed, setSpeed] = createSignal(1);
 
   const video = (
@@ -122,6 +127,7 @@ export function Player(props: PlayerProps): JSX.Element {
       classList={{
         "player__video--sub-small": subtitleSize() === "small",
         "player__video--sub-large": subtitleSize() === "large",
+        "player__video--sub-box": subtitleBackground() === "box",
       }}
     />
   ) as HTMLVideoElement;
@@ -393,15 +399,12 @@ export function Player(props: PlayerProps): JSX.Element {
     return s?.kind === "recap" && s.auto ? undefined : s;
   });
   const skipKind = createMemo(() => (skip()?.kind === "recap" ? "recap" : skip() ? "intro" : null));
-  const countdownOn = createMemo(() => showNext() && pos() >= nextCard(detail()?.segments, dur()).countdownAt);
-  const [countdown, setCountdown] = createSignal(AUTOPLAY_COUNTDOWN_S);
+  // Past countdownAt, whatever the state: loading or retrying there freezes the fill, it does not reset it.
+  const pastCountdownAt = createMemo(() => !!nextItem() && dur() > 0 && pos() >= nextCard(detail()?.segments, dur()).countdownAt);
+  const countdownOn = createMemo(() => showNext() && pastCountdownAt());
   createEffect(
     on(showNext, (shown) => {
-      if (!shown) {
-        setCountdown(AUTOPLAY_COUNTDOWN_S);
-        return;
-      }
-      if (!panel()) tree.focus(NEXT_ID);
+      if (shown && !panel()) tree.focus(NEXT_ID);
     }),
   );
   createEffect(
@@ -410,18 +413,23 @@ export function Player(props: PlayerProps): JSX.Element {
       else if (!k && tree.current() === SKIP_ID) tree.focus("player/playPause");
     }),
   );
+  // Autoplay: the Next button fills (a CSS animation) while this countdown runs; full = the next episode.
+  const countdown = createCountdown({ durationMs: AUTOPLAY_COUNTDOWN_S * 1000, onDone: () => playNext() });
+  onCleanup(() => countdown.reset());
+  const [fill, setFill] = createSignal<NextFill | null>(null);
   createEffect(() => {
-    // Paused playback or an open panel (the card is hidden then) pauses the countdown; it resumes where it was.
-    if (!countdownOn() || !autoplay() || kind() === "paused" || panel()) return;
-    const h = setInterval(() => {
-      const n = countdown() - 1;
-      setCountdown(n);
-      if (n <= 0) {
-        clearInterval(h);
-        playNext();
-      }
-    }, 1000);
-    onCleanup(() => clearInterval(h));
+    // Seeking back before countdownAt, or autoplay off: back to empty, no fill.
+    if (!pastCountdownAt() || !autoplay()) {
+      countdown.reset();
+      setFill(null);
+      return;
+    }
+    // It runs only while playing or ended and no panel is open (the card is hidden then); paused, loading
+    // or retrying freeze it where it is, and it resumes from there.
+    const k = kind();
+    if ((k === "playing" || k === "ended") && !panel()) countdown.run();
+    else countdown.pause();
+    setFill({ progress: countdown.progress(), running: countdown.running() });
   });
   let leaving = false;
   function playNext(): void {
@@ -560,7 +568,7 @@ export function Player(props: PlayerProps): JSX.Element {
               index={1}
               stillUrl={imageUrl(api, n().images.still, spoilerHidden(n(), hideSpoilers) ? 248 : 960)}
               spoiler={spoilerHidden(n(), hideSpoilers)}
-              countdown={autoplay() && countdownOn() ? countdown() : null}
+              fill={autoplay() && countdownOn() ? fill() : null}
               onPlay={playNext}
             />
           )}
@@ -605,11 +613,16 @@ export function Player(props: PlayerProps): JSX.Element {
           <SettingsPanel
             decision={playback.decision()}
             subtitleSize={subtitleSize()}
+            subtitleBackground={subtitleBackground()}
             speed={speed()}
             autoplay={autoplay()}
             onSubtitleSize={(v) => {
               setSubtitleSize(v);
               store.set(KEY_SUBTITLE_SIZE, v);
+            }}
+            onSubtitleBackground={(v) => {
+              setSubtitleBackground(v);
+              store.set(KEY_SUBTITLE_BACKGROUND, v);
             }}
             onSpeed={(r) => {
               setSpeed(r);

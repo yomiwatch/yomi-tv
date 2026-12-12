@@ -4,6 +4,14 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+### New Features
+
+- **Subtitles without a black box.** Subtitles now show as white text with a dark outline; choose Box under Settings → Subtitle background in the player for the old look.
+
+### Changes & Improvements
+
+- **The Next episode button fills up instead of counting down.** With autoplay on, the button slowly fills with white and the next episode starts when it is full; it waits while you pause or have a menu open.
+
 ## [0.11.0] - 2026-12-11
 
 ### New Features

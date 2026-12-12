@@ -20,7 +20,16 @@
 .player__video::cue {
   font-size: 48px;
   line-height: 1.25;
+  color: #fff;
+  background: none;
+  text-shadow:
+    -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000,
+    0 -2px 0 #000, 0 2px 0 #000, -2px 0 0 #000, 2px 0 0 #000,
+    0 2px 6px rgba(0, 0, 0, 0.8);
+}
+.player__video--sub-box::cue {
   background: rgba(0, 0, 0, 0.6);
+  text-shadow: none;
 }
 .player__video--sub-small::cue {
   font-size: 36px;
@@ -484,10 +493,58 @@
   white-space: nowrap;
   outline: none;
 }
-.player__nextCountdown {
-  font-size: 20px;
-  color: var(--text-2);
-  font-variant-numeric: tabular-nums;
+/*
+ * Autoplay fill: white with dark text, revealed from the left over the countdown. Two opposite
+ * translations (the clip box slides in, its content slides back) keep the text in place while the
+ * visible part grows: transforms only, composited, smooth on old TVs. Duration, delay (-progress)
+ * and play state are set inline; the inner layer inherits them so both stay in step.
+ */
+.player__nextButton {
+  position: relative;
+  overflow: hidden;
+}
+.player__nextFill,
+.player__nextFillText {
+  position: absolute;
+  inset: 0;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  will-change: transform;
+}
+.player__nextFill {
+  overflow: hidden;
+  animation-name: player-next-fill;
+}
+.player__nextFillText {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: var(--bg);
+  animation-name: player-next-fill-text;
+  animation-duration: inherit;
+  animation-delay: inherit;
+  animation-play-state: inherit;
+}
+@keyframes player-next-fill {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes player-next-fill-text {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+/* Focused while the fill runs: the fill is the focus indication; a slightly lighter track shows the rest. */
+.player__nextButton--focusFill {
+  background: rgba(255, 255, 255, 0.24);
 }
 
 /* Last: like every button in the app, focus is shown by the fill: white with dark text. No ring. */
