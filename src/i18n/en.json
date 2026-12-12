@@ -174,7 +174,6 @@
   "player.method.audio": "Audio converted by the server",
   "player.method.video": "Video converted by the server",
   "player.next.button": "Next episode",
-  "player.next.countdown": "Starts in {n} s",
   "player.skip.intro": "Skip intro",
   "player.skip.recap": "Skip recap",
   "player.skipped.recap": "Recap skipped",

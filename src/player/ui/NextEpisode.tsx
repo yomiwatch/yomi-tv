@@ -6,13 +6,22 @@ import "./player.css";
 
 export const NEXT_ID = "player/next";
 
+/** Autoplay: the Next episode button fills over this many seconds, then the next episode starts. */
+export const AUTOPLAY_COUNTDOWN_S = 10;
+
+/** The autoplay fill: progress 0…1 and whether it moves. A new object restarts the CSS animation there. */
+export interface NextFill {
+  progress: number;
+  running: boolean;
+}
+
 export interface NextEpisodeProps {
   item: Item;
   stillUrl: string | null;
   /** A spoiler ("hide spoilers"): the still shows blurred. */
   spoiler?: boolean;
-  /** Seconds left before autoplay; null = no countdown (autoplay off). */
-  countdown: number | null;
+  /** The autoplay fill; null = no countdown (autoplay off, or not yet). */
+  fill: NextFill | null;
   index: number;
   onPlay: () => void;
 }
@@ -32,20 +41,46 @@ export function NextEpisode(props: NextEpisodeProps): JSX.Element {
       </Show>
       <div class="player__nextTitle">{title()}</div>
       <FocusNode id={NEXT_ID} kind="leaf" index={props.index} onOk={() => props.onPlay()}>
-        <NextButton onOk={props.onPlay} />
+        <NextButton onOk={props.onPlay} fill={props.fill} />
       </FocusNode>
-      <Show when={props.countdown !== null}>
-        <div class="player__nextCountdown">{t("player.next.countdown", { n: props.countdown ?? 0 })}</div>
-      </Show>
     </div>
   );
 }
 
-function NextButton(props: { onOk: () => void }): JSX.Element {
+/**
+ * The button; with a fill, a white layer with dark text is revealed from the left by a CSS animation
+ * (transforms only: smooth on old TVs, no per-frame JS). Keyed on the fill object: each run/pause
+ * starts a fresh animation at -progress × duration, so it shows (or continues from) exactly that point.
+ */
+function NextButton(props: { onOk: () => void; fill: NextFill | null }): JSX.Element {
   const focused = useFocused(NEXT_ID);
+  const label = () => t("player.next.button");
+  // While the fill runs it is the focus indication; otherwise focus is the all-white button.
+  const fillRuns = () => !!props.fill?.running;
   return (
-    <button type="button" tabIndex={-1} class="player__nextButton" classList={{ "player__btn--focused": focused() }} onClick={() => props.onOk()}>
-      {t("player.next.button")}
+    <button
+      type="button"
+      tabIndex={-1}
+      class="player__nextButton"
+      classList={{ "player__btn--focused": focused() && !fillRuns(), "player__nextButton--focusFill": focused() && fillRuns() }}
+      onClick={() => props.onOk()}
+    >
+      {label()}
+      <Show when={props.fill} keyed>
+        {(f) => (
+          <span
+            class="player__nextFill"
+            aria-hidden="true"
+            style={{
+              "animation-duration": `${AUTOPLAY_COUNTDOWN_S}s`,
+              "animation-delay": `${-Math.min(1, Math.max(0, f.progress)) * AUTOPLAY_COUNTDOWN_S || 0}s`,
+              "animation-play-state": f.running ? "running" : "paused",
+            }}
+          >
+            <span class="player__nextFillText">{label()}</span>
+          </span>
+        )}
+      </Show>
     </button>
   );
 }
