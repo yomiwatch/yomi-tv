@@ -537,6 +537,15 @@ describe("navigation stack", () => {
     expect(names(stack).slice(1)).toEqual([4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => `detail ${i}`));
   });
 
+  it("starts home at its first focus after switching profile", async () => {
+    const { app, setFocus } = await onHome();
+    setFocus("row-recent/3");
+    app.go({ name: "profiles" });
+    app.setSession(ben, "sess-2");
+    app.go({ name: "home" });
+    expect(app.restoreFocus()).toBeNull();
+  });
+
   it("makes home the bottom of the stack when coming from profiles", async () => {
     const { app } = setup();
     await app.start();

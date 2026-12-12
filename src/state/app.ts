@@ -178,6 +178,8 @@ export function createAppState(deps: AppDeps): AppState {
     setProfile(p);
     cache = new Map();
     mem = new Map();
+    // Saved focus belongs to the previous profile's screens: the new profile's home starts at the hero.
+    setEntries(entries().map((en) => ({ ...en, focusId: null })));
   }
 
   function clearPairing(reason?: "unpaired"): void {

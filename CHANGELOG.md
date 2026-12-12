@@ -12,6 +12,10 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 - **The Next episode button fills up instead of counting down.** With autoplay on, the button slowly fills with white and the next episode starts when it is full; it waits while you pause or have a menu open.
 
+### Bug Fixes
+
+- **Fixed Home not starting at the top after switching profile.** After choosing another profile, Home sometimes opened on a row where the previous profile had been; it now always starts at the large banner at the top.
+
 ## [0.11.0] - 2026-12-11
 
 ### New Features
