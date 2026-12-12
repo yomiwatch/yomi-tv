@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Detail, SubtitleTrack } from "@yomiwatch/sdk/api/types";
-import { audioDetail, playerTitle, subtitleDetail } from "./format";
+import { fmt } from "../../i18n";
+import { playerTitle } from "./format";
+
+const { audioDetail, subtitleDetail } = fmt;
 
 const sub = (s: Partial<SubtitleTrack>): SubtitleTrack =>
   ({ index: 1, codec: "subrip", language: "nld", image: false, default: false, forced: false, ...s }) as SubtitleTrack;

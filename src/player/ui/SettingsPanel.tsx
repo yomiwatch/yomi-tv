@@ -1,23 +1,12 @@
 import { Show, type JSX } from "solid-js";
 import type { Decision } from "@yomiwatch/sdk/api/types";
-import { t } from "../../i18n";
+import { cycle, SPEEDS, SUBTITLE_BACKGROUNDS, SUBTITLE_SIZES, type SubtitleBackground, type SubtitleSize } from "@yomiwatch/sdk/player/settings";
+import { fmt, t } from "../../i18n";
 import { FocusNode, useFocused } from "../../nav/solid";
-import { playbackInfo, speedLabel } from "./format";
 import { Meta } from "../../ui/Meta";
 import "./player.css";
 
 export const SETTINGS_PANEL = "player/settingsPanel";
-
-export type SubtitleSize = "small" | "normal" | "large";
-export const SUBTITLE_SIZES: SubtitleSize[] = ["small", "normal", "large"];
-export const SUBTITLE_BACKGROUNDS = ["none", "box"] as const;
-export type SubtitleBackground = (typeof SUBTITLE_BACKGROUNDS)[number];
-export const SPEEDS = [0.75, 1, 1.25, 1.5];
-
-/** The next value after `v` in `list`, wrapping around. */
-export function cycle<T>(list: T[], v: T): T {
-  return list[(list.indexOf(v) + 1) % list.length];
-}
 
 export interface SettingsPanelProps {
   decision: Decision | null;
@@ -33,7 +22,7 @@ export interface SettingsPanelProps {
 
 /** Right panel: Quality (read-only, not focusable), Subtitle size, Subtitle background, Playback speed, Autoplay; OK steps a value. Then PLAYBACK INFO. */
 export function SettingsPanel(props: SettingsPanelProps): JSX.Element {
-  const info = () => (props.decision ? playbackInfo(props.decision) : null);
+  const info = () => (props.decision ? fmt.playbackInfo(props.decision) : null);
   return (
     <aside class="player__panel" data-testid="player-settings-panel">
       <h2 class="player__panelTitle">{t("player.settings")}</h2>
@@ -56,13 +45,13 @@ export function SettingsPanel(props: SettingsPanelProps): JSX.Element {
             index={2}
             label={t("player.subtitleBackground")}
             value={t(`player.subtitleBackground.${props.subtitleBackground}`)}
-            onOk={() => props.onSubtitleBackground(cycle([...SUBTITLE_BACKGROUNDS], props.subtitleBackground))}
+            onOk={() => props.onSubtitleBackground(cycle(SUBTITLE_BACKGROUNDS, props.subtitleBackground))}
           />
           <Row
             id="player/settings/speed"
             index={3}
             label={t("player.speed")}
-            value={speedLabel(props.speed)}
+            value={fmt.speedLabel(props.speed)}
             onOk={() => props.onSpeed(cycle(SPEEDS, props.speed))}
           />
           <Row id="player/settings/autoplay" index={4} label={t("player.autoplay")} switchOn={props.autoplay} onOk={() => props.onAutoplay(!props.autoplay)} />

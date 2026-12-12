@@ -18,10 +18,11 @@ import { seekStep } from "@yomiwatch/sdk/player/timeline";
 import { AudioPanel, audioOptionId, AUDIO_PANEL } from "../player/ui/AudioPanel";
 import { Controls } from "../player/ui/Controls";
 import { playerTitle } from "../player/ui/format";
-import { AUTOPLAY_COUNTDOWN_S, NextEpisode, NEXT_ID, type NextFill } from "../player/ui/NextEpisode";
+import { NextEpisode, NEXT_ID, type NextFill } from "../player/ui/NextEpisode";
 import { SkipButton, SKIP_ID } from "../player/ui/SkipButton";
 import { trackChoice } from "../player/trackChoice";
-import { SettingsPanel, SUBTITLE_BACKGROUNDS, SUBTITLE_SIZES, type SubtitleBackground, type SubtitleSize } from "../player/ui/SettingsPanel";
+import { SettingsPanel } from "../player/ui/SettingsPanel";
+import { AUTOPLAY_COUNTDOWN_S, readPlayerSettings, savePlayerSetting, type SubtitleBackground, type SubtitleSize } from "@yomiwatch/sdk/player/settings";
 import "../player/ui/player.css";
 import { useApp } from "../state/app";
 import { Button } from "../ui/Button";
@@ -32,9 +33,6 @@ export const HIDE_CONTROLS_MS = 5000;
 export const SEEK_COMMIT_MS = 800;
 const TICK_MS = 500;
 
-const KEY_AUTOPLAY = "autoplay"; // stored as yomi.autoplay
-const KEY_SUBTITLE_SIZE = "subtitleSize"; // stored as yomi.subtitleSize
-const KEY_SUBTITLE_BACKGROUND = "subtitleBackground"; // stored as yomi.subtitleBackground
 
 export interface PlaybackFactoryDeps {
   /** The API, with item() shared with the screen (one fetch per title). */
@@ -110,15 +108,10 @@ export function Player(props: PlayerProps): JSX.Element {
   }
 
   // ---- settings ----
-  const [autoplay, setAutoplay] = createSignal(store.get(KEY_AUTOPLAY) !== "off");
-  const storedSize = store.get(KEY_SUBTITLE_SIZE) as SubtitleSize | null;
-  const [subtitleSize, setSubtitleSize] = createSignal<SubtitleSize>(
-    storedSize && SUBTITLE_SIZES.includes(storedSize) ? storedSize : "normal",
-  );
-  const storedBackground = store.get(KEY_SUBTITLE_BACKGROUND) as SubtitleBackground | null;
-  const [subtitleBackground, setSubtitleBackground] = createSignal<SubtitleBackground>(
-    storedBackground && SUBTITLE_BACKGROUNDS.includes(storedBackground) ? storedBackground : "none",
-  );
+  const saved = readPlayerSettings(store);
+  const [autoplay, setAutoplay] = createSignal(saved.autoplay);
+  const [subtitleSize, setSubtitleSize] = createSignal<SubtitleSize>(saved.subtitleSize);
+  const [subtitleBackground, setSubtitleBackground] = createSignal<SubtitleBackground>(saved.subtitleBackground);
   const [speed, setSpeed] = createSignal(1);
 
   const video = (
@@ -618,11 +611,11 @@ export function Player(props: PlayerProps): JSX.Element {
             autoplay={autoplay()}
             onSubtitleSize={(v) => {
               setSubtitleSize(v);
-              store.set(KEY_SUBTITLE_SIZE, v);
+              savePlayerSetting(store, "subtitleSize", v);
             }}
             onSubtitleBackground={(v) => {
               setSubtitleBackground(v);
-              store.set(KEY_SUBTITLE_BACKGROUND, v);
+              savePlayerSetting(store, "subtitleBackground", v);
             }}
             onSpeed={(r) => {
               setSpeed(r);
@@ -631,7 +624,7 @@ export function Player(props: PlayerProps): JSX.Element {
             }}
             onAutoplay={(v) => {
               setAutoplay(v);
-              store.set(KEY_AUTOPLAY, v ? "on" : "off");
+              savePlayerSetting(store, "autoplay", v);
             }}
           />
         </Show>

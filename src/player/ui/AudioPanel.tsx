@@ -1,8 +1,7 @@
 import { For, Show, type JSX } from "solid-js";
 import type { AudioTrack, SubtitleTrack } from "@yomiwatch/sdk/api/types";
-import { t } from "../../i18n";
+import { fmt, t } from "../../i18n";
 import { FocusNode, useFocused } from "../../nav/solid";
-import { audioDetail, languageName, subtitleDetail } from "./format";
 import { Badge } from "../../ui/Badge";
 import { Meta } from "../../ui/Meta";
 import "./player.css";
@@ -43,8 +42,8 @@ export function AudioPanel(props: AudioPanelProps): JSX.Element {
                 <Option
                   id={audioOptionId(a.index)}
                   index={i()}
-                  label={languageName(a.language)}
-                  detail={<Meta lead="none" parts={audioDetail(a)} />}
+                  label={fmt.languageName(a.language)}
+                  detail={<Meta lead="none" parts={fmt.audioDetail(a)} />}
                   chosen={props.audioIndex === a.index}
                   onOk={() => props.onAudio(a.index)}
                 />
@@ -65,7 +64,7 @@ export function AudioPanel(props: AudioPanelProps): JSX.Element {
                 <Option
                   id={subtitleOptionId(s.index)}
                   index={SUBS + 1 + i()}
-                  label={languageName(s.language)}
+                  label={fmt.languageName(s.language)}
                   detail={subtitleLine(s)}
                   chosen={props.subtitleIndex === s.index}
                   onOk={() => props.onSubtitle(s.index)}
@@ -88,7 +87,7 @@ export function AudioPanel(props: AudioPanelProps): JSX.Element {
 
 /** A subtitle track's second line: a "Forced" flag as a Badge, else the note or title; undefined for none. */
 function subtitleLine(s: SubtitleTrack): JSX.Element | undefined {
-  const d = subtitleDetail(s);
+  const d = fmt.subtitleDetail(s);
   if (d.forced) return <Badge>{d.text}</Badge>;
   return d.text || undefined;
 }
