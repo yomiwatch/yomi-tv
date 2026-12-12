@@ -305,6 +305,20 @@ describe("focus tree", () => {
       expect(tree.current()).toBe("B/0");
     });
 
+    it("pending() is the id waiting to be focused, null once resolved or cancelled", () => {
+      const tree = withoutB();
+      tree.focus("A/1");
+      expect(tree.pending()).toBeNull();
+      tree.focus("B/2");
+      expect(tree.pending()).toBe("B/2");
+      tree.move("right");
+      expect(tree.pending()).toBeNull();
+      tree.focus("B/2");
+      tree.add("B", "content", 1, { kind: "row" });
+      leaves(tree, "B", 3);
+      expect(tree.pending()).toBeNull();
+    });
+
     it("resolves a pending container at its entry once its leaves are in", async () => {
       const tree = withoutB();
       tree.focus("A/1");

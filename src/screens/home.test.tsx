@@ -320,6 +320,7 @@ describe("Home in the app", () => {
       selectProfile: vi.fn(async () => ({ sessionToken: "s" })),
       home: vi.fn(async () => full),
       item: vi.fn(async (id: number) => item(id)),
+      related: vi.fn(async () => ({ similar: [] })),
       absolute: (p: string) => `http://s${p}`,
     };
     const { container } = render(() => (

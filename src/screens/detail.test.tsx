@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, NetworkError } from "@yomiwatch/sdk/api/errors";
 import type { TvApi } from "@yomiwatch/sdk/api/tv";
-import type { Detail as DetailData, Home as HomeData } from "@yomiwatch/sdk/api/types";
+import type { Detail as DetailData, Related } from "@yomiwatch/sdk/api/types";
 import { App } from "../App";
 import { errorText, t } from "../i18n";
 import { FocusRoot, LONG_PRESS_MS } from "../nav/solid";
@@ -103,14 +103,14 @@ function seriesData(over: Partial<DetailData> = {}): Record<number, DetailData> 
   return map;
 }
 
-const homeData: HomeData = {
-  continueWatching: [],
-  recentlyAdded: [base(1), base(21), base(22, { kind: "series", year: 2025 })],
+const relatedData: Related = {
+  collection: { id: 7, name: "The Saga", items: [base(21), base(22)] },
+  similar: [base(31), base(32), base(33)],
 };
 
 function fakeApp(
   items: Record<number, DetailData>,
-  opts: { restore?: string | null; home?: HomeData; hideSpoilers?: boolean } = {},
+  opts: { restore?: string | null; related?: Related | Error | Promise<Related>; hideSpoilers?: boolean } = {},
 ) {
   const api = {
     item: vi.fn(async (id: number) => {
@@ -119,7 +119,12 @@ function fakeApp(
       return structuredClone(d); // a fresh object per answer, as from the server
     }),
     setWatched: vi.fn(async (id: number, watched: boolean) => markIn(items, id, watched)),
-    home: vi.fn(async () => opts.home ?? homeData),
+    related: vi.fn(async (_id: number, _signal?: AbortSignal) => {
+      if (opts.related instanceof Error) throw opts.related;
+      if (opts.related instanceof Promise) return opts.related;
+      return structuredClone(opts.related ?? relatedData);
+    }),
+    home: vi.fn(async () => ({ continueWatching: [], recentlyAdded: [] })),
     addFavorite: vi.fn(async (_id: number) => undefined as void),
     removeFavorite: vi.fn(async (_id: number) => undefined as void),
     absolute: (p: string) => `http://s${p}`,
@@ -144,7 +149,7 @@ function fakeApp(
 function mount(
   itemId: number,
   items: Record<number, DetailData>,
-  opts: { restore?: string | null; home?: HomeData; from?: Section; hideSpoilers?: boolean } = {},
+  opts: { restore?: string | null; related?: Related | Error | Promise<Related>; from?: Section; hideSpoilers?: boolean } = {},
 ) {
   const { app, api } = fakeApp(items, opts);
   const r = render(() => (
@@ -213,19 +218,36 @@ describe("Detail · movie", () => {
     expect(r.container.querySelector(".detail__title")!.textContent).toBe("Title 1");
   });
 
-  it("down goes to Recently added (without this movie); OK opens that title; back returns to the hero", async () => {
+  const rowTitles = (c: HTMLElement) => Array.from(c.querySelectorAll(".row__title")).map((e) => e.textContent);
+  const rowKeys = (c: HTMLElement) =>
+    Array.from(c.querySelectorAll(".row")).map((r) =>
+      Array.from(r.querySelectorAll(".block")).map((b) => b.getAttribute("data-key")),
+    );
+
+  it("rows: the collection (titled with its name), then More like this; one request, no Recently added", async () => {
     const { container, app, api } = mount(1, { 1: base(1) });
     await flush();
-    expect(api.home).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(t("home.recentlyAdded"))).toBeTruthy();
-    const keys = Array.from(container.querySelectorAll(".block")).map((b) => b.getAttribute("data-key"));
-    expect(keys).toEqual(["21", "22"]);
+    expect(api.related).toHaveBeenCalledTimes(1);
+    expect(api.related).toHaveBeenCalledWith(1, expect.any(AbortSignal));
+    expect(api.home).not.toHaveBeenCalled();
+    expect(rowTitles(container)).toEqual(["The Saga", t("detail.moreLikeThis")]);
+    expect(rowKeys(container)).toEqual([
+      ["21", "22"],
+      ["31", "32", "33"],
+    ]);
+    expect(screen.queryByText(t("home.recentlyAdded"))).toBeNull();
     press("ArrowDown");
     expect(container.querySelector(".detail")!.classList.contains("detail--rows")).toBe(true);
     expect(wide(container)).toBe("21");
     press("ArrowRight");
     press("Enter");
-    expect(app.go).toHaveBeenCalledWith({ name: "detail", itemId: 22 });
+    expect(app.go).toHaveBeenLastCalledWith({ name: "detail", itemId: 22 });
+    press("ArrowDown");
+    expect(wide(container)).toBe("31");
+    press("ArrowRight");
+    press("ArrowRight");
+    press("Enter");
+    expect(app.go).toHaveBeenLastCalledWith({ name: "detail", itemId: 33 });
     press("Escape");
     expect(container.querySelector(".detail")!.classList.contains("detail--rows")).toBe(false);
     expect(app.back).not.toHaveBeenCalled();
@@ -233,7 +255,7 @@ describe("Detail · movie", () => {
     expect(app.back).toHaveBeenCalledTimes(1);
   });
 
-  it("a title opened from Recently added keeps the section the page was opened from", async () => {
+  it("a title opened from a row keeps the section the page was opened from", async () => {
     const { app } = mount(1, { 1: base(1) }, { from: "movies" });
     await flush();
     press("ArrowDown");
@@ -241,10 +263,106 @@ describe("Detail · movie", () => {
     expect(app.go).toHaveBeenCalledWith({ name: "detail", itemId: 21, from: "movies" });
   });
 
-  it("no row when Recently added holds only this movie", async () => {
-    const { container } = mount(1, { 1: base(1) }, { home: { continueWatching: [], recentlyAdded: [base(1)] } });
+  it("only similar movies: one row, More like this", async () => {
+    const { container, app } = mount(1, { 1: base(1) }, { related: { similar: [base(31), base(32)] } });
+    await flush();
+    expect(rowTitles(container)).toEqual([t("detail.moreLikeThis")]);
+    press("ArrowDown");
+    expect(wide(container)).toBe("31");
+    press("Enter");
+    expect(app.go).toHaveBeenLastCalledWith({ name: "detail", itemId: 31 });
+  });
+
+  it("only a collection: one row with its name", async () => {
+    const { container } = mount(1, { 1: base(1) }, { related: { collection: { id: 7, name: "The Saga", items: [base(21)] }, similar: [] } });
+    await flush();
+    expect(rowTitles(container)).toEqual(["The Saga"]);
+  });
+
+  it("nothing related: no rows, the page still works", async () => {
+    const { container, app } = mount(1, { 1: base(1) }, { related: { similar: [] } });
     await flush();
     expect(container.querySelector(".row")).toBeNull();
+    press("ArrowDown");
+    expect(container.querySelector(".detail")!.classList.contains("detail--rows")).toBe(false);
+    press("Enter");
+    expect(app.go).toHaveBeenLastCalledWith({ name: "player", itemId: 1, startSeconds: 0 });
+  });
+
+  it("the related rows fail to load: no rows, no error, the page still works", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const { container, app } = mount(1, { 1: base(1) }, { related: new NetworkError() });
+      await flush();
+      expect(container.querySelector(".row")).toBeNull();
+      expect(app.handleError).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalled();
+      press("Enter");
+      expect(app.go).toHaveBeenLastCalledWith({ name: "player", itemId: 1, startSeconds: 0 });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("back from a movie opened from More like this: focus returns to that block", async () => {
+    const { container } = mount(1, { 1: base(1) }, { restore: "row-similar/32" });
+    await flush();
+    expect(container.querySelector(".detail")!.classList.contains("detail--rows")).toBe(true);
+    expect(wide(container)).toBe("32");
+    press("ArrowUp");
+    expect(wide(container)).toBe("21");
+  });
+
+  it("back to More like this when there is no collection row: focus returns to that block", async () => {
+    const { container } = mount(1, { 1: base(1) }, { restore: "row-similar/32", related: { similar: [base(31), base(32)] } });
+    await flush();
+    expect(container.querySelector(".detail")!.classList.contains("detail--rows")).toBe(true);
+    expect(wide(container)).toBe("32");
+    expect(container.querySelector<HTMLElement>(".detail__rows")!.style.transform).toBe("translateY(48px)");
+  });
+
+  it("back to More like this when it is gone but the collection is not: the hero, rows in their hero place", async () => {
+    const { container } = mount(1, { 1: base(1) }, {
+      restore: "row-similar/32",
+      related: { collection: { id: 7, name: "The Saga", items: [base(21)] }, similar: [] },
+    });
+    await flush();
+    expect(container.querySelector(".detail")!.classList.contains("detail--rows")).toBe(false);
+    expect(focusedButton(container)).toBe("Play");
+    expect(container.querySelector<HTMLElement>(".detail__row")!.style.opacity).toBe("1");
+    expect(container.querySelector<HTMLElement>(".detail__rows")!.style.transform).toBe("translateY(960px)");
+    press("ArrowDown");
+    expect(wide(container)).toBe("21");
+  });
+
+  it("the viewer moved focus before the related rows arrived: focus stays where it is", async () => {
+    let resolve!: (r: Related) => void;
+    const later = new Promise<Related>((r) => (resolve = r));
+    const { container } = mount(1, { 1: base(1) }, { restore: "row-similar/32", related: later });
+    await flush();
+    press("ArrowLeft");
+    for (let i = 0; i < 3 && !focusedMenu(container); i++) press("ArrowLeft");
+    expect(focusedMenu(container)).not.toBeNull();
+    resolve({ similar: [] });
+    await flush();
+    expect(focusedMenu(container)).not.toBeNull();
+  });
+
+  it("the related request is aborted when the page closes", async () => {
+    const { api, unmount } = mount(1, { 1: base(1) });
+    await flush();
+    const signal = api.related.mock.calls[0]![1];
+    expect(signal).toBeInstanceOf(AbortSignal);
+    expect(signal!.aborted).toBe(false);
+    unmount();
+    expect(signal!.aborted).toBe(true);
+  });
+
+  it("back to a related block that is gone: focus on the hero", async () => {
+    const { container } = mount(1, { 1: base(1) }, { restore: "row-similar/32", related: { similar: [] } });
+    await flush();
+    expect(container.querySelector(".detail")!.classList.contains("detail--rows")).toBe(false);
+    expect(focusedButton(container)).toBe("Play");
   });
 });
 
@@ -467,8 +585,7 @@ describe("Detail · review fixes", () => {
   });
 
   it("movie rows step: quick moves change the background once, to the last item", async () => {
-    const recent = { continueWatching: [], recentlyAdded: [base(1), base(21), base(22), base(23)] };
-    const { container } = mount(1, { 1: base(1) }, { home: recent });
+    const { container } = mount(1, { 1: base(1) }, { related: { similar: [base(21), base(22), base(23)] } });
     await flush();
     vi.useFakeTimers();
     try {
