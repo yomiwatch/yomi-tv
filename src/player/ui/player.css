@@ -20,7 +20,16 @@
 .player__video::cue {
   font-size: 48px;
   line-height: 1.25;
+  color: #fff;
+  background: none;
+  text-shadow:
+    -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000,
+    0 -2px 0 #000, 0 2px 0 #000, -2px 0 0 #000, 2px 0 0 #000,
+    0 2px 6px rgba(0, 0, 0, 0.8);
+}
+.player__video--sub-box::cue {
   background: rgba(0, 0, 0, 0.6);
+  text-shadow: none;
 }
 .player__video--sub-small::cue {
   font-size: 36px;

@@ -617,6 +617,8 @@ describe("Player", () => {
     const video = document.querySelector("video")!;
     press("Enter"); // Normal → Large
     expect(video.classList.contains("player__video--sub-large")).toBe(true);
+    press("ArrowDown"); // subtitle background
+    expect(focused()).toBe("player/settings/subtitleBackground");
     press("ArrowDown"); // speed
     press("Enter"); // 1 → 1.25
     expect(video.playbackRate).toBe(1.25);
@@ -624,6 +626,37 @@ describe("Player", () => {
     press("ArrowDown"); // autoplay
     press("Enter");
     expect(localStorage.getItem("yomi.autoplay")).toBe("off");
+  });
+
+  it("Settings: subtitle background cycles None/Box, is stored, and styles the video", async () => {
+    await mount({ pb: fakePlayback({ kind: "playing" }) });
+    press("ArrowRight");
+    press("ArrowRight");
+    press("Enter");
+    await tick(0);
+    const video = document.querySelector("video")!;
+    const row = () => screen.getByText(t("player.subtitleBackground")).closest(".player__setting")!;
+    expect(row().textContent).toContain(t("player.subtitleBackground.none"));
+    expect(video.classList.contains("player__video--sub-box")).toBe(false);
+    press("ArrowDown");
+    press("Enter");
+    expect(row().textContent).toContain(t("player.subtitleBackground.box"));
+    expect(localStorage.getItem("yomi.subtitleBackground")).toBe("box");
+    expect(video.classList.contains("player__video--sub-box")).toBe(true);
+    press("Enter");
+    expect(row().textContent).toContain(t("player.subtitleBackground.none"));
+    expect(localStorage.getItem("yomi.subtitleBackground")).toBe("none");
+    expect(video.classList.contains("player__video--sub-box")).toBe(false);
+  });
+
+  it("a stored subtitle background survives; an unknown stored value reads as none", async () => {
+    localStorage.setItem("yomi.subtitleBackground", "box");
+    await mount({ pb: fakePlayback({ kind: "playing" }) });
+    expect(document.querySelector("video")!.classList.contains("player__video--sub-box")).toBe(true);
+    cleanup();
+    localStorage.setItem("yomi.subtitleBackground", "glitter");
+    await mount({ pb: fakePlayback({ kind: "playing" }) });
+    expect(document.querySelector("video")!.classList.contains("player__video--sub-box")).toBe(false);
   });
 
   it("shows warnings in a toast for 6 s", async () => {

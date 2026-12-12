@@ -21,7 +21,7 @@ import { playerTitle } from "../player/ui/format";
 import { AUTOPLAY_COUNTDOWN_S, NextEpisode, NEXT_ID, type NextFill } from "../player/ui/NextEpisode";
 import { SkipButton, SKIP_ID } from "../player/ui/SkipButton";
 import { trackChoice } from "../player/trackChoice";
-import { SettingsPanel, SUBTITLE_SIZES, type SubtitleSize } from "../player/ui/SettingsPanel";
+import { SettingsPanel, SUBTITLE_BACKGROUNDS, SUBTITLE_SIZES, type SubtitleBackground, type SubtitleSize } from "../player/ui/SettingsPanel";
 import "../player/ui/player.css";
 import { useApp } from "../state/app";
 import { Button } from "../ui/Button";
@@ -34,6 +34,7 @@ const TICK_MS = 500;
 
 const KEY_AUTOPLAY = "autoplay"; // stored as yomi.autoplay
 const KEY_SUBTITLE_SIZE = "subtitleSize"; // stored as yomi.subtitleSize
+const KEY_SUBTITLE_BACKGROUND = "subtitleBackground"; // stored as yomi.subtitleBackground
 
 export interface PlaybackFactoryDeps {
   /** The API, with item() shared with the screen (one fetch per title). */
@@ -114,6 +115,10 @@ export function Player(props: PlayerProps): JSX.Element {
   const [subtitleSize, setSubtitleSize] = createSignal<SubtitleSize>(
     storedSize && SUBTITLE_SIZES.includes(storedSize) ? storedSize : "normal",
   );
+  const storedBackground = store.get(KEY_SUBTITLE_BACKGROUND) as SubtitleBackground | null;
+  const [subtitleBackground, setSubtitleBackground] = createSignal<SubtitleBackground>(
+    storedBackground && SUBTITLE_BACKGROUNDS.includes(storedBackground) ? storedBackground : "none",
+  );
   const [speed, setSpeed] = createSignal(1);
 
   const video = (
@@ -122,6 +127,7 @@ export function Player(props: PlayerProps): JSX.Element {
       classList={{
         "player__video--sub-small": subtitleSize() === "small",
         "player__video--sub-large": subtitleSize() === "large",
+        "player__video--sub-box": subtitleBackground() === "box",
       }}
     />
   ) as HTMLVideoElement;
@@ -607,11 +613,16 @@ export function Player(props: PlayerProps): JSX.Element {
           <SettingsPanel
             decision={playback.decision()}
             subtitleSize={subtitleSize()}
+            subtitleBackground={subtitleBackground()}
             speed={speed()}
             autoplay={autoplay()}
             onSubtitleSize={(v) => {
               setSubtitleSize(v);
               store.set(KEY_SUBTITLE_SIZE, v);
+            }}
+            onSubtitleBackground={(v) => {
+              setSubtitleBackground(v);
+              store.set(KEY_SUBTITLE_BACKGROUND, v);
             }}
             onSpeed={(r) => {
               setSpeed(r);

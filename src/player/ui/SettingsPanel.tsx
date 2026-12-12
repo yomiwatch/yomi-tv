@@ -9,6 +9,8 @@ export const SETTINGS_PANEL = "player/settingsPanel";
 
 export type SubtitleSize = "small" | "normal" | "large";
 export const SUBTITLE_SIZES: SubtitleSize[] = ["small", "normal", "large"];
+export const SUBTITLE_BACKGROUNDS = ["none", "box"] as const;
+export type SubtitleBackground = (typeof SUBTITLE_BACKGROUNDS)[number];
 export const SPEEDS = [0.75, 1, 1.25, 1.5];
 
 /** The next value after `v` in `list`, wrapping around. */
@@ -19,14 +21,16 @@ export function cycle<T>(list: T[], v: T): T {
 export interface SettingsPanelProps {
   decision: Decision | null;
   subtitleSize: SubtitleSize;
+  subtitleBackground: SubtitleBackground;
   speed: number;
   autoplay: boolean;
   onSubtitleSize: (s: SubtitleSize) => void;
+  onSubtitleBackground: (b: SubtitleBackground) => void;
   onSpeed: (r: number) => void;
   onAutoplay: (on: boolean) => void;
 }
 
-/** Right panel: Quality (read-only, not focusable), Subtitle size, Playback speed, Autoplay; OK steps a value. Then PLAYBACK INFO. */
+/** Right panel: Quality (read-only, not focusable), Subtitle size, Subtitle background, Playback speed, Autoplay; OK steps a value. Then PLAYBACK INFO. */
 export function SettingsPanel(props: SettingsPanelProps): JSX.Element {
   const info = () => (props.decision ? playbackInfo(props.decision) : null);
   return (
@@ -47,13 +51,20 @@ export function SettingsPanel(props: SettingsPanelProps): JSX.Element {
             onOk={() => props.onSubtitleSize(cycle(SUBTITLE_SIZES, props.subtitleSize))}
           />
           <Row
-            id="player/settings/speed"
+            id="player/settings/subtitleBackground"
             index={2}
+            label={t("player.subtitleBackground")}
+            value={t(`player.subtitleBackground.${props.subtitleBackground}`)}
+            onOk={() => props.onSubtitleBackground(cycle([...SUBTITLE_BACKGROUNDS], props.subtitleBackground))}
+          />
+          <Row
+            id="player/settings/speed"
+            index={3}
             label={t("player.speed")}
             value={speedLabel(props.speed)}
             onOk={() => props.onSpeed(cycle(SPEEDS, props.speed))}
           />
-          <Row id="player/settings/autoplay" index={3} label={t("player.autoplay")} switchOn={props.autoplay} onOk={() => props.onAutoplay(!props.autoplay)} />
+          <Row id="player/settings/autoplay" index={4} label={t("player.autoplay")} switchOn={props.autoplay} onOk={() => props.onAutoplay(!props.autoplay)} />
         </div>
       </FocusNode>
       <Show when={info()}>
