@@ -280,7 +280,15 @@ function DetailView(props: {
     const similar = row("row-similar", t("detail.moreLikeThis"));
     models = [collection, similar];
     const [shown, setShown] = createSignal<RowModel[]>([]);
-    api.related(item.id).then(
+    // Back to a block whose row is not shown: the hero, rows in their hero place; unless the viewer moved on.
+    const restoreGone = () => {
+      if (tree.pending() !== startId) return;
+      setRowPos(0);
+      tree.focus(PRIMARY);
+    };
+    const ctl = new AbortController();
+    onCleanup(() => ctl.abort());
+    api.related(item.id, ctl.signal).then(
       (r) => {
         if (!alive) return;
         if (r.collection) collection.title = r.collection.name;
@@ -298,14 +306,15 @@ function DetailView(props: {
         if (restoreRow >= 0) {
           const ri = now.indexOf(models[restoreRow]!);
           if (ri >= 0) setRowPos(ri);
-          else tree.focus(PRIMARY);
+          else restoreGone();
         }
         setShown(now);
       },
       // The rows are extra: without them the page still works.
       (e: unknown) => {
+        if (!alive) return;
         console.warn("detail: related rows not loaded", e);
-        if (alive && restoreRow >= 0) tree.focus(PRIMARY);
+        if (restoreRow >= 0) restoreGone();
       },
     );
     rows = shown;

@@ -40,6 +40,8 @@ export interface FocusTree {
   current: () => string | null;
   /** Index of the child on the focus path, else the child the container would be entered at. */
   childIndexOf(containerId: string): number;
+  /** The id a focus() call is still waiting for (not added yet), else null. */
+  pending(): string | null;
 }
 
 interface Node {
@@ -312,5 +314,7 @@ export function createFocusTree(): FocusTree {
       if (c.inPath && c.last) return positionOf(c.last);
       return Math.max(0, entryPos(c));
     },
+
+    pending: () => pending,
   };
 }

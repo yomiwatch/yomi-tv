@@ -110,7 +110,7 @@ const relatedData: Related = {
 
 function fakeApp(
   items: Record<number, DetailData>,
-  opts: { restore?: string | null; related?: Related | Error; hideSpoilers?: boolean } = {},
+  opts: { restore?: string | null; related?: Related | Error | Promise<Related>; hideSpoilers?: boolean } = {},
 ) {
   const api = {
     item: vi.fn(async (id: number) => {
@@ -119,8 +119,9 @@ function fakeApp(
       return structuredClone(d); // a fresh object per answer, as from the server
     }),
     setWatched: vi.fn(async (id: number, watched: boolean) => markIn(items, id, watched)),
-    related: vi.fn(async (_id: number) => {
+    related: vi.fn(async (_id: number, _signal?: AbortSignal) => {
       if (opts.related instanceof Error) throw opts.related;
+      if (opts.related instanceof Promise) return opts.related;
       return structuredClone(opts.related ?? relatedData);
     }),
     home: vi.fn(async () => ({ continueWatching: [], recentlyAdded: [] })),
@@ -148,7 +149,7 @@ function fakeApp(
 function mount(
   itemId: number,
   items: Record<number, DetailData>,
-  opts: { restore?: string | null; related?: Related | Error; from?: Section; hideSpoilers?: boolean } = {},
+  opts: { restore?: string | null; related?: Related | Error | Promise<Related>; from?: Section; hideSpoilers?: boolean } = {},
 ) {
   const { app, api } = fakeApp(items, opts);
   const r = render(() => (
@@ -227,7 +228,7 @@ describe("Detail · movie", () => {
     const { container, app, api } = mount(1, { 1: base(1) });
     await flush();
     expect(api.related).toHaveBeenCalledTimes(1);
-    expect(api.related).toHaveBeenCalledWith(1);
+    expect(api.related).toHaveBeenCalledWith(1, expect.any(AbortSignal));
     expect(api.home).not.toHaveBeenCalled();
     expect(rowTitles(container)).toEqual(["The Saga", t("detail.moreLikeThis")]);
     expect(rowKeys(container)).toEqual([
@@ -318,6 +319,43 @@ describe("Detail · movie", () => {
     expect(container.querySelector(".detail")!.classList.contains("detail--rows")).toBe(true);
     expect(wide(container)).toBe("32");
     expect(container.querySelector<HTMLElement>(".detail__rows")!.style.transform).toBe("translateY(48px)");
+  });
+
+  it("back to More like this when it is gone but the collection is not: the hero, rows in their hero place", async () => {
+    const { container } = mount(1, { 1: base(1) }, {
+      restore: "row-similar/32",
+      related: { collection: { id: 7, name: "The Saga", items: [base(21)] }, similar: [] },
+    });
+    await flush();
+    expect(container.querySelector(".detail")!.classList.contains("detail--rows")).toBe(false);
+    expect(focusedButton(container)).toBe("Play");
+    expect(container.querySelector<HTMLElement>(".detail__row")!.style.opacity).toBe("1");
+    expect(container.querySelector<HTMLElement>(".detail__rows")!.style.transform).toBe("translateY(960px)");
+    press("ArrowDown");
+    expect(wide(container)).toBe("21");
+  });
+
+  it("the viewer moved focus before the related rows arrived: focus stays where it is", async () => {
+    let resolve!: (r: Related) => void;
+    const later = new Promise<Related>((r) => (resolve = r));
+    const { container } = mount(1, { 1: base(1) }, { restore: "row-similar/32", related: later });
+    await flush();
+    press("ArrowLeft");
+    for (let i = 0; i < 3 && !focusedMenu(container); i++) press("ArrowLeft");
+    expect(focusedMenu(container)).not.toBeNull();
+    resolve({ similar: [] });
+    await flush();
+    expect(focusedMenu(container)).not.toBeNull();
+  });
+
+  it("the related request is aborted when the page closes", async () => {
+    const { api, unmount } = mount(1, { 1: base(1) });
+    await flush();
+    const signal = api.related.mock.calls[0]![1];
+    expect(signal).toBeInstanceOf(AbortSignal);
+    expect(signal!.aborted).toBe(false);
+    unmount();
+    expect(signal!.aborted).toBe(true);
   });
 
   it("back to a related block that is gone: focus on the hero", async () => {
