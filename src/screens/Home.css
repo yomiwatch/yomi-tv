@@ -31,7 +31,7 @@
   height: 520px;
   background: linear-gradient(0deg, #0b0d10 10%, rgba(11, 13, 16, 0) 100%);
 }
-/* Step 2: the focused item's backdrop under a dark veil. */
+/* Step 2: a dark veil over the hero backdrop while it fades out; the rows sit on plain black. */
 .home__dim {
   position: absolute;
   inset: 0;

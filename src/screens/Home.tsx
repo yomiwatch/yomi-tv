@@ -31,15 +31,12 @@ const ROWS_TOP_LIST = 48;
  */
 const ROW_PITCH = 762;
 /** Step-2 background follows focus only after the moves settle: one 1920 image per pause, not per key repeat. */
-const BG_DEBOUNCE_MS = 200;
 
 interface RowSpec {
   id: string;
   title: string;
   blocks: BlockData[];
   onOk: (i: number) => void;
-  /** The step-2 background for block i; undefined (collections) keeps the current one. */
-  bg: (i: number) => Item | undefined;
 }
 
 /** Home: loads `home()` through the cache, then a hero (step 1) over the rows (step 2). */
@@ -97,7 +94,6 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
       if (kind === "continue") play(it, it.progress?.positionS ?? 0);
       else detail(it);
     },
-    bg: (i) => items?.[i],
   });
   const cards = props.data.collections ?? [];
   const rows: RowSpec[] = [
@@ -111,7 +107,6 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
         const c = cards[i];
         if (c) app.go({ name: "collection", id: c.id });
       },
-      bg: () => undefined,
     },
     itemRow("row-favorites", t("home.favorites"), props.data.favorites, "plain"),
     itemRow("row-discover", t("home.discover"), props.data.discover, "plain"),
@@ -138,33 +133,12 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
   const [step, setStep] = createSignal<"hero" | "rows">(startRow >= 0 ? "rows" : "hero");
   const [rowPos, setRowPos] = createSignal(Math.max(0, startRow));
   const entries = rows.map((_, ri) => createSignal(ri === startRow ? startIndex : 0));
-  const [bgItem, setBgItem] = createSignal<Item | undefined>(startRow >= 0 ? rows[startRow].bg(startIndex) ?? heroItem : heroItem);
 
   function primary(): void {
     if (!heroItem) return;
     if (heroFromContinue) play(heroItem, heroItem.progress?.positionS ?? 0);
     else if (heroItem.kind === "series") detail(heroItem); // no episode to start: the detail page picks one
     else play(heroItem, 0);
-  }
-
-  // The step-2 background: immediate on entering step 2, debounced while moving inside it.
-  let bgTimer: ReturnType<typeof setTimeout> | undefined;
-  const cancelBg = () => {
-    if (bgTimer !== undefined) clearTimeout(bgTimer);
-    bgTimer = undefined;
-  };
-  onCleanup(cancelBg);
-  function showBg(item: Item | undefined): void {
-    cancelBg();
-    if (!item) return; // a collection block: keep the current background
-    if (step() !== "rows") {
-      setBgItem(item);
-      return;
-    }
-    bgTimer = setTimeout(() => {
-      bgTimer = undefined;
-      setBgItem(item);
-    }, BG_DEBOUNCE_MS);
   }
 
   props.setBack(() => {
@@ -183,10 +157,8 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
     tree.focus(heroItem ? startId : EMPTY_FOCUS);
   });
 
-  const bgUrl = () => {
-    const item = step() === "hero" ? heroItem : bgItem();
-    return item ? imageUrl(api, backdropPath(item), 1920) : null;
-  };
+  // Only the hero has a backdrop; the rows (step 2) sit on plain black.
+  const bgUrl = () => (step() === "hero" && heroItem ? imageUrl(api, backdropPath(heroItem), 1920) : null);
   const rowsTransform = () =>
     step() === "hero" ? `translateY(${ROWS_TOP_HERO}px)` : `translateY(${ROWS_TOP_LIST - rowPos() * ROW_PITCH}px)`;
 
@@ -212,11 +184,7 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
               <div class="home__shade-bottom" />
               <div class="home__dim" />
               <FocusNode id="main" kind="column" index={1}>
-                <FocusNode id="hero" kind="row" index={0} onFocus={() => {
-                    cancelBg();
-                    setStep("hero");
-                  }}
-                >
+                <FocusNode id="hero" kind="row" index={0} onFocus={() => setStep("hero")}>
                   <Hero item={hero()} api={api} fromContinue={heroFromContinue} onPrimary={primary} onInfo={() => detail(hero())} />
                 </FocusNode>
                 <div class="home__rows" style={{ transform: rowsTransform() }}>
@@ -239,7 +207,6 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
                               onFocusItem={(i) => {
                                 setEntry(i);
                                 setRowPos(ri());
-                                showBg(r.bg(i));
                                 setStep("rows");
                               }}
                             />

@@ -122,35 +122,24 @@ describe("Home", () => {
     expect(app.back).toHaveBeenCalledTimes(1);
   });
 
-  it("debounces the step-2 background: quick moves load only the last item's backdrop", async () => {
+  it("keeps the background black in step 2: no backdrop follows the focused item", async () => {
     const { container } = mount(full);
     await flush();
-    vi.useFakeTimers();
-    try {
-      const bg = () => container.querySelector<HTMLImageElement>(".home__bg")!.getAttribute("src");
-      const seen: (string | null)[] = [];
-      const obs = new MutationObserver(() => seen.push(bg()));
-      obs.observe(container.querySelector(".home")!, { subtree: true, attributes: true, attributeFilter: ["src"], childList: true });
-      press("ArrowDown"); // first entry into step 2: immediate
-      expect(bg()).toBe("http://s/b11?w=1920");
-      await Promise.resolve();
-      seen.length = 0;
-      press("ArrowDown");
-      press("ArrowRight");
-      press("ArrowRight");
-      await Promise.resolve();
-      expect(bg()).toBe("http://s/b11?w=1920");
-      vi.advanceTimersByTime(199);
-      await Promise.resolve();
-      expect(bg()).toBe("http://s/b11?w=1920");
-      vi.advanceTimersByTime(1);
-      await Promise.resolve();
-      expect(bg()).toBe("http://s/b23?w=1920");
-      expect(seen).toEqual(["http://s/b23?w=1920"]);
-      obs.disconnect();
-    } finally {
-      vi.useRealTimers();
-    }
+    const shown = () => container.querySelector(".home__bg.backdrop__layer--shown");
+    press("ArrowDown");
+    press("ArrowDown");
+    press("ArrowRight");
+    await new Promise((r) => setTimeout(r, 250));
+    expect(shown()).toBeNull();
+    const srcs = [...container.querySelectorAll<HTMLImageElement>(".home__bg")].map((i) => i.getAttribute("src"));
+    expect(srcs).not.toContain("http://s/b22?w=1920");
+  });
+
+  it("shows the hero's backdrop in step 1", async () => {
+    const { container } = mount(full);
+    await flush();
+    const srcs = [...container.querySelectorAll<HTMLImageElement>(".home__bg")].map((i) => i.getAttribute("src"));
+    expect(srcs).toContain("http://s/b11?w=1920");
   });
 
   it("down, down, OK on block 1 of Recently added opens its detail page", async () => {
@@ -200,7 +189,7 @@ describe("Home", () => {
     expect(app.back).toHaveBeenCalledTimes(1);
   });
 
-  it("dims the unfocused row and shows the focused item's backdrop in step 2", async () => {
+  it("dims the unfocused row in step 2", async () => {
     const { container } = mount(full);
     await flush();
     press("ArrowDown");
@@ -209,8 +198,6 @@ describe("Home", () => {
     const rows = container.querySelectorAll<HTMLElement>(".home__row");
     expect(rows[0].style.opacity).toBe("0.4");
     expect(rows[1].style.opacity).toBe("1");
-    await new Promise((r) => setTimeout(r, 250)); // the background follows after the debounce
-    expect(container.querySelector<HTMLImageElement>(".home__bg")!.getAttribute("src")).toBe("http://s/b22?w=1920");
   });
 
   it("left opens the menu; profile goes to the profile picker", async () => {
