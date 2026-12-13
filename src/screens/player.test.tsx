@@ -3,13 +3,14 @@ import { awake } from "../state/awake";
 import { createSignal } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@yomiwatch/sdk/api/errors";
-import type { Decision, Detail, Item } from "@yomiwatch/sdk/api/types";
+import type { Decision, Detail, Item, Segment } from "@yomiwatch/sdk/api/types";
 import { errorText, t } from "../i18n";
 import { FocusRoot, useFocusTree } from "../nav/solid";
 import { platform } from "../platform";
 import type { Playback, PlaybackApi, PlaybackState } from "@yomiwatch/sdk/player/session";
 import { AppContext, type AppState, type Screen } from "../state/app";
 import { Player, type PlayerProps } from "./Player";
+import { TOAST_MS } from "../ui/Toast";
 
 const press = (key: string, repeat = false) => window.dispatchEvent(new KeyboardEvent("keydown", { key, repeat }));
 const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
@@ -68,7 +69,7 @@ const remux: Decision = {
 function fakePlayback(init: PlaybackState = { kind: "playing" }, dec: Decision | null = remux) {
   const [state, setState] = createSignal<PlaybackState>(init);
   const [decision, setDecision] = createSignal<Decision | null>(dec);
-  const clock = { pos: 100, dur: 3000 };
+  const clock = { pos: 100, dur: 3000, startSkip: null as Segment | null };
   const playback = {
     state,
     decision,
@@ -78,6 +79,7 @@ function fakePlayback(init: PlaybackState = { kind: "playing" }, dec: Decision |
     changeTracks: vi.fn(async (_a: number | null, _s: number | null) => {}),
     position: () => clock.pos,
     duration: () => clock.dur,
+    startSkip: () => clock.startSkip,
     stop: vi.fn(async () => {}),
   } satisfies Playback;
   return { playback, setState, setDecision, clock };
@@ -778,6 +780,40 @@ describe("Player", () => {
       await tick(1000);
       expect(playback.seekTo).toHaveBeenCalledWith(90);
       expect(screen.getByText(t("player.skipped.recap"))).toBeTruthy();
+    });
+
+    it("started right after a certain recap: says so once and does not seek", async () => {
+      const recap: Segment = { kind: "recap", startS: 0, endS: 90, auto: true };
+      const pb = fakePlayback({ kind: "loading" });
+      pb.clock.pos = 90;
+      pb.clock.startSkip = recap;
+      const { playback } = await mount({ pb, detail: withSegs([recap]) });
+      await tick(1000);
+      expect(screen.queryByText(t("player.skipped.recap"))).toBeNull(); // not while loading
+      pb.setState({ kind: "playing" });
+      await tick(100);
+      expect(screen.getByText(t("player.skipped.recap"))).toBeTruthy();
+      await tick(TOAST_MS);
+      expect(screen.queryByText(t("player.skipped.recap"))).toBeNull();
+      pb.setState({ kind: "paused" });
+      pb.setState({ kind: "playing" });
+      await tick(1000);
+      expect(screen.queryByText(t("player.skipped.recap"))).toBeNull(); // once, not on every play
+      expect(playback.seekTo).not.toHaveBeenCalled();
+    });
+
+    it("started right after a certain recap: going back into it plays it", async () => {
+      const recap: Segment = { kind: "recap", startS: 0, endS: 90, auto: true };
+      const pb = fakePlayback();
+      pb.clock.pos = 90;
+      pb.clock.startSkip = recap;
+      const { playback } = await mount({ pb, detail: withSegs([recap]) });
+      await tick(1000);
+      pb.clock.pos = 0;
+      await tick(1000);
+      pb.clock.pos = 10;
+      await tick(1000);
+      expect(playback.seekTo).not.toHaveBeenCalled();
     });
 
     it("starting past the recap does nothing", async () => {

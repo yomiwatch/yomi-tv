@@ -6,7 +6,7 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ### Bug Fixes
 
-- **Fixed episodes starting from the beginning after "Recap skipped".** When an episode started with a recap, the player showed "Recap skipped" while it was still loading and then played the recap anyway; it now skips it once the episode plays.
+- **Fixed episodes playing the recap after "Recap skipped".** When an episode started with a recap, the player showed "Recap skipped" while it was still loading and then played the recap anyway; the episode now starts right after the recap, and "Recap skipped" shows once it plays.
 
 ## [0.12.0] - 2026-12-12
 
