@@ -22,3 +22,9 @@ updates:
     # even when that is a downgrade.
     ignore:
       - dependency-name: "@yomiwatch/sdk"
+      # The types follow the Node the app runs on (engines: >=24), not the newest.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # Solid 2 is a migration of its own (vite-plugin-solid needs Solid 1).
+      - dependency-name: "solid-js"
+        update-types: ["version-update:semver-major"]
