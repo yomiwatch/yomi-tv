@@ -73,7 +73,7 @@ function fakePlayback(init: PlaybackState = { kind: "playing" }, dec: Decision |
   const playback = {
     state,
     decision,
-    start: vi.fn(async (_id: number, _s: number) => {}),
+    start: vi.fn(async (_id: number, _s: number, _o?: { skipRecap?: boolean }) => {}),
     seekTo: vi.fn(async (_s: number) => {}),
     togglePause: vi.fn(() => setState((s): PlaybackState => (s.kind === "playing" ? { kind: "paused" } : { kind: "playing" }))),
     changeTracks: vi.fn(async (_a: number | null, _s: number | null) => {}),
@@ -690,7 +690,7 @@ describe("Player", () => {
     expect(screen.getByText(errorText("transcoder_busy"))).toBeTruthy();
     expect(focused()).toBe("player/error/retry");
     press("Enter");
-    expect(playback.start).toHaveBeenLastCalledWith(7, 321);
+    expect(playback.start).toHaveBeenLastCalledWith(7, 321, { skipRecap: false });
     press("ArrowRight");
     press("Enter");
     expect(app.back).toHaveBeenCalled();
@@ -700,7 +700,7 @@ describe("Player", () => {
   it("failed on the network: retries at the position when the connection is back", async () => {
     const { playback, setState } = await mount({ pb: fakePlayback({ kind: "failed", code: "network" }) });
     window.dispatchEvent(new Event("online"));
-    expect(playback.start).toHaveBeenLastCalledWith(7, 100);
+    expect(playback.start).toHaveBeenLastCalledWith(7, 100, { skipRecap: false });
     const calls = playback.start.mock.calls.length;
     setState({ kind: "failed", code: "cannot_play" });
     window.dispatchEvent(new Event("online"));
@@ -814,6 +814,21 @@ describe("Player", () => {
       pb.clock.pos = 10;
       await tick(1000);
       expect(playback.seekTo).not.toHaveBeenCalled();
+    });
+
+    it("a retry after going back into a recap keeps the position and does not skip it again", async () => {
+      const recap: Segment = { kind: "recap", startS: 0, endS: 90, auto: true };
+      const pb = fakePlayback();
+      pb.clock.pos = 90;
+      pb.clock.startSkip = recap;
+      const { playback } = await mount({ pb, detail: withSegs([recap]) });
+      expect(playback.start).toHaveBeenCalledWith(7, 100); // the first start: default skipping
+      pb.clock.pos = 30;
+      await tick(1000);
+      pb.setState({ kind: "failed", code: "transcoder_busy" });
+      await tick(0);
+      press("Enter");
+      expect(playback.start).toHaveBeenLastCalledWith(7, 30, { skipRecap: false });
     });
 
     it("starting past the recap does nothing", async () => {

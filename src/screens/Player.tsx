@@ -386,7 +386,7 @@ export function Player(props: PlayerProps): JSX.Element {
   function retry(): void {
     const at = playback.position();
     tree.focus("player/playPause");
-    void playback.start(itemId, at);
+    void playback.start(itemId, at, { skipRecap: false });
   }
   // Failed on the network: start again by itself when the TV reports the connection is back.
   const onOnline = () => {
