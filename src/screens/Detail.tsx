@@ -125,9 +125,9 @@ export function episodeBlock(ep: Item, api: Pick<TvApi, "absolute">, hide = fals
   else if (p && p.positionS > 0) fact = t("home.minLeft", { min: minutesLeft(p) });
   else if (durationS) fact = t("detail.minutes", { m: Math.round(durationS / 60) });
   const line2 = [t("detail.episode", se), fact].filter(Boolean);
+  // Watched: the check alone, no full bar.
   let progress: number | undefined;
-  if (p?.watched) progress = 1;
-  else if (p && p.durationS > 0 && p.positionS > 0) progress = p.positionS / p.durationS;
+  if (!p?.watched && p && p.durationS > 0 && p.positionS > 0) progress = p.positionS / p.durationS;
   return {
     key: String(ep.id),
     title: episodeTitle(ep),

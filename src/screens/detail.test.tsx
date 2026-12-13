@@ -394,6 +394,7 @@ describe("Detail · series", () => {
     const block = (key: string) => container.querySelector(`.block[data-key="${key}"]`)!;
     expect(block("301").querySelector(".block__episode")!.textContent).toBe("1");
     expect(block("301").querySelector(".block__watched")).not.toBeNull();
+    expect(block("301").querySelector(".block__progress")).toBeNull();
     expect(block("301").querySelector(".block__line2")!.textContent).toBe("S1 · E1, Watched");
     expect(block("304").querySelector(".block__watched")).toBeNull();
     expect(block("304").querySelector(".block__line1")!.textContent).toBe("Episode title 4");

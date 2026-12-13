@@ -7,6 +7,7 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 ### Changes & Improvements
 
 - **Skip intro without a dark frame.** The Skip intro and Skip recap button now sits on the picture by itself instead of in a dark box.
+- **Watched episodes without a full bar.** A watched episode on a series page now shows only its check mark, without a progress bar filled to the end.
 
 ### Bug Fixes
 
