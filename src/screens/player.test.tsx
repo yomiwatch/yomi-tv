@@ -767,6 +767,19 @@ describe("Player", () => {
       expect(screen.queryByText(skipText("recap"))).toBeNull(); // the viewer went back: the recap plays
     });
 
+    it("skips a certain recap only once playback runs, not while loading", async () => {
+      const pb = fakePlayback({ kind: "loading" });
+      pb.clock.pos = 0;
+      const { playback } = await mount({ pb, detail: withSegs([{ kind: "recap", startS: 0, endS: 90, auto: true }]) });
+      await tick(1000);
+      expect(playback.seekTo).not.toHaveBeenCalled();
+      expect(screen.queryByText(t("player.skipped.recap"))).toBeNull();
+      pb.setState({ kind: "playing" });
+      await tick(1000);
+      expect(playback.seekTo).toHaveBeenCalledWith(90);
+      expect(screen.getByText(t("player.skipped.recap"))).toBeTruthy();
+    });
+
     it("starting past the recap does nothing", async () => {
       const pb = fakePlayback();
       pb.clock.pos = 300;

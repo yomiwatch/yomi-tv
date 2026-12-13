@@ -183,7 +183,8 @@ export function Player(props: PlayerProps): JSX.Element {
     const p = playback.position();
     setPos(p);
     setDur(playback.duration() || detail()?.durationS || 0);
-    const to = autoSkip.check(detail()?.segments, p, dur());
+    // Only while playing: the session ignores a seek while it loads, and the recap would count as skipped.
+    const to = kind() === "playing" ? autoSkip.check(detail()?.segments, p, dur()) : undefined;
     if (to !== undefined) {
       setPos(to);
       void playback.seekTo(to);
