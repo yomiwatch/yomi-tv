@@ -45,10 +45,9 @@ export default defineConfig(({ mode }) => {
           assetsInlineLimit: 0,
           modulePreload: false,
           cssCodeSplit: false,
-          rollupOptions: {
+          rolldownOptions: {
             output: {
               format: "iife",
-              inlineDynamicImports: true,
               // Samsung allows only letters, digits, spaces and "_" in package file names.
               hashCharacters: "hex",
               entryFileNames: "assets/index_[hash].js",
