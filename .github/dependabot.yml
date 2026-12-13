@@ -17,3 +17,8 @@ updates:
     # usually found and pulled within days.
     cooldown:
       default-days: 7
+    # The SDK is pinned to a git tag and moved by hand (CLAUDE.md). With the
+    # cooldown, Dependabot only sees tags older than a week and proposes those,
+    # even when that is a downgrade.
+    ignore:
+      - dependency-name: "@yomiwatch/sdk"
