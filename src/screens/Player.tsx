@@ -183,7 +183,8 @@ export function Player(props: PlayerProps): JSX.Element {
     const p = playback.position();
     setPos(p);
     setDur(playback.duration() || detail()?.durationS || 0);
-    // Only while playing: the session ignores a seek while it loads, and the recap would count as skipped.
+    // A recap reached later (a seek back to the start). Only while playing: the session ignores a
+    // seek while it loads, and the recap would count as skipped.
     const to = kind() === "playing" ? autoSkip.check(detail()?.segments, p, dur()) : undefined;
     if (to !== undefined) {
       setPos(to);
@@ -345,6 +346,20 @@ export function Player(props: PlayerProps): JSX.Element {
     }
     if (lines.length > 0) toast.show(lines);
   });
+
+  // A start inside a certain recap opens right after it: it counts as skipped (going back into
+  // it plays it), and the toast says so once the episode plays.
+  let recapStartShown = false;
+  createEffect(
+    on(kind, (k) => {
+      const s = k === "playing" ? playback.startSkip() : null;
+      if (!s) return;
+      autoSkip.mark(s);
+      if (recapStartShown) return;
+      recapStartShown = true;
+      toast.show([t("player.skipped.recap")]);
+    }),
+  );
 
   // ---- failed / ended ----
   const nextItem = () => {
