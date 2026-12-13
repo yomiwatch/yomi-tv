@@ -50,13 +50,20 @@ describe("applyStage", () => {
     };
   }
 
+  // As the DOM serializes a transform (newer jsdom shortens "translate(0px, 0px)" and rounds the scale).
+  const css = (transform: string): string => {
+    const probe = document.createElement("div");
+    probe.style.transform = transform;
+    return probe.style.transform;
+  };
+
   it("sets the transform at once and follows resizes", () => {
     const el = document.createElement("div");
     const win = fakeWindow(1280, 720);
     const stop = applyStage(el, win);
-    expect(el.style.transform).toBe("translate(0px, 0px) scale(0.6666666666666666)");
+    expect(el.style.transform).toBe(css("translate(0px, 0px) scale(0.6666666666666666)"));
     win.resize(1920, 1080);
-    expect(el.style.transform).toBe("translate(0px, 0px) scale(1)");
+    expect(el.style.transform).toBe(css("translate(0px, 0px) scale(1)"));
     stop();
     expect(win.listeners.size).toBe(0);
   });
