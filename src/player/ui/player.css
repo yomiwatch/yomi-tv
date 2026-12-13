@@ -469,16 +469,18 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Just the button on the picture, no card around it; its right edge lines up with the Next card's content. */
 .player__skip {
   position: absolute;
-  right: 96px;
-  bottom: 330px;
-  padding: 24px;
-  border-radius: 14px;
-  background: rgba(11, 13, 16, 0.92);
+  right: 120px;
+  bottom: 354px;
 }
 .player__skip .player__nextButton {
   margin-top: 0;
+}
+/* Readable on a bright picture without a card behind it; focused it is white like every button. */
+.player__skip .player__nextButton:not(.player__btn--focused) {
+  background: rgba(0, 0, 0, 0.6);
 }
 .player__nextButton {
   margin-top: 8px;

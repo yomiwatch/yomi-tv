@@ -4,6 +4,10 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+### Changes & Improvements
+
+- **Skip intro without a dark frame.** The Skip intro and Skip recap button now sits on the picture by itself instead of in a dark box.
+
 ### Bug Fixes
 
 - **Fixed episodes playing the recap after "Recap skipped".** When an episode started with a recap, the player showed "Recap skipped" while it was still loading and then played the recap anyway; the episode now starts right after the recap, and "Recap skipped" shows once it plays.
