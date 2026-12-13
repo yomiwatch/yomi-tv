@@ -4,6 +4,8 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-13
+
 ### Changes & Improvements
 
 - **Skip intro without a dark frame.** The Skip intro and Skip recap button now sits on the picture by itself instead of in a dark box.
