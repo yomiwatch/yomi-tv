@@ -32,9 +32,9 @@ function mountRow(n: number, props: Partial<Parameters<typeof Row>[0]> = {}) {
 }
 
 describe("rowsWindow", () => {
-  it("returns [start, end) with 3 ahead and 5 behind", () => {
-    expect(rowsWindow(50, 10)).toEqual([5, 14]);
-    expect(rowsWindow(50, 0)).toEqual([0, 4]);
+  it("returns [start, end) with 4 ahead and 5 behind", () => {
+    expect(rowsWindow(50, 10)).toEqual([5, 15]);
+    expect(rowsWindow(50, 0)).toEqual([0, 5]);
     expect(rowsWindow(10, 9)).toEqual([4, 10]);
     expect(rowsWindow(0, 0)).toEqual([0, 0]);
   });
@@ -62,13 +62,13 @@ describe("Row", () => {
 
   it("renders only the window", async () => {
     const { container } = mountRow(50);
-    expect(container.querySelectorAll(".block")).toHaveLength(4);
+    expect(container.querySelectorAll(".block")).toHaveLength(5);
     await flush();
     for (let i = 0; i < 10; i++) press("ArrowRight");
     const keys = [...container.querySelectorAll(".block")].map((b) => b.getAttribute("data-key"));
     expect(keys[0]).toBe("5");
-    expect(keys[keys.length - 1]).toBe("13");
-    expect(keys).toHaveLength(9);
+    expect(keys[keys.length - 1]).toBe("14");
+    expect(keys).toHaveLength(10);
   });
 
   it("enters at entry() inside a long row", async () => {

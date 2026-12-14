@@ -9,12 +9,13 @@ const STEP = 388; // 360 block + 28 gap
 const WIDE_EXTRA = 600; // 960 - 360
 
 /**
- * [start, end) of the block indices that render for the focused index: `radius` ahead,
- * `radius + 2` behind (the slid-left blocks still visible under the menu).
+ * [start, end) of the block indices that render for the focused index: `ahead` after it (in a row without
+ * focus the fifth narrow block shows half at the right edge), `behind` before it (the slid-left blocks still
+ * visible under the menu).
  */
-export function rowsWindow(count: number, focused: number, radius = 3): [number, number] {
-  const end = Math.min(count, focused + radius + 1);
-  const start = Math.min(Math.max(0, focused - radius - 2), end);
+export function rowsWindow(count: number, focused: number, ahead = 4, behind = 5): [number, number] {
+  const end = Math.min(count, focused + ahead + 1);
+  const start = Math.min(Math.max(0, focused - behind), end);
   return [start, end];
 }
 
