@@ -4,12 +4,15 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+### Changes & Improvements
+
+- **A peek at the next title in a row.** Rows on Home and on a detail page now show the start of a fifth title at the right edge, so you can see there is more to scroll to.
+
 ## [0.13.0] - 2026-12-13
 
 ### Changes & Improvements
 
 - **Skip intro without a dark frame.** The Skip intro and Skip recap button now sits on the picture by itself instead of in a dark box.
-- **A peek at the next title in a row.** Rows on Home and on a detail page now show the start of a fifth title at the right edge, so you can see there is more to scroll to.
 - **Watched episodes without a full bar.** A watched episode on a series page now shows only its check mark, without a progress bar filled to the end.
 
 ### Bug Fixes
