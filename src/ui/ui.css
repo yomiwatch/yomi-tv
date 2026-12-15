@@ -188,7 +188,7 @@
   margin: -12px;
 }
 .row__track {
-  transition: transform var(--dur) var(--ease);
+  transition: transform var(--dur-row) var(--ease-row);
   will-change: transform;
 }
 .row__blocks {
@@ -202,7 +202,7 @@
  * .block__clip is a fixed rounded 960 px clip; inside it .block__window (rounded, clips too) sits 600 px to the
  * left while narrow, so its right edge is at 360, and slides to 0 when wide; .block__pane moves the opposite way
  * with the same timing, so the picture stays put while the window's edge sweeps over it.
- * The focus ring sits on the unclipped .block__image and changes instantly.
+ * The focus ring (.block__ring) appears at once and grows the same way.
  */
 .block {
   position: absolute;
@@ -212,7 +212,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  transition: transform var(--dur) var(--ease), opacity var(--dur);
+  transition: transform var(--dur-row) var(--ease-row), opacity var(--dur-row);
 }
 .block--past {
   opacity: 0.35;
@@ -223,9 +223,59 @@
   height: 540px;
   border-radius: 12px;
 }
-.block--wide .block__image {
-  outline: 5px solid #fff;
-  outline-offset: 5px;
+/*
+ * The focus ring grows with the block, transforms only, like the window below: .block__ring-win shows the ring's
+ * body (top, bottom, left) up to the window's edge, .block__ring-cap is its rounded right end riding on that edge.
+ * Narrow both sit 600 px left; the ring shows at once on focus (no fade) and widens with the block.
+ */
+.block__ring {
+  position: absolute;
+  inset: -10px;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
+.block--wide .block__ring {
+  opacity: 1;
+}
+.block__ring-win,
+.block__ring-cap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+  transform: translateX(-600px);
+  transition: transform var(--dur-row) var(--ease-row);
+}
+.block__ring-win {
+  left: 0;
+  width: 958px;
+}
+.block__ring-cap {
+  right: 0;
+  width: 22px;
+}
+.block__ring-body,
+.block__ring-capbody {
+  position: absolute;
+  top: 0;
+  width: 980px;
+  height: 560px;
+  border: 5px solid #fff;
+  border-radius: 22px;
+}
+.block__ring-body {
+  left: 0;
+  transform: translateX(600px);
+  transition: transform var(--dur-row) var(--ease-row);
+}
+.block__ring-capbody {
+  right: 0;
+}
+.block--wide .block__ring-win,
+.block--wide .block__ring-cap,
+.block--wide .block__ring-body {
+  transform: none;
 }
 .block__clip {
   position: absolute;
@@ -240,13 +290,13 @@
   border-radius: 12px;
   background: #15181e;
   transform: translateX(-600px);
-  transition: transform var(--dur) var(--ease);
+  transition: transform var(--dur-row) var(--ease-row);
 }
 .block__pane {
   position: absolute;
   inset: 0;
   transform: translateX(600px);
-  transition: transform var(--dur) var(--ease);
+  transition: transform var(--dur-row) var(--ease-row);
 }
 .block--wide .block__window,
 .block--wide .block__pane {
@@ -263,7 +313,7 @@
   object-fit: cover;
   display: block;
   transform: translateX(-300px);
-  transition: transform var(--dur) var(--ease);
+  transition: transform var(--dur-row) var(--ease-row);
 }
 .block--wide .block__backdrop {
   transform: none;
@@ -325,7 +375,7 @@
   background: rgba(255, 255, 255, 0.25);
   transform-origin: left center;
   transform: scaleX(0.375);
-  transition: transform var(--dur) var(--ease);
+  transition: transform var(--dur-row) var(--ease-row);
 }
 .block--wide .block__progress {
   transform: none;
@@ -348,7 +398,7 @@
   justify-content: center;
   /* At the visible right edge: 600 px in while narrow. */
   transform: translateX(-600px);
-  transition: transform var(--dur) var(--ease);
+  transition: transform var(--dur-row) var(--ease-row);
 }
 .block--wide .block__watched {
   transform: none;

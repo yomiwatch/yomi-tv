@@ -23,4 +23,7 @@
   --dur: calc(180ms * var(--motion-scale));
   --dur-long: calc(300ms * var(--motion-scale));
   --ease: ease-out;
+  /* Rows (block growth, the track sliding): a little longer, a quick start that settles softly (emphasized decelerate). */
+  --dur-row: calc(280ms * var(--motion-scale));
+  --ease-row: cubic-bezier(0.05, 0.7, 0.1, 1);
 }

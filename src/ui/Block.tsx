@@ -79,6 +79,14 @@ export function Block(props: BlockProps): JSX.Element {
             </div>
           </div>
         </div>
+        <div class="block__ring" aria-hidden="true">
+          <div class="block__ring-win">
+            <div class="block__ring-body" />
+          </div>
+          <div class="block__ring-cap">
+            <div class="block__ring-capbody" />
+          </div>
+        </div>
       </div>
       <div class="block__text">
         <div class="block__line1" classList={{ "block__line1--focused": props.focused }}>

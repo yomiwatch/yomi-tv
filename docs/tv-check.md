@@ -21,7 +21,7 @@ Checklist for the TV browser now and for DevView later. Items marked (DevView) n
 - [ ] Home scrolls smoothly: no visible lag on held arrow keys.
 - [ ] WebP images decode quickly.
 - [ ] Motion runs smoothly with `?motion=1`: menu slide-out, the focused row block growing to wide, the background cross-fade, hero to rows, screen fade-in. The block growth slides a clipping window and its content in opposite directions (transforms only); if that stutters on the TV (or the watched badge, the progress bar or the image drift from the window's edge during the growth, or the picture shifts sideways), `?motion=0` turns all motion off (then check nothing is left half-way: menu fully open or closed, block fully wide).
-- [ ] When a block grows to wide, its focus ring appears at full width at once while the clip grows over `--dur`, so for a moment the ring encloses empty space. Judge whether that reads well or looks like a glitch: ____.
+- [ ] When a block grows to wide, its focus ring appears at once around the narrow block and grows with it (`--dur-row`, 280 ms, a quick start that settles softly). Check that the ring's right end stays on the picture's edge the whole way, with no gap or overlap: ____.
 - [ ] Hold ArrowDown in a grid of a few hundred titles (Movies or Series): no lag, the focus ring keeps up, posters appear without a long blank.
 - [ ] The menu opens and closes without delay, also when the key is pressed repeatedly.
 - [ ] On Home, moving through the rows cross-fades the backdrop smoothly and does not queue up on held keys.

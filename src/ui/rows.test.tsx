@@ -215,10 +215,29 @@ describe("Block", () => {
     expect(wide.querySelector(".block__clip .block__pane > img.block__backdrop")).not.toBeNull();
     // 960 px image, visible 0..360 when narrow: translateX(-300px) shows image x 300..660, the centre slice.
     expect(rule(".block__backdrop")).toMatch(/transform:\s*translateX\(-300px\)/);
-    expect(rule(".block__backdrop")).toMatch(/transition:\s*transform var\(--dur\) var\(--ease\)/);
+    expect(rule(".block__backdrop")).toMatch(/transition:\s*transform var\(--dur-row\) var\(--ease-row\)/);
     expect(rule(".block--wide .block__backdrop")).toMatch(/transform:\s*none/);
     // The overlays stay left-anchored: only the image moves.
     for (const sel of [".block__logo", ".block__title", ".block__episode"]) expect(rule(sel)).not.toMatch(/transform/);
+  });
+
+  it("the window, its content and the focus ring move with one timing, transforms only (no clip-path)", () => {
+    // They slide in opposite directions; a different duration or curve would let the picture or the ring drift.
+    const timed = [".block__window", ".block__pane", ".block__backdrop", ".block__ring-body"];
+    for (const sel of timed) expect(rule(sel)).toMatch(/transition:\s*transform var\(--dur-row\) var\(--ease-row\)/);
+    expect(rule(".block__ring-win,\n.block__ring-cap")).toMatch(/transition:\s*transform var\(--dur-row\) var\(--ease-row\)/);
+    expect(uiCss).not.toMatch(/clip-path/);
+    // Narrow, the window and the ring's moving parts sit 600 px left and their content 600 px back.
+    expect(rule(".block__window")).toMatch(/translateX\(-600px\)/);
+    expect(rule(".block__pane")).toMatch(/translateX\(600px\)/);
+    expect(rule(".block__ring-body")).toMatch(/translateX\(600px\)/);
+  });
+
+  it("the focus ring shows only on the wide block", () => {
+    const { container } = render(() => <Block data={data(1)[0]} focused />);
+    expect(container.querySelector(".block--wide .block__ring .block__ring-cap")).not.toBeNull();
+    expect(rule(".block__ring")).toMatch(/opacity:\s*0/);
+    expect(rule(".block--wide .block__ring")).toMatch(/opacity:\s*1/);
   });
 
   it("renders the logo image when there is one", () => {
