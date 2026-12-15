@@ -208,11 +208,11 @@ describe("Block", () => {
   it("narrow blocks keep the centre crop: the backdrop is shifted 300 px left until the block is wide", () => {
     const narrow = render(() => <Block data={data(1)[0]} focused={false} />).container;
     expect(narrow.querySelector(".block")!.classList.contains("block--wide")).toBe(false);
-    expect(narrow.querySelector(".block__clip > img.block__backdrop")).not.toBeNull();
+    expect(narrow.querySelector(".block__clip .block__pane > img.block__backdrop")).not.toBeNull();
     cleanup();
     const wide = render(() => <Block data={data(1)[0]} focused />).container;
     expect(wide.querySelector(".block")!.classList.contains("block--wide")).toBe(true);
-    expect(wide.querySelector(".block__clip > img.block__backdrop")).not.toBeNull();
+    expect(wide.querySelector(".block__clip .block__pane > img.block__backdrop")).not.toBeNull();
     // 960 px image, visible 0..360 when narrow: translateX(-300px) shows image x 300..660, the centre slice.
     expect(rule(".block__backdrop")).toMatch(/transform:\s*translateX\(-300px\)/);
     expect(rule(".block__backdrop")).toMatch(/transition:\s*transform var\(--dur\) var\(--ease\)/);

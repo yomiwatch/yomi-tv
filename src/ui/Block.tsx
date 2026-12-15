@@ -34,7 +34,7 @@ export interface BlockProps {
 
 /**
  * Presentation only; the focus node lives in Row. The focused block is wide (960), the others narrow (360):
- * every block is 960 px and the narrow ones show only the left 360 px of their clip (see ui.css).
+ * every block is 960 px and the narrow ones show only the left 360 px of it, through a sliding window (see ui.css).
  */
 export function Block(props: BlockProps): JSX.Element {
   return (
@@ -50,30 +50,34 @@ export function Block(props: BlockProps): JSX.Element {
     >
       <div class="block__image" classList={{ "block__image--empty": !props.data.backdrop }}>
         <div class="block__clip">
-          <Show when={props.data.backdrop}>{(src) => <img class="block__backdrop" src={src()} alt="" decoding="async" />}</Show>
-          <div class="block__shade" />
-          <Show
-            when={props.data.episodeNumber === undefined}
-            fallback={<div class="block__episode">{props.data.episodeNumber}</div>}
-          >
-            <Show when={props.data.logo} fallback={<div class="block__title">{props.data.title}</div>}>
-              {(src) => <img class="block__logo" src={src()} alt={props.data.title} decoding="async" />}
-            </Show>
-          </Show>
-          <Show when={props.data.progress}>
-            {(p) => (
-              <div class="block__progress">
-                <div style={{ width: `${Math.round(Math.min(1, Math.max(0, p())) * 100)}%` }} />
-              </div>
-            )}
-          </Show>
-          <Show when={props.data.watched}>
-            <div class="block__watched" aria-hidden="true">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F2B544" stroke-width="3">
-                <path d="M5 12l5 5 9-10" />
-              </svg>
+          <div class="block__window">
+            <div class="block__pane">
+              <Show when={props.data.backdrop}>{(src) => <img class="block__backdrop" src={src()} alt="" decoding="async" />}</Show>
+              <div class="block__shade" />
+              <Show
+                when={props.data.episodeNumber === undefined}
+                fallback={<div class="block__episode">{props.data.episodeNumber}</div>}
+              >
+                <Show when={props.data.logo} fallback={<div class="block__title">{props.data.title}</div>}>
+                  {(src) => <img class="block__logo" src={src()} alt={props.data.title} decoding="async" />}
+                </Show>
+              </Show>
+              <Show when={props.data.progress}>
+                {(p) => (
+                  <div class="block__progress">
+                    <div style={{ width: `${Math.round(Math.min(1, Math.max(0, p())) * 100)}%` }} />
+                  </div>
+                )}
+              </Show>
+              <Show when={props.data.watched}>
+                <div class="block__watched" aria-hidden="true">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F2B544" stroke-width="3">
+                    <path d="M5 12l5 5 9-10" />
+                  </svg>
+                </div>
+              </Show>
             </div>
-          </Show>
+          </div>
         </div>
       </div>
       <div class="block__text">

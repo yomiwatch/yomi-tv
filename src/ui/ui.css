@@ -197,8 +197,11 @@
 }
 
 /*
- * Blocks: always 960 px wide. The narrow look (360) is the clip's right 600 px hidden by clip-path; focus
- * opens the clip to the full width, transitioned, so the block grows without animating `width`.
+ * Blocks: always 960 px wide. The narrow look (360) and the growth to wide use transforms only, so the TV's
+ * compositor animates them without painting a frame (a clip-path transition repaints the image every frame):
+ * .block__clip is a fixed rounded 960 px clip; inside it .block__window (rounded, clips too) sits 600 px to the
+ * left while narrow, so its right edge is at 360, and slides to 0 when wide; .block__pane moves the opposite way
+ * with the same timing, so the picture stays put while the window's edge sweeps over it.
  * The focus ring sits on the unclipped .block__image and changes instantly.
  */
 .block {
@@ -228,17 +231,31 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: #15181e;
-  clip-path: inset(0 600px 0 0 round 12px);
-  transition: clip-path var(--dur) var(--ease);
+  border-radius: 12px;
 }
-.block--wide .block__clip {
-  clip-path: inset(0 0 0 0 round 12px);
+.block__window {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #15181e;
+  transform: translateX(-600px);
+  transition: transform var(--dur) var(--ease);
+}
+.block__pane {
+  position: absolute;
+  inset: 0;
+  transform: translateX(600px);
+  transition: transform var(--dur) var(--ease);
+}
+.block--wide .block__window,
+.block--wide .block__pane {
+  transform: none;
 }
 /*
  * Narrow, the clip shows x 0..360 of the 960 px image; shifted 300 px left that is the image's centre slice
  * (x 300..660), the poster-format crop. Wide, it slides back to 0 with the clip's growth (its right edge,
- * 660 + 300t, always covers the clip edge, 360 + 600t, so no gap shows mid-transition).
+ * 660 + 300t, always covers the window's edge, 360 + 600t, so no gap shows mid-transition).
  */
 .block__backdrop {
   width: 100%;

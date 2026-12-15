@@ -60,7 +60,7 @@ The app lets a household watch its own library from its own Yomi server on a TV:
 
 ## Motion
 
-- **Only `transform` and `opacity`, with one exception.** Layout properties force layout on the TV's ARM CPU. The focused row block is always 960 px wide and its narrow look is a `clip-path`; the growth animates that clip. If it stutters on a TV, motion can be turned off (see [tv-check.md](tv-check.md)).
+- **Only `transform` and `opacity`.** Layout properties force layout on the TV's ARM CPU, and a `clip-path` transition repaints every frame (Chromium 85 does not hand it to the compositor). The focused row block is always 960 px wide; its narrow look is a rounded window 600 px to the left inside a fixed rounded clip, with the content moved back by the same amount. Growing slides both with the same timing, so the edge sweeps over a still picture without a repaint. Measured in Chrome with the CPU slowed 6×: about 64% fewer raster tasks per step than the `clip-path` version. If it still stutters on a TV, motion can be turned off (see [tv-check.md](tv-check.md)).
 - **Focus feedback is instant, motion follows.** Focus rings, the active pill and key highlights never animate. Transitions are CSS, so a held key retargets them instead of queueing.
 - **One knob.** All durations are tokens in `src/theme/tokens.css` scaled by `--motion-scale`, set with `?motion=` (0–3, remembered). `0` turns motion off and the app must still look right. This makes tuning on the TV a matter of changing the URL.
 
