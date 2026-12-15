@@ -110,8 +110,15 @@ const relatedData: Related = {
 
 function fakeApp(
   items: Record<number, DetailData>,
-  opts: { restore?: string | null; related?: Related | Error | Promise<Related>; hideSpoilers?: boolean } = {},
+  opts: {
+    restore?: string | null;
+    related?: Related | Error | Promise<Related>;
+    hideSpoilers?: boolean;
+    /** The app's memory; share one between mounts to come back to a page (its cache). */
+    memory?: Map<string, unknown>;
+  } = {},
 ) {
+  const mem = opts.memory ?? new Map<string, unknown>();
   const api = {
     item: vi.fn(async (id: number) => {
       const d = items[id];
@@ -142,6 +149,7 @@ function fakeApp(
     openSection: vi.fn(),
     markStale: vi.fn(),
     invalidate: vi.fn(),
+    memory: <T,>(key: string) => ({ get: () => mem.get(key) as T | undefined, set: (v: T) => void mem.set(key, v) }),
   };
   return { app, api };
 }
@@ -149,7 +157,13 @@ function fakeApp(
 function mount(
   itemId: number,
   items: Record<number, DetailData>,
-  opts: { restore?: string | null; related?: Related | Error | Promise<Related>; from?: Section; hideSpoilers?: boolean } = {},
+  opts: {
+    restore?: string | null;
+    related?: Related | Error | Promise<Related>;
+    from?: Section;
+    hideSpoilers?: boolean;
+    memory?: Map<string, unknown>;
+  } = {},
 ) {
   const { app, api } = fakeApp(items, opts);
   const r = render(() => (
@@ -1190,5 +1204,85 @@ describe("Detail · mark as watched", () => {
     press("Enter");
     await settle();
     expect(api.setWatched.mock.calls).toEqual([[1, true], [1, false]]);
+  });
+});
+
+describe("Detail · back to a page seen before", () => {
+  it("a series shows at once from the cache, checks the server and leaves unchanged rows alone", async () => {
+    const memory = new Map<string, unknown>();
+    const data = seriesData();
+    const first = mount(100, data, { memory });
+    await flush();
+    await flush();
+    first.unmount();
+
+    const { container, api } = mount(100, data, { memory, restore: "season-201/304" });
+    // No spinner: the page is there at once, its season row after the microtasks (before a frame is drawn),
+    // so before any request answers.
+    expect(container.querySelector(".detail")).not.toBeNull();
+    expect(buttons(container)).toEqual(["S1 · E4 continue watching", "Play from start"]);
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    // Season 1 (in view) and 2 (its neighbour) were loaded before; season 3 never was and still loads as before.
+    const loadingRows = [...container.querySelectorAll(".detail__row")]
+      .filter((r) => r.querySelector(".loading"))
+      .map((r) => r.querySelector(".row__title, h2")?.textContent);
+    expect(loadingRows).toEqual(["Season 3"]);
+    const block = container.querySelector('.block[data-key="304"]');
+    expect(block).not.toBeNull();
+    await flush();
+    await flush();
+    // Checked against the server: the page and the cached seasons (1 and its neighbour 2), once each.
+    expect(api.item.mock.calls.map(([id]) => id)).toEqual([100, 201, 202]);
+    // Nothing changed: the same block element, so no image loads again.
+    expect(container.querySelector('.block[data-key="304"]')).toBe(block);
+  });
+
+  it("a series catches up with progress made meanwhile", async () => {
+    const memory = new Map<string, unknown>();
+    const data = seriesData();
+    const first = mount(100, data, { memory });
+    await flush();
+    await flush();
+    first.unmount();
+
+    // Episode 4 watched to the end elsewhere (the player): the next episode is now 5.
+    markIn(data, 304, true);
+    const { container } = mount(100, data, { memory });
+    expect(buttons(container)).toEqual(["S1 · E4 continue watching", "Play from start"]);
+    await flush();
+    await flush();
+    expect(buttons(container)).toEqual(["Play S1 · E5"]);
+    expect(container.querySelector('.block[data-key="304"] .block__watched')).not.toBeNull();
+  });
+
+  it("a movie's related rows come from the cache, not a second request", async () => {
+    const memory = new Map<string, unknown>();
+    const first = mount(1, { 1: base(1) }, { memory });
+    await flush();
+    expect(first.api.related).toHaveBeenCalledTimes(1);
+    first.unmount();
+
+    const { container, api } = mount(1, { 1: base(1) }, { memory });
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    expect(container.querySelector(".loading")).toBeNull();
+    expect(container.querySelectorAll(".row__title").length).toBeGreaterThan(0);
+    await flush();
+    expect(api.related).not.toHaveBeenCalled();
+    expect(container.querySelectorAll(".row__title").length).toBeGreaterThan(0);
+  });
+
+  it("a favorite set before leaving is still on when coming back", async () => {
+    const memory = new Map<string, unknown>();
+    const first = mount(1, { 1: base(1) }, { memory });
+    await flush();
+    press("ArrowRight"); // past the check button
+    press("ArrowRight");
+    press("Enter");
+    await flush();
+    expect(first.api.addFavorite).toHaveBeenCalledWith(1);
+    first.unmount();
+
+    const { container } = mount(1, { 1: base(1) }, { memory });
+    expect(heartOn(container)).toBe(true);
   });
 });

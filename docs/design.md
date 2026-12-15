@@ -38,7 +38,7 @@ The app lets a household watch its own library from its own Yomi server on a TV:
 - **Structured navigation, not geometric.** Each screen describes its layout as a small tree of focus containers (row, column, grid, menu, keyboard). An arrow moves to the neighbour in the current container or bubbles up to the parent; each container remembers its last focused child. No layout is measured on a key press (too slow on the TV, and unreliable with sliding rows and a translucent menu), and the engine is tested without a DOM. Existing libraries were geometric or tied to React.
 - **The focused block stays in place and the rest moves around it**, as in the screen designs.
 - **Menu sections are siblings.** Choosing a section makes the stack Home plus that section, so Back from any section goes to Home and Back on Home asks "Exit Yomi?" (Titan requires the question). A detail page keeps the section it came from active, and choosing that section returns to its saved grid.
-- **Never lose your place.** Grids keep filter, sort, loaded pages and focus in a small screen cache. After playback or a favorite change the cache is marked stale: the screen restores at once and refreshes around the focused index.
+- **Never lose your place.** Grids keep filter, sort, loaded pages and focus in a small screen cache. After playback or a favorite change the cache is marked stale: the screen restores at once and refreshes around the focused index. Detail pages keep what they loaded for the last few pages (40 responses), so Back to one shows it at once; it then checks the item and its loaded seasons against the server and changes only what differs, so unchanged rows keep their images.
 
 ## Browsing
 

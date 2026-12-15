@@ -15,7 +15,7 @@ import {
 import { ApiError, isUnauthorized } from "@yomiwatch/sdk/api/errors";
 import { imageUrl } from "@yomiwatch/sdk/api/images";
 import type { TvApi } from "@yomiwatch/sdk/api/tv";
-import type { Detail as DetailData, Item, Progress } from "@yomiwatch/sdk/api/types";
+import type { Detail as DetailData, Item, Progress, Related } from "@yomiwatch/sdk/api/types";
 import { errorText, t } from "../i18n";
 import { FocusNode, useFocused, useFocusTree } from "../nav/solid";
 import { onKey } from "../platform";
@@ -29,6 +29,7 @@ import { OverviewDialog } from "../ui/OverviewDialog";
 import { ResumeProgress } from "../ui/ResumeProgress";
 import { Row } from "../ui/Row";
 import { createToast, Toast } from "../ui/Toast";
+import { detailCache, sameData, type DetailCache } from "./detailCache";
 import { Backdrop } from "../ui/Backdrop";
 import { displayTitle, hidesSpoilers, minutesLeft, progressFraction, resumeAt, spoilerHidden } from "@yomiwatch/sdk/api/items";
 import { EpisodeMenu } from "../ui/EpisodeMenu";
@@ -145,7 +146,11 @@ export function episodeBlock(ep: Item, api: Pick<TvApi, "absolute">, hide = fals
  */
 export function Detail(props: { itemId: number; from?: Section }): JSX.Element {
   const app = useApp();
-  const [data, setData] = createSignal<Loaded | null>(null);
+  // Back to a page seen before: it shows at once from the cache and refreshes itself (DetailView).
+  const cache = detailCache(app);
+  const pageKey = `page:${props.itemId}`;
+  const cached = cache.get<Loaded>(pageKey);
+  const [data, setData] = createSignal<Loaded | null>(cached ?? null);
   let alive = true;
   onCleanup(() => (alive = false));
 
@@ -178,20 +183,31 @@ export function Detail(props: { itemId: number; from?: Section }): JSX.Element {
     }
     return { item: d };
   };
-  load().then(
-    (d) => {
-      if (alive) setData(d);
-    },
-    (e: unknown) => {
-      if (alive) app.handleError(e, retry);
-    },
-  );
+  if (!cached)
+    load().then(
+      (d) => {
+        cache.set(pageKey, d);
+        if (alive) setData(d);
+      },
+      (e: unknown) => {
+        if (alive) app.handleError(e, retry);
+      },
+    );
 
   return (
     <div class="detail-screen">
       <Show when={data()} fallback={<Loading />}>
         {(d) => (
-          <DetailView data={d()} api={tv!} from={props.from} retry={retry} setBack={(fn) => (onBack = fn)} />
+          <DetailView
+            data={d()}
+            api={tv!}
+            from={props.from}
+            retry={retry}
+            setBack={(fn) => (onBack = fn)}
+            cache={cache}
+            pageKey={pageKey}
+            fromCache={!!cached}
+          />
         )}
       </Show>
     </div>
@@ -205,9 +221,15 @@ function DetailView(props: {
   from?: Section;
   retry: () => void;
   setBack: (fn: () => void) => void;
+  cache: DetailCache;
+  /** The cache key of `data`, to keep it current when the page refreshes. */
+  pageKey: string;
+  /** `data` came from the cache: refresh what can have changed since. */
+  fromCache: boolean;
 }): JSX.Element {
   const app = useApp();
   const tree = useFocusTree();
+  const cache = props.cache;
   const api = props.api;
   const hide = hidesSpoilers(app.profile());
   const item = props.data.item;
@@ -229,7 +251,9 @@ function DetailView(props: {
   if (isSeries) {
     const next = item.nextEpisode;
     const target = props.data.target;
-    models = (item.seasons ?? []).map((season) => seasonRow(season, api, hide, play, onError, () => alive, (ep, m) => setMenu({ ep, row: m })));
+    models = (item.seasons ?? []).map((season) =>
+      seasonRow(season, api, cache, hide, play, onError, () => alive, (ep, m) => setMenu({ ep, row: m })),
+    );
     const seasonOf = (ep: Item | undefined) =>
       ep
         ? (item.seasons ?? []).findIndex((s) =>
@@ -284,8 +308,12 @@ function DetailView(props: {
     };
     const ctl = new AbortController();
     onCleanup(() => ctl.abort());
-    api.related(item.id, ctl.signal).then(
+    // The related rows hardly change: from the cache they are not fetched again.
+    const relatedKey = `related:${item.id}`;
+    const cachedRelated = cache.get<Related>(relatedKey);
+    (cachedRelated ? Promise.resolve(cachedRelated) : api.related(item.id, ctl.signal)).then(
       (r) => {
+        cache.set(relatedKey, r);
         if (!alive) return;
         if (r.collection) collection.title = r.collection.name;
         const lists: [typeof collection, Item[]][] = [
@@ -389,6 +417,19 @@ function DetailView(props: {
     return buttons;
   }
   const [page, setPage] = createSignal<DetailData>(item);
+  /** Fetch the page item again (progress, next episode, watched) and show it in place if it changed. */
+  async function refreshPage(): Promise<void> {
+    const d = await api.item(item.id);
+    if (!alive || sameData(d, page())) return;
+    props.cache.set(props.pageKey, { ...props.data, item: d });
+    if (!toggling) setFavorite(d.favorite);
+    // New play buttons replace the old ones: keep focus on the same button (or wherever it was).
+    const cur = tree.current();
+    setPage(d);
+    if (cur !== null && tree.current() !== cur) tree.focus(cur);
+  }
+  // Shown from the cache: catch up with what changed meanwhile (playback, another device). Season rows refresh themselves.
+  if (props.fromCache) refreshPage().catch((e: unknown) => console.warn("detail: refresh of a cached page failed", e));
   const buttons = createMemo(() => heroButtons(page()));
 
   /** S1·E1: the first episode of the first season (specials, season 0, only when there is nothing else). */
@@ -425,6 +466,8 @@ function DetailView(props: {
     app.markStale(); // at once: Back before the server answers still refreshes the grids
     try {
       await (on ? api.addFavorite(item.id) : api.removeFavorite(item.id));
+      // Back to this page later shows the heart as it is now.
+      props.cache.set(props.pageKey, { ...props.data, item: { ...page(), favorite: on } });
       app.markStale(); // again once it is saved: a grid reopened meanwhile fetched the old state
       app.invalidate("home"); // the Favorites row on Home
     } catch (e) {
@@ -467,13 +510,7 @@ function DetailView(props: {
       toast.show([t(on ? "detail.marked.watched" : "detail.marked.unwatched", { name })]);
       // Until the page shows the new state, a second change would go by the old one: hold them off till then.
       await Promise.all([
-        api.item(item.id).then((d) => {
-          if (!alive) return;
-          // New play buttons replace the old ones: keep focus on the same button (or wherever it was).
-          const cur = tree.current();
-          setPage(d);
-          if (cur !== null && tree.current() !== cur) tree.focus(cur);
-        }),
+        refreshPage(),
         ...reload.map((m) => m.reload?.()),
       ]).catch((e: unknown) => console.warn("detail: refresh after marking failed", e));
     } finally {
@@ -598,6 +635,7 @@ function DetailView(props: {
 function seasonRow(
   season: Item,
   api: TvApi,
+  cache: DetailCache,
   hide: boolean,
   play: (it: Item, at: number) => void,
   onError: (e: unknown) => void,
@@ -607,6 +645,7 @@ function seasonRow(
   const [items, setItems] = createSignal<Item[] | null>(null);
   const [entry, setEntry] = createSignal(0);
   const [failed, setFailed] = createSignal(false);
+  const seasonKey = `season:${season.id}`;
   let pending: Promise<Item[]> | null = null;
   let lastError: unknown = null;
   const model: RowModel = {
@@ -622,6 +661,9 @@ function seasonRow(
       const d = await api.item(season.id);
       if (!alive()) return;
       const list = d.episodes ?? [];
+      cache.set(seasonKey, list);
+      // Nothing new (a cached row checked again): keep the row as it is, its images included.
+      if (items() !== null && sameData(list, items())) return;
       pending = Promise.resolve(list);
       setFailed(false);
       if (model.swap) model.swap(list, setItems);
@@ -632,8 +674,10 @@ function seasonRow(
       // A failed prefetch is not repeated on every move; only a reported (focused) load retries it.
       if (!pending && failed() && !report) return Promise.reject(lastError);
       if (!pending) {
-        pending = api.item(season.id).then((d) => {
-          const list = d.episodes ?? [];
+        const hit = cache.get<Item[]>(seasonKey);
+        const fetched = hit ? Promise.resolve(hit) : api.item(season.id).then((d) => d.episodes ?? []);
+        pending = fetched.then((list) => {
+          if (!hit) cache.set(seasonKey, list);
           if (!alive()) return list;
           const at = model.enterAt === undefined ? -1 : list.findIndex((ep) => String(ep.id) === model.enterAt);
           if (at >= 0) setEntry(at);
@@ -649,6 +693,11 @@ function seasonRow(
           }
           return list;
         });
+        // From the cache: shown at once, then checked against the server (progress after playback).
+        if (hit)
+          pending
+            .then(() => (alive() ? model.reload?.() : undefined))
+            .catch((e: unknown) => console.warn("detail: refresh of a cached season failed", e));
         pending.catch((e: unknown) => {
           pending = null; // a later focus may try again
           lastError = e;
