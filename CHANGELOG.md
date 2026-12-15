@@ -4,6 +4,10 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+### Changes & Improvements
+
+- **The same progress bar wherever you continue watching.** A series page and the large banner on Home now show a bar with the minutes left above the Continue watching button, as a film's page already did; the button itself no longer shows the time.
+
 ## [0.14.0] - 2026-12-15
 
 ### Changes & Improvements

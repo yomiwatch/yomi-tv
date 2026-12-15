@@ -1,7 +1,7 @@
 // Item → BlockData for the Home rows (and the detail pages' rows, Task 11).
 import { imageUrl } from "@yomiwatch/sdk/api/images";
 import type { TvApi } from "@yomiwatch/sdk/api/tv";
-import { backdropPath, displayTitle, minutesLeft, resumeAt } from "@yomiwatch/sdk/api/items";
+import { backdropPath, displayTitle, minutesLeft, progressFraction, resumeAt } from "@yomiwatch/sdk/api/items";
 import type { CollectionCard, Item } from "@yomiwatch/sdk/api/types";
 import { t } from "../i18n";
 import type { BlockData } from "../ui/Block";
@@ -45,7 +45,7 @@ export function toBlock(item: Item, row: "continue" | "new" | "plain", api: Imag
     badge,
     backdrop: imageUrl(api, backdropPath(item), 960),
     logo: imageUrl(api, item.images.logo, 300),
-    progress: p && p.durationS > 0 ? p.positionS / p.durationS : undefined,
+    progress: progressFraction(p) || undefined,
   };
 }
 

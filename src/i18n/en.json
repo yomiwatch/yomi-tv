@@ -106,7 +106,7 @@
   "home.discover": "Discover",
   "home.collectionCount.one": "{count} film",
   "home.collectionCount.other": "{count} films",
-  "home.continueButton": "Continue watching ({min} min left)",
+  "home.continueButton": "Continue watching",
   "home.play": "Play",
   "home.moreInfo": "More info",
   "home.empty": "Your server has no titles yet. Add a library in the admin screen.",

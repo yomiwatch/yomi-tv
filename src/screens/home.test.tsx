@@ -69,17 +69,20 @@ function mount(data: HomeData, restore: string | null = null) {
 const wide = (c: HTMLElement) => c.querySelector(".block--wide")?.getAttribute("data-key");
 
 describe("Home", () => {
-  it("shows the first continue item in the hero, with the minutes left on the button", async () => {
+  it("shows the first continue item in the hero, with a bar and the minutes left above the button", async () => {
     const { container } = mount(full);
     await flush();
     const hero = container.querySelector(".home__hero")!;
     expect(hero.textContent).toContain("MobLand");
     expect(hero.textContent).toContain("Overview 11");
     const btn = screen.getByText((_, el) => el?.tagName === "BUTTON" && /Continue watching/.test(el.textContent ?? ""));
-    expect(btn.textContent).toContain("24");
+    expect(btn.textContent!.trim()).toBe("Continue watching");
+    expect(hero.querySelector(".resume")!.textContent).toBe("24 min left");
+    expect(hero.querySelector<HTMLElement>(".resume__bar > div")!.style.width).not.toBe("");
     expect(btn.classList.contains("btn--focused")).toBe(true);
-    expect(screen.getByText(t("home.continueWatching"))).toBeTruthy();
-    expect(screen.getByText(t("home.recentlyAdded"))).toBeTruthy();
+    const rowTitles = [...container.querySelectorAll(".row__title")].map((h) => h.textContent);
+    expect(rowTitles).toContain(t("home.continueWatching"));
+    expect(rowTitles).toContain(t("home.recentlyAdded"));
     expect(container.querySelector(".home")!.classList.contains("home--rows")).toBe(false);
   });
 
@@ -250,7 +253,7 @@ describe("Home", () => {
     const { container } = mount(full, "row-recent/999");
     await flush();
     expect(container.querySelector(".home")!.classList.contains("home--rows")).toBe(false);
-    expect(screen.getByText(/Continue watching \(/).closest("button")!.classList.contains("btn--focused")).toBe(true);
+    expect(screen.getByText((_, el) => el?.tagName === "BUTTON" && el.textContent?.trim() === "Continue watching").classList.contains("btn--focused")).toBe(true);
   });
 });
 

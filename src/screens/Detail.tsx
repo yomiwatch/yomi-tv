@@ -26,10 +26,11 @@ import { Loading } from "../ui/Loading";
 import { MenuRail } from "../ui/MenuRail";
 import { Meta } from "../ui/Meta";
 import { OverviewDialog } from "../ui/OverviewDialog";
+import { ResumeProgress } from "../ui/ResumeProgress";
 import { Row } from "../ui/Row";
 import { createToast, Toast } from "../ui/Toast";
 import { Backdrop } from "../ui/Backdrop";
-import { backdropPath, displayTitle, hidesSpoilers, minutesLeft, resumeAt, spoilerHidden } from "@yomiwatch/sdk/api/items";
+import { backdropPath, displayTitle, hidesSpoilers, minutesLeft, progressFraction, resumeAt, spoilerHidden } from "@yomiwatch/sdk/api/items";
 import { EpisodeMenu } from "../ui/EpisodeMenu";
 import { episodeTitle, toBlock } from "./blockData";
 import "./Detail.css";
@@ -125,9 +126,8 @@ export function episodeBlock(ep: Item, api: Pick<TvApi, "absolute">, hide = fals
   else if (p && p.positionS > 0) fact = t("home.minLeft", { min: minutesLeft(p) });
   else if (durationS) fact = t("detail.minutes", { m: Math.round(durationS / 60) });
   const line2 = [t("detail.episode", se), fact].filter(Boolean);
-  // Watched: the check alone, no full bar.
-  let progress: number | undefined;
-  if (!p?.watched && p && p.durationS > 0 && p.positionS > 0) progress = p.positionS / p.durationS;
+  // Watched: the check alone, no full bar (progressFraction is 0).
+  const progress = progressFraction(p) || undefined;
   return {
     key: String(ep.id),
     title: episodeTitle(ep),
@@ -838,7 +838,11 @@ function Hero(props: {
   } else if (item.durationS) {
     meta.push(durationText(item.durationS));
   }
-  const p = () => (!isSeries && hasResume(props.item.progress) ? props.item.progress : undefined);
+  // The progress of what the primary button resumes: the movie, or the series' next episode.
+  const resume = () => {
+    const p = isSeries ? props.item.nextEpisode?.progress : props.item.progress;
+    return hasResume(p) ? p : undefined;
+  };
   return (
     <div class="detail__hero" classList={{ "detail__hero--series": isSeries }}>
       {logo ? (
@@ -854,16 +858,7 @@ function Hero(props: {
           </p>
         )}
       </Show>
-      <Show when={p()}>
-        {(pr) => (
-          <div class="detail__progress">
-            <div class="detail__bar">
-              <div style={{ width: `${Math.round(Math.min(1, pr().positionS / pr().durationS) * 100)}%` }} />
-            </div>
-            {t("detail.minLeft", { min: minutesLeft(pr()) })}
-          </div>
-        )}
-      </Show>
+      <Show when={resume()}>{(p) => <ResumeProgress progress={p()} />}</Show>
       <div class="detail__buttons">
         <For each={props.buttons}>
           {(b, i) => (

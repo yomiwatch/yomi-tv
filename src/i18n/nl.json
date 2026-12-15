@@ -106,7 +106,7 @@
   "home.discover": "Ontdekken",
   "home.collectionCount.one": "{count} film",
   "home.collectionCount.other": "{count} films",
-  "home.continueButton": "Verder kijken (nog {min} min)",
+  "home.continueButton": "Verder kijken",
   "home.play": "Afspelen",
   "home.moreInfo": "Meer info",
   "home.empty": "Je server heeft nog geen titels. Voeg een bibliotheek toe in het beheerscherm.",

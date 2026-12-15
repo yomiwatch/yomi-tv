@@ -12,8 +12,9 @@ import { Loading } from "../ui/Loading";
 import { MenuRail } from "../ui/MenuRail";
 import type { BlockData } from "../ui/Block";
 import { Meta } from "../ui/Meta";
+import { ResumeProgress } from "../ui/ResumeProgress";
 import { Row } from "../ui/Row";
-import { backdropPath, displayTitle, minutesLeft, resumeAt } from "@yomiwatch/sdk/api/items";
+import { backdropPath, displayTitle, resumeAt } from "@yomiwatch/sdk/api/items";
 import { collectionBlock, toBlock } from "./blockData";
 import "./Home.css";
 
@@ -247,14 +248,14 @@ function Hero(props: { item: Item; api: TvApi; fromContinue: boolean; onPrimary:
   if (item.kind === "episode" && item.season !== undefined && item.episode !== undefined) {
     meta.push(t("home.seasonEpisode", { season: item.season, episode: item.episode }));
   }
-  const label = props.fromContinue && resumeAt(item.progress) > 0
-    ? t("home.continueButton", { min: minutesLeft(item.progress!) })
-    : t("home.play");
+  const resume = props.fromContinue && resumeAt(item.progress) > 0 ? item.progress : undefined;
+  const label = resume ? t("home.continueButton") : t("home.play");
   return (
-    <div class="home__hero">
+    <div class="home__hero" classList={{ "home__hero--resume": !!resume }}>
       {logo ? <img class="home__logo" src={logo} alt={title} decoding="async" /> : <h1 class="home__title">{title}</h1>}
       <Meta class="home__meta" parts={meta} />
       <Show when={item.overview}>{(o) => <p class="home__overview">{o()}</p>}</Show>
+      <Show when={resume}>{(p) => <ResumeProgress progress={p()} />}</Show>
       <div class="home__buttons">
         <Button id="hero/continue" index={0} onOk={props.onPrimary}>
           <svg class="home__play" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">

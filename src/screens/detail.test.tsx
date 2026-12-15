@@ -176,7 +176,7 @@ describe("Detail · movie", () => {
     expect(hero.textContent).toContain("Overview 1");
     expect(container.querySelector(".detail__meta")!.textContent).toBe("Movie, 2026, 2 h 14 min");
     expect(hero.textContent).toContain("24 min left");
-    expect(container.querySelector<HTMLElement>(".detail__bar > div")!.style.width).toBe("29%");
+    expect(container.querySelector<HTMLElement>(".resume__bar > div")!.style.width).toBe("29%");
     expect(buttons(container)).toEqual(["Continue watching", "Play from start"]);
     expect(focusedButton(container)).toBe("Continue watching");
     press("Enter");
@@ -191,7 +191,7 @@ describe("Detail · movie", () => {
     await flush();
     expect(buttons(container)).toEqual(["Play"]);
     expect(container.textContent).not.toContain("min left");
-    expect(container.querySelector(".detail__bar")).toBeNull();
+    expect(container.querySelector(".resume__bar")).toBeNull();
     expect(container.querySelector(".detail__meta")!.textContent).toBe("Movie, 2026, 45 min");
     press("Enter");
     expect(app.go).toHaveBeenCalledWith({ name: "player", itemId: 1, startSeconds: 0 });
@@ -203,7 +203,7 @@ describe("Detail · movie", () => {
     });
     await flush();
     expect(buttons(container)).toEqual(["Play"]);
-    expect(container.querySelector(".detail__bar")).toBeNull();
+    expect(container.querySelector(".resume__bar")).toBeNull();
   });
 
   it("logo at 640 when there is one, title as text otherwise", async () => {
@@ -373,6 +373,10 @@ describe("Detail · series", () => {
     await flush();
     expect(container.querySelector(".detail__meta")!.textContent).toBe("Series, 2025, 3 seasons");
     expect(buttons(container)).toEqual(["S1 · E4 continue watching", "Play from start"]);
+    // The bar and the time left of the episode the button resumes, above the buttons, as for a movie.
+    const resume = container.querySelector(".detail__hero .resume")!;
+    expect(resume.textContent).toMatch(/^\d+ min left$/);
+    expect(resume.nextElementSibling!.classList.contains("detail__buttons")).toBe(true);
     press("ArrowDown");
     expect(wide(container)).toBe("304");
     const row = container.querySelector(".row")!;
@@ -439,6 +443,7 @@ describe("Detail · series", () => {
     const { container, app } = mount(100, data);
     await flush();
     expect(buttons(container)).toEqual(["Play S1 · E5"]);
+    expect(container.querySelector(".resume")).toBeNull();
     press("Enter");
     expect(app.go).toHaveBeenCalledWith({ name: "player", itemId: 305, startSeconds: 0 });
   });

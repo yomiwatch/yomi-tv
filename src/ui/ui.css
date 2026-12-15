@@ -425,3 +425,25 @@
   background: var(--amber);
   color: var(--bg);
 }
+
+/* Resume progress above the Continue watching button (ResumeProgress.tsx). */
+.resume {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 22px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.resume__bar {
+  width: 320px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+}
+.resume__bar > div {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--amber);
+}

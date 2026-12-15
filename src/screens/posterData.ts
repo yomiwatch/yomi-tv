@@ -1,5 +1,6 @@
 // Item → PosterData for the poster grids (Movies, Series, Favorites, Search).
 import { imageUrl } from "@yomiwatch/sdk/api/images";
+import { progressFraction } from "@yomiwatch/sdk/api/items";
 import type { TvApi } from "@yomiwatch/sdk/api/tv";
 import type { Item } from "@yomiwatch/sdk/api/types";
 import { t } from "../i18n";
@@ -26,6 +27,6 @@ export function posterData(item: Item, api: Pick<TvApi, "absolute">, withKind: b
     sub,
     poster: imageUrl(api, item.images.poster, 248),
     watched,
-    progress: movie && p && !p.watched && p.durationS > 0 ? p.positionS / p.durationS : undefined,
+    progress: movie ? progressFraction(p) || undefined : undefined,
   };
 }

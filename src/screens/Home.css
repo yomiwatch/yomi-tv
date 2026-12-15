@@ -90,6 +90,10 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+/* With the resume bar above the buttons, one line less, so a tall logo and a long synopsis stay clear of the rows. */
+.home__hero--resume .home__overview {
+  -webkit-line-clamp: 3;
+}
 .home__buttons {
   display: flex;
   gap: 20px;
