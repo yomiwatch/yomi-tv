@@ -4,6 +4,8 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-15
+
 ### Changes & Improvements
 
 - **A peek at the next title in a row.** Rows on Home and on a detail page now show the start of a fifth title at the right edge, so you can see there is more to scroll to.
