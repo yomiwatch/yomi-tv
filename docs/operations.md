@@ -24,6 +24,8 @@ Publish a GitHub release with a tag like `v0.1.0` (the format `v?MAJOR.MINOR.PAT
 
 Leave the release description empty: its `notes` job fills it from `CHANGELOG.md` (see [Release notes](#release-notes)). A description you wrote yourself is left alone.
 
+Then, for a release that is not a prerelease, publish its user documentation by hand: no workflow does it. In the docs repo (`yomiwatch/docs`), merge into `0.x` the `main` commit that was current when you released (later commits describe what is still unreleased), commit `Merge main into 0.x: tv X.Y.Z`, push, then merge `0.x` back into `main`. The push to `0.x` deploys yomi.watch. A server release the same day shares one merge (`server X.Y.Z, tv X.Y.Z`); see `docs/releasing.md` in yomi-server.
+
 Prereleases are built and signed but not deployed; promoting a prerelease to a release deploys the assets already attached to it. Release assets are never overwritten, and a version that is already on the VPS is refused: publish a new version. `ci.yml` runs the tests, the typecheck and the build on every push to `main` and on pull requests.
 
 Repository settings (once):
