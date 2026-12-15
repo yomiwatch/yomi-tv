@@ -4,6 +4,8 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-15
+
 ### Changes & Improvements
 
 - **Smoother rows.** When you move to the next title in a row, the selected title now opens wide and the previous one folds back more smoothly and settles softly, and the white frame around it grows along with it instead of jumping to full width.
