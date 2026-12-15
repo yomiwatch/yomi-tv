@@ -30,7 +30,7 @@ import { ResumeProgress } from "../ui/ResumeProgress";
 import { Row } from "../ui/Row";
 import { createToast, Toast } from "../ui/Toast";
 import { Backdrop } from "../ui/Backdrop";
-import { backdropPath, displayTitle, hidesSpoilers, minutesLeft, progressFraction, resumeAt, spoilerHidden } from "@yomiwatch/sdk/api/items";
+import { displayTitle, hidesSpoilers, minutesLeft, progressFraction, resumeAt, spoilerHidden } from "@yomiwatch/sdk/api/items";
 import { EpisodeMenu } from "../ui/EpisodeMenu";
 import { episodeTitle, toBlock } from "./blockData";
 import "./Detail.css";
@@ -50,7 +50,6 @@ const ROWS_TOP_LIST = 48;
 /** One row (36 title + 20 gap + 610 blocks) plus the 96 px between rows. */
 const ROW_PITCH = 762;
 /** Rows-step background: changes this long after the last focus move (immediate on entering the rows step). */
-const BG_DEBOUNCE_MS = 200;
 
 /** What the page shows: the movie or series, plus the episode to enter its season row at (ruling R6). */
 interface Loaded {
@@ -80,8 +79,6 @@ interface RowModel {
   onLongOk?: (it: Item) => void;
   /** Fetch the items again and show them in place (after a watched change). */
   reload?: () => Promise<void>;
-  /** Background for the rows step while one of its items has focus; null: the hero backdrop. */
-  bg?: (it: Item) => string | null;
   /**
    * Start loading the items (seasons load lazily); returns them. `report`: a failure goes to the app's error
    * handling (the row is in focus, or the user asked for it); otherwise the row only shows it failed.
@@ -273,7 +270,6 @@ function DetailView(props: {
         entry,
         setEntry,
         onOk: (it) => app.go({ name: "detail", itemId: it.id, from: props.from }),
-        bg: (it) => imageUrl(api, backdropPath(it), 1920),
       };
     };
     const collection = row("row-collection", "");
@@ -343,26 +339,6 @@ function DetailView(props: {
 
   const [step, setStep] = createSignal<"hero" | "rows">(restoreRow >= 0 ? "rows" : "hero");
   const [rowPos, setRowPos] = createSignal(startRow);
-  const [bg, setBg] = createSignal<string | null>(null);
-
-  // The rows-step background: immediate on entering the rows step, debounced while moving inside it (as Home).
-  let bgTimer: ReturnType<typeof setTimeout> | undefined;
-  const cancelBg = () => {
-    if (bgTimer !== undefined) clearTimeout(bgTimer);
-    bgTimer = undefined;
-  };
-  onCleanup(cancelBg);
-  function showBg(url: string | null): void {
-    cancelBg();
-    if (step() !== "rows") {
-      setBg(url);
-      return;
-    }
-    bgTimer = setTimeout(() => {
-      bgTimer = undefined;
-      setBg(url);
-    }, BG_DEBOUNCE_MS);
-  }
 
   // Seasons load when their row, or a neighbouring one, is the one in view. Only the focused row's failure is
   // reported; a failed neighbour prefetch marks its row, which retries once it is focused.
@@ -374,8 +350,8 @@ function DetailView(props: {
     });
   }
 
+  // The page's own backdrop, also behind the rows: it does not follow the focused item (as Home).
   const heroBg = imageUrl(api, item.images.backdrop, 1920);
-  const bgUrl = () => (step() === "hero" ? heroBg : (bg() ?? heroBg));
 
   // Hero buttons, from the page item as it is now (a watched change moves them on).
   let starting: Promise<void> | null = null; // one start at a time: OK pressed again while season 1 loads
@@ -530,7 +506,7 @@ function DetailView(props: {
 
   return (
     <div class="detail" classList={{ "detail--rows": step() === "rows" }}>
-      <Backdrop src={bgUrl()} class="detail__bg" />
+      <Backdrop src={heroBg} class="detail__bg" />
       <div class="detail__shade-left" />
       <div class="detail__shade-bottom" />
       <div class="detail__dim" />
@@ -540,10 +516,7 @@ function DetailView(props: {
             id="hero"
             kind="row"
             index={0}
-            onFocus={() => {
-              cancelBg();
-              setStep("hero");
-            }}
+            onFocus={() => setStep("hero")}
           >
             <Hero
               item={page()}
@@ -566,7 +539,6 @@ function DetailView(props: {
                         model={m}
                         index={ri()}
                         onFocusRow={() => enterRows(ri())}
-                        onFocusItem={(it) => showBg(m.bg?.(it) ?? null)}
                       />
                     </div>
                   )}
@@ -695,7 +667,6 @@ function RowView(props: {
   model: RowModel;
   index: number;
   onFocusRow: () => void;
-  onFocusItem: (it: Item) => void;
 }): JSX.Element {
   const tree = useFocusTree();
   const m = props.model;
@@ -767,9 +738,6 @@ function RowView(props: {
               }
               onFocusItem={(i) => {
                 m.setEntry(i);
-                // Background first: entering the rows step shows it at once, moves inside it are debounced.
-                const it = list()[i];
-                if (it) props.onFocusItem(it);
                 props.onFocusRow();
               }}
             />

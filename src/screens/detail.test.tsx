@@ -590,45 +590,19 @@ describe("Detail · review fixes", () => {
     expect(app.go).toHaveBeenCalledWith({ name: "player", itemId: 301, startSeconds: 0 });
   });
 
-  it("movie rows step: quick moves change the background once, to the last item", async () => {
+  it("movie rows step: the background stays the movie's own, whichever item has focus", async () => {
     const { container } = mount(1, { 1: base(1) }, { related: { similar: [base(21), base(22), base(23)] } });
     await flush();
-    vi.useFakeTimers();
-    try {
-      const bg = () => container.querySelector<HTMLImageElement>(".detail__bg")!.getAttribute("src");
-      expect(bg()).toBe("http://s/b1?w=1920");
-      press("ArrowDown"); // entering the rows step: immediate
-      expect(bg()).toBe("http://s/b21?w=1920");
-      await Promise.resolve();
-      const seen: (string | null)[] = [];
-      const obs = new MutationObserver(() => seen.push(bg()));
-      obs.observe(container.querySelector(".detail")!, {
-        subtree: true,
-        attributes: true,
-        attributeFilter: ["src"],
-        childList: true,
-      });
-      press("ArrowRight");
-      press("ArrowRight");
-      await Promise.resolve();
-      expect(bg()).toBe("http://s/b21?w=1920");
-      vi.advanceTimersByTime(199);
-      await Promise.resolve();
-      expect(bg()).toBe("http://s/b21?w=1920");
-      vi.advanceTimersByTime(1);
-      await Promise.resolve();
-      expect(bg()).toBe("http://s/b23?w=1920");
-      expect(seen).toEqual(["http://s/b23?w=1920"]);
-      obs.disconnect();
-      // back to the hero: a pending change is dropped, the hero backdrop returns
-      press("ArrowLeft");
-      press("Escape");
-      vi.advanceTimersByTime(500);
-      await Promise.resolve();
-      expect(bg()).toBe("http://s/b1?w=1920");
-    } finally {
-      vi.useRealTimers();
-    }
+    const bg = () => container.querySelector<HTMLImageElement>(".detail__bg")!.getAttribute("src");
+    expect(bg()).toBe("http://s/b1?w=1920");
+    press("ArrowDown");
+    await flush();
+    expect(container.querySelector(".detail")!.classList.contains("detail--rows")).toBe(true);
+    expect(bg()).toBe("http://s/b1?w=1920");
+    press("ArrowRight");
+    press("ArrowRight");
+    await new Promise((r) => setTimeout(r, 250));
+    expect(bg()).toBe("http://s/b1?w=1920");
   });
 
   it("a season id enters its series at that season's row", async () => {

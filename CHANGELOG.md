@@ -6,6 +6,7 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ### Changes & Improvements
 
+- **A calm background on a film's page.** The rows below a film, such as More like this, no longer change the background to the picture of the selected title; the film's own picture stays, as on Home and on a series page.
 - **The same progress bar wherever you continue watching.** A series page and the large banner on Home now show a bar with the minutes left above the Continue watching button, as a film's page already did; the button itself no longer shows the time.
 
 ## [0.14.0] - 2026-12-15
