@@ -4,6 +4,10 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+### Changes & Improvements
+
+- **Home opens faster.** Home and a series page now load the pictures of the rows you can see and the ones right next to them, instead of every row at once, so they open faster and leave the TV more room.
+
 ## [0.15.0] - 2026-12-15
 
 ### Changes & Improvements
