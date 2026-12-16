@@ -13,7 +13,7 @@ import { MenuRail } from "../ui/MenuRail";
 import type { BlockData } from "../ui/Block";
 import { Meta } from "../ui/Meta";
 import { ResumeProgress } from "../ui/ResumeProgress";
-import { Row } from "../ui/Row";
+import { Row, rowNear } from "../ui/Row";
 import { backdropPath, displayTitle, resumeAt } from "@yomiwatch/sdk/api/items";
 import { collectionBlock, toBlock } from "./blockData";
 import "./Home.css";
@@ -202,6 +202,7 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
                               id={r.id}
                               title={r.title}
                               items={r.blocks}
+                              rendered={rowNear(ri(), rowPos())}
                               index={1 + ri()}
                               entry={entry}
                               onOk={r.onOk}

@@ -27,7 +27,7 @@ import { MenuRail } from "../ui/MenuRail";
 import { Meta } from "../ui/Meta";
 import { OverviewDialog } from "../ui/OverviewDialog";
 import { ResumeProgress } from "../ui/ResumeProgress";
-import { Row } from "../ui/Row";
+import { Row, rowNear } from "../ui/Row";
 import { createToast, Toast } from "../ui/Toast";
 import { detailCache, sameData, type DetailCache } from "./detailCache";
 import { Backdrop } from "../ui/Backdrop";
@@ -576,6 +576,7 @@ function DetailView(props: {
                         model={m}
                         index={ri()}
                         onFocusRow={() => enterRows(ri())}
+                        rendered={rowNear(ri(), rowPos())}
                       />
                     </div>
                   )}
@@ -716,6 +717,8 @@ function RowView(props: {
   model: RowModel;
   index: number;
   onFocusRow: () => void;
+  /** Draw the blocks (the row is in or next to view); see Row. */
+  rendered: boolean;
 }): JSX.Element {
   const tree = useFocusTree();
   const m = props.model;
@@ -772,6 +775,7 @@ function RowView(props: {
               title={m.title}
               items={blocks()}
               index={props.index}
+              rendered={props.rendered}
               entry={m.entry}
               onOk={(i) => {
                 const it = list()[i];

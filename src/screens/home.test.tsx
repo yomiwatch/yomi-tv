@@ -399,3 +399,43 @@ describe("Home extra rows", () => {
     expect(app.go).toHaveBeenCalledWith({ name: "detail", itemId: 51 });
   });
 });
+
+describe("Home · rows out of view", () => {
+  // Five rows: Continue watching, New episodes, Favorites, Discover, Recently added.
+  const five: HomeData = {
+    continueWatching: [item(11, { progress }), item(12, { progress })],
+    newEpisodes: [item(31), item(32)],
+    favorites: [item(41), item(42)],
+    discover: [item(51), item(52)],
+    recentlyAdded: [item(21), item(22)],
+  };
+  const drawn = (c: HTMLElement) =>
+    [...c.querySelectorAll(".home__row")].map((r) => r.querySelectorAll(".block").length > 0);
+
+  it("draws blocks only in the row in view and its neighbours; titles stay for all", async () => {
+    const { container } = mount(five);
+    await flush();
+    expect(container.querySelectorAll(".home__row .row__title")).toHaveLength(5);
+    expect(drawn(container)).toEqual([true, true, false, false, false]);
+    press("ArrowDown"); // hero → Continue watching
+    press("ArrowDown"); // → New episodes
+    expect(drawn(container)).toEqual([true, true, true, false, false]);
+    press("ArrowDown"); // → Favorites
+    expect(drawn(container)).toEqual([false, true, true, true, false]);
+    press("ArrowDown"); // → Discover
+    press("ArrowDown"); // → Recently added
+    expect(drawn(container)).toEqual([false, false, false, true, true]);
+    expect(wide(container)).toBe("21");
+    press("ArrowUp"); // back up: the row above was drawn already
+    expect(wide(container)).toBe("51");
+    expect(drawn(container)).toEqual([false, false, true, true, true]);
+  });
+
+  it("back to a block in a far row draws that row", async () => {
+    const { container } = mount(five, "row-recent/22");
+    await flush();
+    expect(drawn(container)).toEqual([false, false, false, true, true]);
+    expect(wide(container)).toBe("22");
+  });
+});
+

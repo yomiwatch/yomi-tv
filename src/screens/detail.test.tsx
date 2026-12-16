@@ -1286,3 +1286,25 @@ describe("Detail · back to a page seen before", () => {
     expect(heartOn(container)).toBe(true);
   });
 });
+
+describe("Detail · season rows out of view", () => {
+  it("a loaded season far from the row in view keeps its title but draws no blocks", async () => {
+    const { container } = mount(100, seriesData());
+    await flush();
+    const drawn = () =>
+      [...container.querySelectorAll(".detail__row")].map((r) => r.querySelectorAll(".block").length > 0);
+    press("ArrowDown"); // hero → Season 1
+    press("ArrowDown"); // → Season 2
+    await flush();
+    press("ArrowDown"); // → Season 3
+    await flush();
+    expect(drawn()).toEqual([false, true, true]);
+    press("ArrowUp");
+    press("ArrowUp"); // back to Season 1: Season 3 is loaded, but two rows away
+    await flush();
+    expect(drawn()).toEqual([true, true, false]);
+    expect(container.querySelectorAll(".detail__row .row__title")).toHaveLength(3);
+    expect(wide(container)).toBe("304");
+  });
+});
+

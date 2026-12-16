@@ -29,6 +29,16 @@ export interface RowProps {
   /** Holding OK on block `i` (see FocusRoot); with it, a short OK runs onOk on release. */
   onLongOk?: (i: number) => void;
   onFocusItem: (i: number) => void;
+  /**
+   * False: the row keeps its title and height but draws no blocks (no images to load and decode), for a row
+   * well out of view. The screen keeps the rows in and next to view drawn, so focus always moves into a drawn row.
+   */
+  rendered?: boolean;
+}
+
+/** Rows drawn with their blocks: the one in view and its neighbours (`pos` is the focused or entered row). */
+export function rowNear(ri: number, pos: number): boolean {
+  return Math.abs(ri - pos) <= 1;
 }
 
 function RowBlock(props: {
@@ -72,7 +82,7 @@ export function Row(props: RowProps): JSX.Element {
   const win = createMemo(() => rowsWindow(props.items.length, focusedIndex()));
   // One stable object per item so <For> keeps the DOM of blocks that stay in the window.
   const indexed = createMemo(() => props.items.map((data, i) => ({ data, i })));
-  const visible = createMemo(() => indexed().slice(win()[0], win()[1]));
+  const visible = createMemo(() => (props.rendered === false ? [] : indexed().slice(win()[0], win()[1])));
   // The engine counts only registered (windowed) leaves, so translate the item index to a window position.
   const enterAt = () => (props.entry ? Math.min(Math.max(0, props.entry()), last()) : focusedIndex()) - win()[0];
 

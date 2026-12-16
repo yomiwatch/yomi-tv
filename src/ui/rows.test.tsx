@@ -41,6 +41,21 @@ describe("rowsWindow", () => {
 });
 
 describe("Row", () => {
+  it("rendered={false} keeps the title but draws no blocks; true draws them again", () => {
+    const [on, setOn] = createSignal(false);
+    const { container } = render(() => (
+      <FocusRoot>
+        <FocusNode id="root" kind="column" index={0}>
+          <Row id="row-recent" title="Recent" items={data(10)} index={0} rendered={on()} onOk={() => {}} onFocusItem={() => {}} />
+        </FocusNode>
+      </FocusRoot>
+    ));
+    expect(container.querySelector(".row__title")!.textContent).toBe("Recent");
+    expect(container.querySelectorAll(".block")).toHaveLength(0);
+    setOn(true);
+    expect(container.querySelectorAll(".block")).toHaveLength(5);
+  });
+
   it("widens the focused block and slides the track", async () => {
     const { container } = mountRow(10);
     await flush();
