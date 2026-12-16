@@ -1,4 +1,4 @@
-import { createComputed, createEffect, createMemo, createSignal, For, on, type JSX } from "solid-js";
+import { createComputed, createEffect, createMemo, createSignal, For, on, type Accessor, type JSX, type Setter } from "solid-js";
 import { FocusNode, useFocused, useFocusTree } from "../nav/solid";
 import { Block, type BlockData } from "./Block";
 import "./ui.css";
@@ -41,6 +41,14 @@ export function rowNear(ri: number, pos: number): boolean {
   return Math.abs(ri - pos) <= 1;
 }
 
+/** One block of the row: its position and its data, which a refresh may replace in place. */
+interface RowEntry {
+  i: number;
+  key: string;
+  data: Accessor<BlockData>;
+  setData: Setter<BlockData>;
+}
+
 function RowBlock(props: {
   leafId: string;
   data: BlockData;
@@ -80,8 +88,26 @@ export function Row(props: RowProps): JSX.Element {
     ),
   );
   const win = createMemo(() => rowsWindow(props.items.length, focusedIndex()));
-  // One stable object per item so <For> keeps the DOM of blocks that stay in the window.
-  const indexed = createMemo(() => props.items.map((data, i) => ({ data, i })));
+  // One stable entry per position and key, so <For> keeps the DOM of blocks that stay in the window, also across a
+  // refresh (new item objects): a block whose item stays in place gets the new data in place, its picture untouched.
+  // An item that moved gets a new block (a focus leaf's index is fixed when it registers).
+  let entries = new Map<string, RowEntry>();
+  const indexed = createMemo(() => {
+    const next = new Map<string, RowEntry>();
+    const list = props.items.map((data, i) => {
+      const id = `${i}/${data.key}`;
+      let e = entries.get(id);
+      if (e) e.setData(() => data);
+      else {
+        const [get, set] = createSignal(data);
+        e = { i, key: data.key, data: get, setData: set };
+      }
+      next.set(id, e);
+      return e;
+    });
+    entries = next;
+    return list;
+  });
   const visible = createMemo(() => (props.rendered === false ? [] : indexed().slice(win()[0], win()[1])));
   // The engine counts only registered (windowed) leaves, so translate the item index to a window position.
   const enterAt = () => (props.entry ? Math.min(Math.max(0, props.entry()), last()) : focusedIndex()) - win()[0];
@@ -95,7 +121,7 @@ export function Row(props: RowProps): JSX.Element {
             <div class="row__blocks">
               <For each={visible()}>
                 {(entry) => {
-                  const leafId = `${props.id}/${entry.data.key}`;
+                  const leafId = `${props.id}/${entry.key}`;
                   return (
                     <FocusNode
                       id={leafId}
@@ -108,7 +134,7 @@ export function Row(props: RowProps): JSX.Element {
                       onOk={() => props.onOk(entry.i)}
                       onLongOk={props.onLongOk ? () => props.onLongOk?.(entry.i) : undefined}
                     >
-                      <RowBlock leafId={leafId} data={entry.data} i={entry.i} focusedIndex={focusedIndex} rowFocused={rowFocused} />
+                      <RowBlock leafId={leafId} data={entry.data()} i={entry.i} focusedIndex={focusedIndex} rowFocused={rowFocused} />
                     </FocusNode>
                   );
                 }}

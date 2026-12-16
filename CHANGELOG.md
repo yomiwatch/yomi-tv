@@ -6,6 +6,7 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ### Changes & Improvements
 
+- **Rows stay calm when they update.** After you watch something or mark it watched, a row now updates only what changed, such as a progress bar or a check mark, instead of drawing all its pictures again.
 - **Home opens faster.** Home and a series page now load the pictures of the rows you can see and the ones right next to them, instead of every row at once, so they open faster and leave the TV more room.
 
 ## [0.15.0] - 2026-12-15

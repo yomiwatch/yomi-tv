@@ -41,6 +41,53 @@ describe("rowsWindow", () => {
 });
 
 describe("Row", () => {
+  it("a refresh with new item objects keeps the blocks (and pictures) of items that stay in place, updated", () => {
+    const [items, setItems] = createSignal(data(6));
+    const { container } = render(() => (
+      <FocusRoot>
+        <FocusNode id="root" kind="column" index={0}>
+          <Row id="row-recent" title="Recent" items={items()} index={0} onOk={() => {}} onFocusItem={() => {}} />
+        </FocusNode>
+      </FocusRoot>
+    ));
+    const block = (key: string) => container.querySelector(`.block[data-key="${key}"]`);
+    const before = { b1: block("1"), img1: block("1")!.querySelector("img"), b2: block("2") };
+    // The same items as fresh objects (a refresh); item 1 is now half watched.
+    setItems(data(6).map((d) => (d.key === "1" ? { ...d, progress: 0.5 } : d)));
+    expect(block("1")).toBe(before.b1);
+    expect(block("1")!.querySelector("img")).toBe(before.img1);
+    expect(block("1")!.querySelector(".block__progress")).not.toBeNull();
+    expect(block("2")).toBe(before.b2);
+    // Item 2 moves to the front: it gets a new block there; item 1, now at 2, too.
+    const [d0, d1, d2, ...rest] = data(6);
+    setItems([d2, d0, d1, ...rest]);
+    expect(block("2")).not.toBe(before.b2);
+    expect(block("1")).not.toBe(before.b1);
+    expect([...container.querySelectorAll(".block")].map((b) => b.getAttribute("data-key"))).toEqual(["2", "0", "1", "3", "4"]);
+  });
+
+  it("after items moved, focus follows the new order", async () => {
+    const [items, setItems] = createSignal(data(6));
+    const { container } = render(() => (
+      <FocusRoot>
+        <FocusNode id="root" kind="column" index={0}>
+          <Row id="row-recent" title="Recent" items={items()} index={0} onOk={() => {}} onFocusItem={() => {}} />
+        </FocusNode>
+      </FocusRoot>
+    ));
+    await flush();
+    const [d0, d1, d2, ...rest] = data(6);
+    setItems([d2, d0, d1, ...rest]);
+    await flush();
+    const order: (string | null | undefined)[] = [container.querySelector(".block--wide")?.getAttribute("data-key")];
+    for (let i = 0; i < 3; i++) {
+      press("ArrowRight");
+      order.push(container.querySelector(".block--wide")?.getAttribute("data-key"));
+    }
+    // Focus stays at the first place (now item 2) and moves right in the new order.
+    expect(order).toEqual(["2", "0", "1", "3"]);
+  });
+
   it("rendered={false} keeps the title but draws no blocks; true draws them again", () => {
     const [on, setOn] = createSignal(false);
     const { container } = render(() => (
