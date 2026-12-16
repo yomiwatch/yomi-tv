@@ -4,6 +4,8 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-16
+
 ### Changes & Improvements
 
 - **Rows stay calm when they update.** After you watch something or mark it watched, a row now updates only what changed, such as a progress bar or a check mark, instead of drawing all its pictures again.
