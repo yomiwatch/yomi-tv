@@ -9,7 +9,7 @@ import { FocusRoot, LONG_PRESS_MS } from "../nav/solid";
 import type { KeyValueStore, Platform } from "../platform";
 import { AppContext, type AppState, type Section } from "../state/app";
 import { TOAST_MS } from "../ui/Toast";
-import { Detail } from "./Detail";
+import { Detail, episodeBlock } from "./Detail";
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 const press = (key: string) => window.dispatchEvent(new KeyboardEvent("keydown", { key }));
@@ -1308,3 +1308,29 @@ describe("Detail · season rows out of view", () => {
   });
 });
 
+
+describe("episodeBlock", () => {
+  const api = { absolute: (p: string) => p };
+  const ep = (progress: { positionS: number; durationS: number; watched: boolean }) =>
+    ({
+      id: 7,
+      kind: "episode",
+      title: "E",
+      season: 1,
+      episode: 2,
+      addedAt: 0,
+      favorite: false,
+      images: { poster: "", backdrop: "", logo: "", still: "" },
+      progress,
+    }) as DetailData;
+  it("a watched episode started again shows the time left and its progress", () => {
+    const b = episodeBlock(ep({ positionS: 600, durationS: 1800, watched: true }), api);
+    expect(b.line2).toContain(t("home.minLeft", { min: 20 }));
+    expect(b.progress).toBeCloseTo(1 / 3);
+  });
+  it("a finished episode says watched, without a bar", () => {
+    const b = episodeBlock(ep({ positionS: 1800, durationS: 1800, watched: true }), api);
+    expect(b.line2).toContain(t("detail.watched"));
+    expect(b.progress).toBeUndefined();
+  });
+});

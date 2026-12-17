@@ -120,8 +120,9 @@ export function episodeBlock(ep: Item, api: Pick<TvApi, "absolute">, hide = fals
   const spoiler = spoilerHidden(ep, hide);
   const durationS = (ep as DetailData).durationS;
   let fact = "";
-  if (p?.watched) fact = t("detail.watched");
-  else if (p && p.positionS > 0) fact = t("home.minLeft", { min: minutesLeft(p) });
+  // Watched and started again: the time left, the check stays.
+  if (p && resumeAt(p) > 0) fact = t("home.minLeft", { min: minutesLeft(p) });
+  else if (p?.watched) fact = t("detail.watched");
   else if (durationS) fact = t("detail.minutes", { m: Math.round(durationS / 60) });
   const line2 = [t("detail.episode", se), fact].filter(Boolean);
   // Watched: the check alone, no full bar (progressFraction is 0).
