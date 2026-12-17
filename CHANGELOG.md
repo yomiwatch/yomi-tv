@@ -4,6 +4,8 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-17
+
 ### Bug Fixes
 
 - **Fixed: watching a watched film or episode again started from the beginning.** It now resumes where you stopped, shows the time left and stays marked as watched; once you finish it again it starts from the beginning next time.
