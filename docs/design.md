@@ -57,6 +57,7 @@ The app lets a household watch its own library from its own Yomi server on a TV:
 - **Quality follows the connection.** The app measures throughput from the stream's own fragments (ignoring init segments and cache hits), remembers it for a while and sends it with play requests; the Settings panel says when the stream is matched to the connection.
 - **Audio and subtitle choices are remembered per profile by language**, not by track index, because indexes differ per file. No match leaves the choice to the server.
 - **Progress** is reported every 10 s and on pause and exit; a keepalive holds a paused session.
+- **Trailers play over a title page's backdrop, kept light.** hls.js loads on first use (the player's chunk), with a short buffer capped to the screen. By itself only muted, after a short delay, while the hero is in view (not behind the rows' veil, a dialog, the screensaver or with the app in the background), and not with reduced motion, Save-Data or the setting off; whatever covers the page or leaves it stops the trailer and ends its play session.
 
 ## Motion
 

@@ -14,13 +14,16 @@ export interface SettingsPanelProps {
   subtitleBackground: SubtitleBackground;
   speed: number;
   autoplay: boolean;
+  /** Play trailers automatically on a title page. */
+  trailerAutoplay: boolean;
   onSubtitleSize: (s: SubtitleSize) => void;
   onSubtitleBackground: (b: SubtitleBackground) => void;
   onSpeed: (r: number) => void;
   onAutoplay: (on: boolean) => void;
+  onTrailerAutoplay: (on: boolean) => void;
 }
 
-/** Right panel: Quality (read-only, not focusable), Subtitle size, Subtitle background, Playback speed, Autoplay; OK steps a value. Then PLAYBACK INFO. */
+/** Right panel: Quality (read-only, not focusable), Subtitle size, Subtitle background, Playback speed, Autoplay, Play trailers automatically; OK steps a value. Then PLAYBACK INFO. */
 export function SettingsPanel(props: SettingsPanelProps): JSX.Element {
   const info = () => (props.decision ? fmt.playbackInfo(props.decision) : null);
   return (
@@ -55,6 +58,13 @@ export function SettingsPanel(props: SettingsPanelProps): JSX.Element {
             onOk={() => props.onSpeed(cycle(SPEEDS, props.speed))}
           />
           <Row id="player/settings/autoplay" index={4} label={t("player.autoplay")} switchOn={props.autoplay} onOk={() => props.onAutoplay(!props.autoplay)} />
+          <Row
+            id="player/settings/trailerAutoplay"
+            index={5}
+            label={t("player.trailerAutoplay")}
+            switchOn={props.trailerAutoplay}
+            onOk={() => props.onTrailerAutoplay(!props.trailerAutoplay)}
+          />
         </div>
       </FocusNode>
       <Show when={info()}>

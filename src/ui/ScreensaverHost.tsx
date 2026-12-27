@@ -7,6 +7,10 @@ import { awake } from "../state/awake";
 import { IDLE_MS, watchIdle } from "../state/idle";
 import { Screensaver } from "./Screensaver";
 
+const [shown, setShown] = createSignal(false);
+/** True while the screensaver covers the screen (reactive): a title page stops its trailer. */
+export const screensaverShown = shown;
+
 /** Screens without a profile session (or where one is being chosen): never a screensaver there. */
 const NEVER_ON: ReadonlySet<Screen["name"]> = new Set(["pairing", "manualAddress", "profiles", "pin"]);
 
@@ -81,6 +85,7 @@ export function ScreensaverHost(): JSX.Element {
   // Off while ours can work; on pairing, profiles and PIN the TV's own screensaver is on. Only when canWork
   // changes (a memo): a screen change does not undo the release after a failed or empty list.
   createEffect(() => awake.hold("screensaver", canWork()));
+  createEffect(() => setShown(items() !== null));
   // The session gone, another screen (a 401 re-check), playback or the app in the background: the overlay goes.
   createEffect(() => {
     if (!allowed()) untrack(close);
@@ -96,6 +101,7 @@ export function ScreensaverHost(): JSX.Element {
     loading?.abort();
     refetching?.abort();
     awake.hold("screensaver", false);
+    setShown(false);
   });
 
   return (

@@ -630,6 +630,25 @@ describe("Player", () => {
     expect(localStorage.getItem("yomi.autoplay")).toBe("off");
   });
 
+  it("Settings: Play trailers automatically is on by default and is stored when switched", async () => {
+    localStorage.removeItem("yomi.trailerAutoplay");
+    await mount({ pb: fakePlayback({ kind: "playing" }) });
+    press("ArrowRight");
+    press("ArrowRight");
+    press("Enter");
+    await tick(0);
+    const row = () => screen.getByText(t("player.trailerAutoplay")).closest(".player__setting")!;
+    expect(t("player.trailerAutoplay")).toBe("Play trailers automatically");
+    expect(row().querySelector(".player__switch--on")).toBeTruthy();
+    for (let i = 0; i < 4; i++) press("ArrowDown");
+    expect(focused()).toBe("player/settings/trailerAutoplay");
+    press("Enter");
+    expect(localStorage.getItem("yomi.trailerAutoplay")).toBe("off");
+    expect(row().querySelector(".player__switch--on")).toBeNull();
+    press("Enter");
+    expect(localStorage.getItem("yomi.trailerAutoplay")).toBe("on");
+  });
+
   it("Settings: subtitle background cycles None/Box, is stored, and styles the video", async () => {
     await mount({ pb: fakePlayback({ kind: "playing" }) });
     press("ArrowRight");

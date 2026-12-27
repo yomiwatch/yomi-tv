@@ -15,6 +15,22 @@
   object-fit: cover;
   display: block;
 }
+/* The trailer: exactly over the backdrop, under the shades; fades in once it plays, out at its end. */
+.detail__trailer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1920px;
+  height: 1080px;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-long) var(--ease);
+}
+.detail__trailer--shown {
+  opacity: 1;
+}
 .detail__shade-left {
   position: absolute;
   inset: 0;
@@ -117,6 +133,10 @@
   margin-right: 12px;
 }
 .detail__heart {
+  fill: none;
+  stroke: currentColor;
+}
+.detail__sound {
   fill: none;
   stroke: currentColor;
 }

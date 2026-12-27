@@ -41,4 +41,15 @@ describe("awake", () => {
     a.hold("playback", false);
     expect(a.playing()).toBe(false);
   });
+
+  it("a trailer with sound counts as playing (no screensaver) and keeps the TV awake", () => {
+    const keepAwake = vi.fn();
+    const a = createAwake({ keepAwake });
+    a.hold("trailer", true);
+    expect(a.playing()).toBe(true);
+    expect(keepAwake).toHaveBeenLastCalledWith(true);
+    a.hold("trailer", false);
+    expect(a.playing()).toBe(false);
+    expect(keepAwake).toHaveBeenLastCalledWith(false);
+  });
 });

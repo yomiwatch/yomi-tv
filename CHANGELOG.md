@@ -4,6 +4,10 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+### New Features
+
+- **Trailers on a film's or series' page.** When a title has a trailer, it starts without sound in the background of its page after a moment and fades back to the picture at its end; choose Trailer to watch it with sound (Back stops it), or Sound on while it plays. Turn the automatic start off under Settings → Play trailers automatically in the player.
+
 ## [0.17.0] - 2026-12-17
 
 ### Bug Fixes

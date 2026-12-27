@@ -1,5 +1,5 @@
 import { cleanup, render, screen } from "@solidjs/testing-library";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, NetworkError } from "@yomiwatch/sdk/api/errors";
 import type { TvApi } from "@yomiwatch/sdk/api/tv";
 import type { Detail as DetailData, Related } from "@yomiwatch/sdk/api/types";
@@ -10,6 +10,22 @@ import type { KeyValueStore, Platform } from "../platform";
 import { AppContext, type AppState, type Section } from "../state/app";
 import { TOAST_MS } from "../ui/Toast";
 import { Detail, episodeBlock } from "./Detail";
+import { TRAILER_DELAY_MS, saveTrailerAutoplay } from "@yomiwatch/sdk/player/trailer";
+import { platform } from "../platform";
+import { TRAILER_FADE_MS } from "./detailTrailer";
+
+/** The trailer's start (the SDK) and its <video> (hls.js) are mocked: each test drives them. */
+const trailerMock = vi.hoisted(() => ({
+  start: vi.fn(),
+  video: vi.fn(),
+}));
+vi.mock("@yomiwatch/sdk/player/trailer", async (orig) => ({
+  ...(await orig<typeof import("@yomiwatch/sdk/player/trailer")>()),
+  startTrailer: (...a: unknown[]) => trailerMock.start(...a),
+}));
+vi.mock("../player/trailerVideo", () => ({
+  playTrailerVideo: (...a: unknown[]) => trailerMock.video(...a),
+}));
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 const press = (key: string) => window.dispatchEvent(new KeyboardEvent("keydown", { key }));
@@ -1332,5 +1348,226 @@ describe("episodeBlock", () => {
     const b = episodeBlock(ep({ positionS: 1800, durationS: 1800, watched: true }), api);
     expect(b.line2).toContain(t("detail.watched"));
     expect(b.progress).toBeUndefined();
+  });
+});
+
+describe("Detail · trailer", () => {
+  type Events = { onPlaying: () => void; onEnd: () => void };
+  let events: Events | null;
+  let stop: ReturnType<typeof vi.fn>;
+  let detach: ReturnType<typeof vi.fn>;
+  let video: HTMLVideoElement | null;
+  const advance = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+  const withTrailer = (over: Partial<DetailData> = {}) => ({ 1: base(1, { trailer: { source: "local" }, ...over }) });
+  const shown = (c: HTMLElement) => c.querySelector(".detail__trailer--shown") !== null;
+  const soundButton = (c: HTMLElement) => c.querySelector<HTMLElement>('.detail__hero [aria-label="Sound on"], .detail__hero [aria-label="Sound off"]');
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    events = null;
+    video = null;
+    stop = vi.fn();
+    detach = vi.fn();
+    trailerMock.start.mockReset().mockResolvedValue({ url: "http://s/trailer.m3u8", source: "local", stop });
+    trailerMock.video.mockReset().mockImplementation((v: HTMLVideoElement, _url: string, ev: Events) => {
+      video = v;
+      events = ev;
+      return detach;
+    });
+    saveTrailerAutoplay(platform.storage, true);
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    localStorage.removeItem("yomi.trailerAutoplay");
+  });
+
+  it("starts by itself, muted, after TRAILER_DELAY_MS on the hero; fades in once it plays, with a sound button", async () => {
+    const { container, api } = mount(1, withTrailer());
+    await advance(0);
+    expect(container.querySelector("video.detail__trailer")).not.toBeNull();
+    await advance(TRAILER_DELAY_MS - 1);
+    expect(trailerMock.start).not.toHaveBeenCalled();
+    await advance(1);
+    expect(trailerMock.start).toHaveBeenCalledWith(api, 1);
+    expect(trailerMock.video).toHaveBeenCalledWith(expect.any(HTMLVideoElement), "http://s/trailer.m3u8", expect.anything());
+    expect(video!.muted).toBe(true);
+    expect(shown(container)).toBe(false); // the backdrop stays until it plays
+    expect(soundButton(container)).toBeNull();
+    events!.onPlaying();
+    await advance(0);
+    expect(shown(container)).toBe(true);
+    expect(soundButton(container)!.getAttribute("aria-label")).toBe("Sound on");
+  });
+
+  it("not by itself with reduced motion", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce"), media: q }));
+    const { container } = mount(1, withTrailer());
+    await advance(TRAILER_DELAY_MS * 3);
+    expect(trailerMock.start).not.toHaveBeenCalled();
+    expect(buttons(container)).toContain("Trailer"); // the button still plays it
+  });
+
+  it("not by itself with Play trailers automatically off", async () => {
+    saveTrailerAutoplay(platform.storage, false);
+    mount(1, withTrailer());
+    await advance(TRAILER_DELAY_MS * 3);
+    expect(trailerMock.start).not.toHaveBeenCalled();
+  });
+
+  it("leaving the page stops it: the server session ends and hls.js is destroyed", async () => {
+    const { unmount } = mount(1, withTrailer());
+    await advance(TRAILER_DELAY_MS);
+    events!.onPlaying();
+    unmount();
+    expect(stop).toHaveBeenCalledOnce();
+    expect(detach).toHaveBeenCalledOnce();
+  });
+
+  it("leaving while it is still starting stops the session it gets", async () => {
+    let resolve!: (v: unknown) => void;
+    trailerMock.start.mockReturnValue(new Promise((r) => (resolve = r)));
+    const { unmount } = mount(1, withTrailer());
+    await advance(TRAILER_DELAY_MS);
+    unmount();
+    resolve({ url: "http://s/t.m3u8", source: "local", stop });
+    await advance(0);
+    expect(stop).toHaveBeenCalledOnce();
+    expect(trailerMock.video).not.toHaveBeenCalled();
+  });
+
+  it("the rows step stops it and fades back to the backdrop", async () => {
+    const { container } = mount(1, withTrailer());
+    await advance(TRAILER_DELAY_MS);
+    events!.onPlaying();
+    await advance(0);
+    press("ArrowDown");
+    await advance(0);
+    expect(shown(container)).toBe(false);
+    expect(stop).toHaveBeenCalledOnce();
+    expect(detach).not.toHaveBeenCalled(); // still fading out
+    await advance(TRAILER_FADE_MS);
+    expect(detach).toHaveBeenCalledOnce();
+  });
+
+  it("at its end it fades back and does not start again by itself", async () => {
+    const { container } = mount(1, withTrailer());
+    await advance(TRAILER_DELAY_MS);
+    events!.onPlaying();
+    await advance(0);
+    events!.onEnd();
+    await advance(TRAILER_FADE_MS);
+    expect(shown(container)).toBe(false);
+    expect(detach).toHaveBeenCalledOnce();
+    expect(stop).toHaveBeenCalledOnce();
+    await advance(TRAILER_DELAY_MS * 3);
+    expect(trailerMock.start).toHaveBeenCalledOnce();
+  });
+
+  it("trailer_unavailable by itself: silently stays on the backdrop", async () => {
+    trailerMock.start.mockRejectedValue(new ApiError(404, "trailer_unavailable"));
+    const { container, app } = mount(1, withTrailer());
+    await advance(TRAILER_DELAY_MS);
+    await advance(0);
+    expect(shown(container)).toBe(false);
+    expect(container.querySelector(".toast")).toBeNull();
+    expect(app.handleError).not.toHaveBeenCalled();
+  });
+
+  it("the Trailer button shows only with a trailer, after the play buttons", async () => {
+    const { container } = mount(1, { 1: base(1) });
+    await advance(0);
+    expect(buttons(container)).toEqual(["Play"]);
+    cleanup();
+    const r = mount(1, withTrailer({ progress: movieProgress }));
+    await advance(0);
+    expect(buttons(r.container)).toEqual(["Continue watching", "Play from start", "Trailer"]);
+    expect(t("detail.trailer")).toBe("Trailer");
+  });
+
+  it("the Trailer button plays it with sound, also with autoplay off; Back stops it and stays on the page", async () => {
+    saveTrailerAutoplay(platform.storage, false);
+    const { container, app } = mount(1, withTrailer());
+    await advance(0);
+    press("ArrowRight"); // Trailer
+    expect(focusedButton(container)).toBe("Trailer");
+    press("Enter");
+    await advance(0);
+    expect(trailerMock.start).toHaveBeenCalledOnce();
+    expect(video!.muted).toBe(false);
+    events!.onPlaying();
+    await advance(0);
+    expect(shown(container)).toBe(true);
+    expect(soundButton(container)!.getAttribute("aria-label")).toBe("Sound off");
+    press("Escape");
+    await advance(0);
+    expect(app.back).not.toHaveBeenCalled();
+    expect(stop).toHaveBeenCalledOnce();
+    expect(shown(container)).toBe(false);
+    press("Escape");
+    expect(app.back).toHaveBeenCalledOnce();
+  });
+
+  it("the Trailer button while it plays muted: sound on and from the start, no second start", async () => {
+    const { container } = mount(1, withTrailer());
+    await advance(TRAILER_DELAY_MS);
+    events!.onPlaying();
+    await advance(0);
+    const v = video!;
+    v.play = vi.fn(async () => undefined);
+    v.currentTime = 12;
+    press("ArrowRight");
+    press("Enter");
+    expect(trailerMock.start).toHaveBeenCalledOnce();
+    expect(v.muted).toBe(false);
+    expect(v.currentTime).toBe(0);
+    expect(soundButton(container)!.getAttribute("aria-label")).toBe("Sound off");
+  });
+
+  it("the sound button turns sound on without restarting; at the end focus goes back to Trailer", async () => {
+    const { container } = mount(1, withTrailer());
+    await advance(TRAILER_DELAY_MS);
+    events!.onPlaying();
+    await advance(0);
+    press("ArrowRight");
+    press("ArrowRight"); // the sound button
+    expect(container.querySelector(".detail__hero .btn--focused")!.getAttribute("aria-label")).toBe("Sound on");
+    video!.currentTime = 12;
+    press("Enter");
+    expect(video!.muted).toBe(false);
+    expect(video!.currentTime).toBe(12);
+    expect(trailerMock.start).toHaveBeenCalledOnce();
+    events!.onEnd();
+    await advance(0);
+    expect(soundButton(container)).toBeNull();
+    expect(focusedButton(container)).toBe("Trailer");
+  });
+
+  it("the Trailer button when it is unavailable: says so in a toast", async () => {
+    saveTrailerAutoplay(platform.storage, false);
+    trailerMock.start.mockRejectedValue(new ApiError(404, "trailer_unavailable"));
+    const { container } = mount(1, withTrailer());
+    await advance(0);
+    press("ArrowRight");
+    press("Enter");
+    await advance(0);
+    expect(container.querySelector(".toast")!.textContent).toBe(errorText("trailer_unavailable"));
+  });
+
+  it("the app in the background stops it", async () => {
+    const { container } = mount(1, withTrailer());
+    await advance(TRAILER_DELAY_MS);
+    events!.onPlaying();
+    await advance(0);
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    try {
+      document.dispatchEvent(new Event("visibilitychange"));
+      await advance(0);
+      expect(stop).toHaveBeenCalledOnce();
+      expect(shown(container)).toBe(false);
+    } finally {
+      delete (document as { hidden?: boolean }).hidden;
+    }
   });
 });

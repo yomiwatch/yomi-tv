@@ -1,13 +1,13 @@
-// One keep-awake for the TV's own screensaver: the player ("playback") and our screensaver both
-// need it off, so the platform call follows the union of the reasons instead of the last caller.
+// One keep-awake for the TV's own screensaver: the player ("playback"), a title page's trailer with sound
+// ("trailer") and our screensaver all need it off, so the platform call follows the union of the reasons instead of the last caller.
 import { createSignal } from "solid-js";
 import { platform, type Platform } from "../platform";
 
-export type AwakeReason = "playback" | "screensaver";
+export type AwakeReason = "playback" | "trailer" | "screensaver";
 
 export interface Awake {
   hold(reason: AwakeReason, on: boolean): void;
-  /** True while "playback" is held (reactive). */
+  /** True while "playback" or "trailer" is held (reactive): someone watches, no screensaver. */
   playing(): boolean;
 }
 
@@ -19,7 +19,7 @@ export function createAwake(target: Pick<Platform, "keepAwake">): Awake {
       const was = held.size > 0;
       if (on) held.add(reason);
       else held.delete(reason);
-      setPlaying(held.has("playback"));
+      setPlaying(held.has("playback") || held.has("trailer"));
       const now = held.size > 0;
       if (now !== was) target.keepAwake(now);
     },

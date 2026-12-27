@@ -16,9 +16,10 @@ import { ApiError, isUnauthorized } from "@yomiwatch/sdk/api/errors";
 import { imageUrl } from "@yomiwatch/sdk/api/images";
 import type { TvApi } from "@yomiwatch/sdk/api/tv";
 import type { Detail as DetailData, Item, Progress, Related } from "@yomiwatch/sdk/api/types";
+import { readTrailerAutoplay, trailerAutoplay } from "@yomiwatch/sdk/player/trailer";
 import { errorText, t } from "../i18n";
 import { FocusNode, useFocused, useFocusTree } from "../nav/solid";
-import { onKey } from "../platform";
+import { onKey, platform } from "../platform";
 import { useApp, type Section } from "../state/app";
 import { Button } from "../ui/Button";
 import type { BlockData } from "../ui/Block";
@@ -33,13 +34,19 @@ import { detailCache, sameData, type DetailCache } from "./detailCache";
 import { Backdrop } from "../ui/Backdrop";
 import { displayTitle, hidesSpoilers, minutesLeft, progressFraction, resumeAt, spoilerHidden } from "@yomiwatch/sdk/api/items";
 import { EpisodeMenu } from "../ui/EpisodeMenu";
+import { screensaverShown } from "../ui/ScreensaverHost";
+import { createDetailTrailer } from "./detailTrailer";
 import { episodeTitle, toBlock } from "./blockData";
 import "./Detail.css";
 
 const PRIMARY = "hero/primary";
 const FAVORITE = "hero/favorite";
 const WATCHED = "hero/watched";
+const TRAILER = "hero/trailer";
+const SOUND = "hero/sound";
 /** Hero focus indices: the play buttons (at most two) first, then these, whatever the play buttons become. */
+const TRAILER_INDEX = 5;
+const SOUND_INDEX = 6;
 const WATCHED_INDEX = 10;
 const FAVORITE_INDEX = 11;
 const MORE_INDEX = 12;
@@ -101,6 +108,16 @@ interface RowModel {
 
 function hasResume(p: Progress | undefined): p is Progress {
   return resumeAt(p) > 0;
+}
+
+/** The device asks for less motion: no trailer by itself. */
+function prefersReducedMotion(): boolean {
+  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** The device saves data (Save-Data): no trailer by itself. */
+function savesData(): boolean {
+  return (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 }
 
 function durationText(durationS: number): string {
@@ -520,9 +537,36 @@ function DetailView(props: {
   }
   const loadedRows = () => models.filter((m) => m.reload && m.items() !== null);
 
+  // The trailer over the backdrop: by itself (muted) while the hero is in view, or with the Trailer button.
+  const [hidden, setHidden] = createSignal(document.hidden);
+  const onVisibility = () => setHidden(document.hidden);
+  document.addEventListener("visibilitychange", onVisibility);
+  onCleanup(() => document.removeEventListener("visibilitychange", onVisibility));
+  const trailer = createDetailTrailer({
+    api,
+    itemId: item.id,
+    available: () => !!page().trailer,
+    autoplay: trailerAutoplay({
+      setting: readTrailerAutoplay(platform.storage),
+      reducedMotion: prefersReducedMotion(),
+      saveData: savesData(),
+    }),
+    // Not behind the rows' veil, a dialog, the screensaver, or with the app in the background.
+    shown: () => step() === "hero" && menu() === null && !overviewOpen() && !screensaverShown() && !hidden(),
+    beforeOff: () => {
+      if (tree.current() === SOUND) tree.focus(TRAILER);
+    },
+    onFailed: (e) => {
+      if (!alive) return;
+      if (isUnauthorized(e)) app.handleError(e, props.retry);
+      else toast.show([e instanceof ApiError ? errorText(e.code) : t("errors.network")]);
+    },
+  });
+
   props.setBack(() => {
     const cur = tree.current();
     if (cur !== null && cur.startsWith("menu")) tree.focus(PRIMARY); // close the menu: back to the hero
+    else if (trailer.sound() && trailer.phase() !== "off") trailer.stop(); // a trailer with sound: back to the backdrop
     else if (step() === "rows") tree.focus(PRIMARY);
     else app.back();
   });
@@ -545,6 +589,15 @@ function DetailView(props: {
   return (
     <div class="detail" classList={{ "detail--rows": step() === "rows" }}>
       <Backdrop src={heroBg} class="detail__bg" />
+      <Show when={page().trailer}>
+        <video
+          ref={(v) => trailer.setVideo(v)}
+          class="detail__trailer"
+          classList={{ "detail__trailer--shown": trailer.phase() === "playing" }}
+          playsinline
+          aria-hidden="true"
+        />
+      </Show>
       <div class="detail__shade-left" />
       <div class="detail__shade-bottom" />
       <div class="detail__dim" />
@@ -565,6 +618,9 @@ function DetailView(props: {
               favorite={favorite()}
               onFavorite={toggleFavorite}
               onMore={() => setOverviewOpen(true)}
+              onTrailer={page().trailer ? () => trailer.play() : undefined}
+              sound={trailer.phase() === "playing" ? trailer.sound() : null}
+              onSound={() => trailer.toggleSound()}
             />
           </FocusNode>
           <div class="detail__rows" style={{ transform: rowsTransform() }}>
@@ -837,6 +893,11 @@ function Hero(props: {
   onFavorite: () => void;
   /** Opens the full synopsis; the More button shows only while the synopsis is cut off. */
   onMore: () => void;
+  /** The Trailer button (the title has one): plays it with sound. */
+  onTrailer?: () => void;
+  /** While a trailer plays: whether it has sound (the sound button), else null. */
+  sound: boolean | null;
+  onSound: () => void;
 }): JSX.Element {
   const item = props.item;
   // The synopsis is clamped to a few lines: offer More when that cuts it off (measured after layout and fonts).
@@ -898,6 +959,41 @@ function Hero(props: {
             </Button>
           )}
         </For>
+        <Show when={props.onTrailer}>
+          {(onTrailer) => (
+            <Button id={TRAILER} index={TRAILER_INDEX} onOk={() => onTrailer()()}>
+              {t("detail.trailer")}
+            </Button>
+          )}
+        </Show>
+        <Show when={props.sound !== null}>
+          <Button
+            id={SOUND}
+            index={SOUND_INDEX}
+            icon
+            label={t(props.sound ? "detail.soundOff" : "detail.soundOn")}
+            onOk={props.onSound}
+          >
+            <svg
+              class="detail__sound"
+              width="32"
+              height="32"
+              viewBox="0 0 24 24"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+              <Show
+                when={props.sound}
+                fallback={<path d="M16 9.5l5 5M21 9.5l-5 5" />}
+              >
+                <path d="M16 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />
+              </Show>
+            </svg>
+          </Button>
+        </Show>
         <Button
           id={WATCHED}
           index={WATCHED_INDEX}

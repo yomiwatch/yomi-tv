@@ -23,6 +23,7 @@ import { SkipButton, SKIP_ID } from "../player/ui/SkipButton";
 import { trackChoice } from "../player/trackChoice";
 import { SettingsPanel } from "../player/ui/SettingsPanel";
 import { AUTOPLAY_COUNTDOWN_S, readPlayerSettings, savePlayerSetting, type SubtitleBackground, type SubtitleSize } from "@yomiwatch/sdk/player/settings";
+import { readTrailerAutoplay, saveTrailerAutoplay } from "@yomiwatch/sdk/player/trailer";
 import "../player/ui/player.css";
 import { useApp } from "../state/app";
 import { Button } from "../ui/Button";
@@ -113,6 +114,7 @@ export function Player(props: PlayerProps): JSX.Element {
   const [subtitleSize, setSubtitleSize] = createSignal<SubtitleSize>(saved.subtitleSize);
   const [subtitleBackground, setSubtitleBackground] = createSignal<SubtitleBackground>(saved.subtitleBackground);
   const [speed, setSpeed] = createSignal(1);
+  const [trailerAutoplay, setTrailerAutoplay] = createSignal(readTrailerAutoplay(store));
 
   const video = (
     <video
@@ -625,6 +627,7 @@ export function Player(props: PlayerProps): JSX.Element {
             subtitleBackground={subtitleBackground()}
             speed={speed()}
             autoplay={autoplay()}
+            trailerAutoplay={trailerAutoplay()}
             onSubtitleSize={(v) => {
               setSubtitleSize(v);
               savePlayerSetting(store, "subtitleSize", v);
@@ -641,6 +644,10 @@ export function Player(props: PlayerProps): JSX.Element {
             onAutoplay={(v) => {
               setAutoplay(v);
               savePlayerSetting(store, "autoplay", v);
+            }}
+            onTrailerAutoplay={(v) => {
+              setTrailerAutoplay(v);
+              saveTrailerAutoplay(store, v);
             }}
           />
         </Show>
