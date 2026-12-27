@@ -546,6 +546,7 @@ function DetailView(props: {
     api,
     itemId: item.id,
     available: () => !!page().trailer,
+    serverAutoplay: () => page().trailer?.autoplay !== false,
     autoplay: trailerAutoplay({
       setting: readTrailerAutoplay(platform.storage),
       reducedMotion: prefersReducedMotion(),

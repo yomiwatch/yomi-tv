@@ -31,8 +31,10 @@ export function createDetailTrailer(opts: {
   itemId: number;
   /** The title has a trailer (Detail.trailer). */
   available: Accessor<boolean>;
-  /** It may start by itself (trailerAutoplay). */
+  /** It may start by itself (trailerAutoplay on this TV). */
   autoplay: boolean;
+  /** The server lets it start by itself (Detail.trailer.autoplay; absent: yes). */
+  serverAutoplay?: Accessor<boolean>;
   /** The page is in view: not covered, not in the background. Hidden stops the trailer. */
   shown: Accessor<boolean>;
   /** Called before the trailer goes (e.g. to move focus off its sound button). */
@@ -127,7 +129,7 @@ export function createDetailTrailer(opts: {
       if (untrack(phase) !== "off") end(true);
       return;
     }
-    if (!opts.autoplay || !opts.available() || done) return;
+    if (!opts.autoplay || !opts.available() || opts.serverAutoplay?.() === false || done) return;
     const timer = setTimeout(() => {
       if (untrack(phase) === "off") void start(false);
     }, TRAILER_DELAY_MS);

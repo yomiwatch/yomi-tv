@@ -1416,6 +1416,13 @@ describe("Detail · trailer", () => {
     expect(trailerMock.start).not.toHaveBeenCalled();
   });
 
+  it("not by itself when the server plays trailers only with the button", async () => {
+    const { container } = mount(1, withTrailer({ trailer: { source: "local", autoplay: false } }));
+    await advance(TRAILER_DELAY_MS * 3);
+    expect(trailerMock.start).not.toHaveBeenCalled();
+    expect(buttons(container)).toContain("Trailer");
+  });
+
   it("leaving the page stops it: the server session ends and hls.js is destroyed", async () => {
     const { unmount } = mount(1, withTrailer());
     await advance(TRAILER_DELAY_MS);
