@@ -148,3 +148,8 @@
   z-index: 2;
   pointer-events: none;
 }
+
+/* The error toast sits above the menu layer. */
+.home > .toast {
+  z-index: 3;
+}

@@ -117,6 +117,7 @@
   "home.episodeCode": "S{season} · E{episode}",
   "home.minLeft": "{min} min left",
   "home.new": "New",
+  "home.removeFromContinue": "Remove from Continue watching",
   "detail.hoursMinutes": "{h} h {m} min",
   "detail.minutes": "{m} min",
   "detail.seasons.one": "{count} season",

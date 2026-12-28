@@ -1,11 +1,11 @@
 import { cleanup, render, screen } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NetworkError } from "@yomiwatch/sdk/api/errors";
+import { ApiError, NetworkError } from "@yomiwatch/sdk/api/errors";
 import type { TvApi } from "@yomiwatch/sdk/api/tv";
 import type { Home as HomeData, Item } from "@yomiwatch/sdk/api/types";
 import { App } from "../App";
 import { t } from "../i18n";
-import { FocusRoot } from "../nav/solid";
+import { FocusRoot, LONG_PRESS_MS } from "../nav/solid";
 import type { KeyValueStore, Platform } from "../platform";
 import { AppContext, type AppState } from "../state/app";
 import { Home } from "./Home";
@@ -37,8 +37,12 @@ const full: HomeData = {
   recentlyAdded: [item(21), item(22), item(23, { kind: "series" })],
 };
 
-function fakeApp(data: HomeData, restore: string | null = null) {
-  const api = { home: vi.fn(async () => data), absolute: (p: string) => `http://s${p}` };
+function fakeApp(data: HomeData, restore: string | null = null, features?: string[]) {
+  const api = {
+    home: vi.fn(async () => data),
+    removeFromContinue: vi.fn(async (_id: number) => undefined),
+    absolute: (p: string) => `http://s${p}`,
+  };
   const app = {
     go: vi.fn(),
     back: vi.fn(),
@@ -50,12 +54,14 @@ function fakeApp(data: HomeData, restore: string | null = null) {
     handleLoadError: vi.fn(),
     restoreFocus: vi.fn(() => restore),
     cached: (_k: string, _ttl: number, load: () => Promise<unknown>) => load(),
+    invalidate: vi.fn(),
+    server: () => ({ name: "S", version: "1", profiles: [], features }),
   };
   return { app, api };
 }
 
-function mount(data: HomeData, restore: string | null = null) {
-  const { app, api } = fakeApp(data, restore);
+function mount(data: HomeData, restore: string | null = null, features?: string[]) {
+  const { app, api } = fakeApp(data, restore, features);
   const r = render(() => (
     <FocusRoot>
       <AppContext.Provider value={app as unknown as AppState}>
@@ -254,6 +260,139 @@ describe("Home", () => {
     await flush();
     expect(container.querySelector(".home")!.classList.contains("home--rows")).toBe(false);
     expect(screen.getByText((_, el) => el?.tagName === "BUTTON" && el.textContent?.trim() === "Continue watching").classList.contains("btn--focused")).toBe(true);
+  });
+});
+
+describe("Home · remove from Continue watching", () => {
+  const release = () => window.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter" }));
+  /** Hold OK on the focused block past the long press. */
+  const hold = async () => {
+    press("Enter");
+    await new Promise((r) => setTimeout(r, LONG_PRESS_MS + 20));
+    release();
+  };
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) await flush();
+  };
+  const menu = () => document.querySelector(".epmenu__title");
+  const keys = (c: HTMLElement, row: number) =>
+    [...c.querySelectorAll(".home__row")[row].querySelectorAll(".block")].map((b) => b.getAttribute("data-key"));
+  const titles = (c: HTMLElement) => [...c.querySelectorAll(".row__title")].map((e) => e.textContent);
+  const ON = ["continueRemove"];
+
+  it("holding OK on a Continue watching block opens the menu with its title; Back closes it", async () => {
+    const { container } = mount(full, null, ON);
+    await flush();
+    press("ArrowDown");
+    await hold();
+    expect(menu()!.textContent).toBe("MobLand, S1 · E4");
+    expect(screen.getByText(t("home.removeFromContinue")).closest("button")!.classList.contains("btn--focused")).toBe(true);
+    press("Escape");
+    expect(menu()).toBeNull();
+    expect(wide(container)).toBe("11");
+    expect(container.querySelector(".home")!.classList.contains("home--rows")).toBe(true);
+  });
+
+  it("a film's menu is headed by its title; a short OK still plays", async () => {
+    const { app } = mount(full, "row-continue/12", ON);
+    await flush();
+    await hold();
+    expect(menu()!.textContent).toBe("Title 12");
+    press("Escape");
+    press("Enter");
+    release();
+    expect(app.go).toHaveBeenCalledWith({ name: "player", itemId: 12, startSeconds: 600 });
+  });
+
+  it("holding OK on a Recently added block opens no menu", async () => {
+    mount(full, "row-recent/21", ON);
+    await flush();
+    await hold();
+    expect(menu()).toBeNull();
+  });
+
+  it("an older server without the feature: holding OK on a Continue watching block opens no menu", async () => {
+    mount(full, "row-continue/11");
+    await flush();
+    await hold();
+    expect(menu()).toBeNull();
+  });
+
+  it("removing asks the server, reloads Home without the block and focuses the next block", async () => {
+    const { container, api, app } = mount(full, "row-continue/11", ON);
+    api.home.mockResolvedValueOnce({ ...full, continueWatching: [full.continueWatching[1]] });
+    await flush();
+    await hold();
+    press("Enter");
+    await settle();
+    expect(api.removeFromContinue).toHaveBeenCalledWith(11);
+    expect(app.invalidate).toHaveBeenCalledWith("home");
+    expect(api.home).toHaveBeenCalledTimes(2);
+    expect(menu()).toBeNull();
+    expect(keys(container, 0)).toEqual(["12"]);
+    expect(wide(container)).toBe("12");
+    expect(container.querySelector(".home")!.classList.contains("home--rows")).toBe(true);
+  });
+
+  it("the last block of the row: focus goes to the previous one", async () => {
+    const { container, api } = mount(full, "row-continue/12", ON);
+    api.home.mockResolvedValueOnce({ ...full, continueWatching: [full.continueWatching[0]] });
+    await flush();
+    await hold();
+    press("Enter");
+    await settle();
+    expect(api.removeFromContinue).toHaveBeenCalledWith(12);
+    expect(keys(container, 0)).toEqual(["11"]);
+    expect(wide(container)).toBe("11");
+  });
+
+  it("the only block: the row goes and focus goes to the next row", async () => {
+    const one: HomeData = { ...full, continueWatching: [full.continueWatching[1]] };
+    const { container, api } = mount(one, "row-continue/12", ON);
+    api.home.mockResolvedValueOnce({ ...full, continueWatching: [] });
+    await flush();
+    await hold();
+    press("Enter");
+    await settle();
+    expect(titles(container)).toEqual([t("home.recentlyAdded")]);
+    expect(wide(container)).toBe("21");
+  });
+
+  it("nothing left to land on in the rows: focus goes to the hero", async () => {
+    const one: HomeData = { continueWatching: [full.continueWatching[1]], recentlyAdded: [] };
+    const { container, api } = mount(one, "row-continue/12", ON);
+    api.home.mockResolvedValueOnce({ continueWatching: [item(99, { progress })], recentlyAdded: [] });
+    await flush();
+    await hold();
+    press("Enter");
+    await settle();
+    expect(container.querySelector(".home")!.classList.contains("home--rows")).toBe(false);
+    expect(container.querySelector(".home__hero")!.textContent).toContain("Title 99");
+    expect(screen.getByText((_, el) => el?.tagName === "BUTTON" && el.textContent?.trim() === "Continue watching").classList.contains("btn--focused")).toBe(true);
+  });
+
+  it("a failure keeps the block and shows the error", async () => {
+    const { container, api, app } = mount(full, "row-continue/11", ON);
+    api.removeFromContinue.mockRejectedValueOnce(new ApiError(404, "item_not_found"));
+    await flush();
+    await hold();
+    press("Enter");
+    await settle();
+    expect(container.querySelector(".toast")!.textContent).toBe(t("errors.item_not_found"));
+    expect(app.invalidate).not.toHaveBeenCalled();
+    expect(api.home).toHaveBeenCalledTimes(1);
+    expect(keys(container, 0)).toEqual(["11", "12"]);
+    expect(wide(container)).toBe("11");
+  });
+
+  it("a network failure shows that the server is out of reach", async () => {
+    const { container, api } = mount(full, "row-continue/11", ON);
+    api.removeFromContinue.mockRejectedValueOnce(new NetworkError());
+    await flush();
+    await hold();
+    press("Enter");
+    await settle();
+    expect(container.querySelector(".toast")!.textContent).toBe(t("errors.network"));
   });
 });
 

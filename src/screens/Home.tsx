@@ -2,18 +2,22 @@ import { createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js"
 import { imageUrl } from "@yomiwatch/sdk/api/images";
 import type { TvApi } from "@yomiwatch/sdk/api/tv";
 import type { Home as HomeData, Item } from "@yomiwatch/sdk/api/types";
-import { t } from "../i18n";
+import { ApiError, isUnauthorized } from "@yomiwatch/sdk/api/errors";
+import { serverHas } from "@yomiwatch/sdk/compat";
+import { errorText, t } from "../i18n";
 import { FocusNode, useFocusTree } from "../nav/solid";
 import { onKey } from "../platform";
 import { useApp } from "../state/app";
 import { Backdrop } from "../ui/Backdrop";
 import { Button } from "../ui/Button";
+import { ContinueMenu } from "../ui/ContinueMenu";
 import { Loading } from "../ui/Loading";
 import { MenuRail } from "../ui/MenuRail";
 import type { BlockData } from "../ui/Block";
 import { Meta } from "../ui/Meta";
 import { ResumeProgress } from "../ui/ResumeProgress";
 import { Row, rowNear } from "../ui/Row";
+import { createToast, Toast } from "../ui/Toast";
 import { backdropPath, displayTitle, resumeAt } from "@yomiwatch/sdk/api/items";
 import { collectionBlock, toBlock } from "./blockData";
 import "./Home.css";
@@ -38,6 +42,8 @@ interface RowSpec {
   title: string;
   blocks: BlockData[];
   onOk: (i: number) => void;
+  /** Holding OK on block `i`; only Continue watching has it (remove from the row). */
+  onLongOk?: (i: number) => void;
 }
 
 /** Home: loads `home()` through the cache, then a hero (step 1) over the rows (step 2). */
@@ -55,34 +61,58 @@ export function Home(): JSX.Element {
     }),
   );
 
-  app
-    .cached("home", HOME_TTL_MS, () => {
+  const load = () =>
+    app.cached("home", HOME_TTL_MS, () => {
       const tv = app.api();
       return tv ? tv.home() : Promise.reject(new Error("home: no api"));
-    })
-    .then(
-      (d) => {
-        if (alive) setData(d);
-      },
-      (e: unknown) => {
-        // Home's own load: Back on the error must not land on a Home that fails again.
-        if (alive) app.handleLoadError(e, () => app.replace({ name: "home" }));
-      },
-    );
+    });
+  load().then(
+    (d) => {
+      if (alive) setData(d);
+    },
+    (e: unknown) => {
+      // Home's own load: Back on the error must not land on a Home that fails again.
+      if (alive) app.handleLoadError(e, () => app.replace({ name: "home" }));
+    },
+  );
+
+  // After a change to the rows (a title removed from Continue watching): load again and draw Home anew,
+  // focused on the first of `focus` that is still there.
+  let focusNext: string[] | undefined;
+  async function reload(focus: string[]): Promise<void> {
+    app.invalidate("home");
+    const d = await load();
+    if (!alive) return;
+    focusNext = focus;
+    setData(d);
+  }
 
   return (
     <div class="home-screen">
-      <Show when={data()} fallback={<Loading />}>
-        {(d) => <HomeView data={d()} api={app.api()!} setBack={(fn) => (onBack = fn)} />}
+      <Show when={data()} keyed fallback={<Loading />}>
+        {(d) => <HomeView data={d} api={app.api()!} focus={focusNext} reload={reload} setBack={(fn) => (onBack = fn)} />}
       </Show>
     </div>
   );
 }
 
-function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void) => void }): JSX.Element {
+function HomeView(props: {
+  data: HomeData;
+  api: TvApi;
+  /** Leaf ids to start on, the first one present wins (after a reload); else the restored focus. */
+  focus?: string[];
+  reload: (focus: string[]) => Promise<void>;
+  setBack: (fn: () => void) => void;
+}): JSX.Element {
   const app = useApp();
   const tree = useFocusTree();
   const api = props.api;
+  let alive = true;
+  onCleanup(() => (alive = false));
+  const toast = createToast();
+  // Holding OK on a Continue watching block: the menu to remove it (a server that can).
+  const removable = serverHas(app.server(), "continueRemove");
+  const [menu, setMenu] = createSignal<{ item: Item; i: number } | null>(null);
   const play = (item: Item, startSeconds: number) => app.go({ name: "player", itemId: item.id, startSeconds });
   const detail = (item: Item) => app.go({ name: "detail", itemId: item.id });
   const itemRow = (id: string, title: string, items: Item[] | undefined, kind: "continue" | "new" | "plain"): RowSpec => ({
@@ -95,6 +125,13 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
       if (kind === "continue") play(it, it.progress?.positionS ?? 0);
       else detail(it);
     },
+    onLongOk:
+      kind === "continue" && removable
+        ? (i) => {
+            const it = items?.[i];
+            if (it) setMenu({ item: it, i });
+          }
+        : undefined,
   });
   const cards = props.data.collections ?? [];
   const rows: RowSpec[] = [
@@ -116,20 +153,54 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
   const heroItem: Item | undefined = props.data.continueWatching[0] ?? props.data.newEpisodes?.[0] ?? props.data.recentlyAdded[0];
   const heroFromContinue = props.data.continueWatching.length > 0;
 
-  // Focus to start on: a restored id only if it still points at something on this screen.
-  const restored = app.restoreFocus();
+  // Focus to start on: a restored id (or after a reload the first wanted one) only if it still points at
+  // something on this screen.
+  const wanted = props.focus ?? [app.restoreFocus()];
   let startId = HERO_FOCUS;
   let startRow = -1;
   let startIndex = 0;
-  if (restored === "hero/continue" || restored === "hero/info") startId = restored;
-  rows.forEach((r, ri) => {
-    const i = r.blocks.findIndex((b) => restored === `${r.id}/${b.key}`);
-    if (i >= 0) {
-      startId = restored!;
-      startRow = ri;
-      startIndex = i;
+  for (const id of wanted) {
+    if (id === "hero/continue" || id === "hero/info") {
+      startId = id;
+      break;
     }
-  });
+    const ri = rows.findIndex((r) => r.blocks.some((b) => id === `${r.id}/${b.key}`));
+    if (ri >= 0) {
+      startId = id!;
+      startRow = ri;
+      startIndex = rows[ri].blocks.findIndex((b) => id === `${rows[ri].id}/${b.key}`);
+      break;
+    }
+  }
+
+  /**
+   * Where focus goes once block `i` of row `ri` is gone: the next block, else the previous one, else the first
+   * block of a later row, else of an earlier one (else the hero).
+   */
+  function around(ri: number, i: number): string[] {
+    const at = (r: RowSpec | undefined, j: number) => (r?.blocks[j] ? `${r.id}/${r.blocks[j].key}` : null);
+    const ids = [at(rows[ri], i + 1), at(rows[ri], i - 1)];
+    for (let k = ri + 1; k < rows.length; k++) ids.push(at(rows[k], 0));
+    for (let k = ri - 1; k >= 0; k--) ids.push(at(rows[k], 0));
+    return ids.filter((id): id is string => id !== null);
+  }
+
+  let removing = false;
+  async function remove(item: Item, i: number): Promise<void> {
+    setMenu(null);
+    if (removing) return;
+    removing = true;
+    try {
+      await api.removeFromContinue(item.id);
+      await props.reload(around(rows.findIndex((r) => r.id === "row-continue"), i));
+    } catch (e) {
+      if (!alive) return;
+      if (isUnauthorized(e)) app.handleError(e, () => app.replace({ name: "home" }));
+      else toast.show([e instanceof ApiError ? errorText(e.code) : t("errors.network")]);
+    } finally {
+      removing = false;
+    }
+  }
 
   const [step, setStep] = createSignal<"hero" | "rows">(startRow >= 0 ? "rows" : "hero");
   const [rowPos, setRowPos] = createSignal(Math.max(0, startRow));
@@ -206,6 +277,7 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
                               index={1 + ri()}
                               entry={entry}
                               onOk={r.onOk}
+                              onLongOk={r.onLongOk}
                               onFocusItem={(i) => {
                                 setEntry(i);
                                 setRowPos(ri());
@@ -236,6 +308,17 @@ function HomeView(props: { data: HomeData; api: TvApi; setBack: (fn: () => void)
           />
         </div>
       </FocusNode>
+      <Toast lines={toast.lines()} />
+      <Show when={menu()}>
+        {(m) => {
+          const it = m().item;
+          const heading =
+            it.kind === "episode" && it.season !== undefined && it.episode !== undefined
+              ? [displayTitle(it), t("home.episodeCode", { season: it.season, episode: it.episode })]
+              : [displayTitle(it)];
+          return <ContinueMenu heading={heading} onRemove={() => void remove(it, m().i)} onClose={() => setMenu(null)} />;
+        }}
+      </Show>
     </div>
   );
 }
