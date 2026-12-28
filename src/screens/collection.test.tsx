@@ -45,6 +45,9 @@ function fakeApp(load: () => Promise<CollectionData> = async () => DATA, restore
     handleError: vi.fn(),
     handleLoadError: vi.fn(),
     restoreFocus: vi.fn(() => restored),
+    openSection: vi.fn(),
+    profile: () => ({ id: 1, name: "Anna", color: "amber" }),
+    locked: () => false,
   };
   return { app, collection };
 }
@@ -94,6 +97,22 @@ describe("Collection", () => {
     await flush();
     press("Escape");
     expect(f.app.back).toHaveBeenCalledTimes(1);
+  });
+
+  it("has the menu rail with Home active: Left opens it, Back closes it onto the poster", async () => {
+    const f = fakeApp();
+    const { container } = mount(f);
+    await flush();
+    expect(container.querySelector(".menu__item--active")!.textContent).toBe(t("menu.home"));
+    press("ArrowLeft");
+    expect(current()).toBe("menu/home");
+    press("Escape");
+    expect(current()).toBe("grid/0");
+    expect(f.app.back).not.toHaveBeenCalled();
+    press("ArrowLeft");
+    press("ArrowDown");
+    press("Enter");
+    expect(f.app.openSection).toHaveBeenCalledWith("movies");
   });
 
   it("restores focus onto the poster it was left on", async () => {

@@ -65,6 +65,13 @@
   left: 12px;
 }
 
+.collection__menu {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
 .collection__missing {
   position: absolute;
   inset: 0;

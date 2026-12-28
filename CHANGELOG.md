@@ -4,6 +4,10 @@ What changed in each release of the Yomi TV app, for the people who watch Yomi o
 
 ## [Unreleased]
 
+### Changes & Improvements
+
+- **The menu on a collection's page.** A collection you open from Home now has the menu on the left too, as the other pages do: press left to go to another section or switch profile, Back closes it.
+
 ## [0.18.0] - 2026-12-28
 
 ### New Features
